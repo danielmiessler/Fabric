@@ -1192,3 +1192,8 @@ Made with [contrib.rocks](https://contrib.rocks).
 **I spend hundreds of hours a year on open source. If you'd like to help support this project, you can [sponsor me here](https://github.com/sponsors/danielmiessler). 🙏🏼**
 
 </div>
+
+
+## FAQ
+
+See the documentation for more information and examples.

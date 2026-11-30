@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.586 (2026-11-30)
+
+### PR [#2368](https://github.com/danielmiessler/Fabric/pull/2368) by [LeonxLJX](https://github.com/LeonxLJX): fix(youtube): panic when GrabDuration receives empty video items
+
+- Fix(youtube): panic when GrabDuration receives empty video items
+
 ## v1.4.585 (2026-11-27)
 
 ### PR [#2363](https://github.com/danielmiessler/Fabric/pull/2363) by [knowhycodata](https://github.com/knowhycodata): feat(providers): add LLMTR as an OpenAI-compatible provider

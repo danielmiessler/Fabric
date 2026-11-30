@@ -1,0 +1,3 @@
+### PR [#2368](https://github.com/danielmiessler/Fabric/pull/2368) by [LeonxLJX](https://github.com/LeonxLJX): fix(youtube): panic when GrabDuration receives empty video items
+
+- Fix(youtube): panic when GrabDuration receives empty video items

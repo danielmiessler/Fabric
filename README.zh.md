@@ -377,6 +377,7 @@ Fabric 支持广泛的 AI 供应商：
 - GrokAI
 - Groq
 - Hostinger Router
+- Infer
 - Langdock
 - LiteLLM
 - llm.buzz

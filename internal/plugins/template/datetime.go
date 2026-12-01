@@ -77,7 +77,7 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 		return result, nil
 
 	case "endofweek":
-		result := now.AddDate(0, 0, 7-int(now.Weekday())).Format("2006-01-02")
+		result := now.AddDate(0, 0, 6-int(now.Weekday())).Format("2006-01-02")
 		debugf("DateTime: endofweek=%q", result)
 		return result, nil
 

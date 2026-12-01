@@ -318,6 +318,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - LLMTR
 - MiniMax
 - Mistral
+- Morse
 - Novita AI
 - OpenCode Go
 - OpenCode Zen

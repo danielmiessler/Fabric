@@ -175,3 +175,29 @@ func TestGrabVisual_FrameTimeCountMismatchUsesIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestReadVTTKeepsNumericCaptionText(t *testing.T) {
+	vtt := "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nThe answer is\n\n2\n00:00:03.000 --> 00:00:05.000\n42\n"
+	path := filepath.Join(t.TempDir(), "video.en.vtt")
+	if err := os.WriteFile(path, []byte(vtt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	yt := &YouTube{}
+
+	plain, err := yt.readAndCleanVTTFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain != "The answer is 42" {
+		t.Errorf("readAndCleanVTTFile = %q, want %q", plain, "The answer is 42")
+	}
+
+	timed, err := yt.readAndFormatVTTWithTimestamps(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[00:00:01] The answer is\n[00:00:03] 42"
+	if timed != want {
+		t.Errorf("readAndFormatVTTWithTimestamps = %q, want %q", timed, want)
+	}
+}

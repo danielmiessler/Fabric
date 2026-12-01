@@ -302,12 +302,12 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 	var textBuilder strings.Builder
 	seenSegments := make(map[string]struct{})
 
-	for _, line := range lines {
+	for i, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || line == "WEBVTT" || strings.Contains(line, "-->") ||
 			strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
 			strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:") ||
-			isTimeStamp(line) {
+			isCueIdentifier(lines, i) {
 			continue
 		}
 		line = removeVTTTags(line)
@@ -341,7 +341,7 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 	// content, such as a chorus.
 	seenSegments := make(map[string]string)
 
-	for _, line := range lines {
+	for i, line := range lines {
 		line = strings.TrimSpace(line)
 
 		if line == "" || line == "WEBVTT" || strings.HasPrefix(line, "NOTE") ||
@@ -359,7 +359,7 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 		}
 
 		// Skip cue sequence numbers.
-		if isTimeStamp(line) && !strings.Contains(line, ":") {
+		if isCueIdentifier(lines, i) {
 			continue
 		}
 
@@ -400,6 +400,10 @@ func formatVTTTimestamp(vttTime string) string {
 
 func isTimeStamp(s string) bool {
 	return timestampRegex.MatchString(s)
+}
+
+func isCueIdentifier(lines []string, i int) bool {
+	return isTimeStamp(strings.TrimSpace(lines[i])) && i+1 < len(lines) && strings.Contains(lines[i+1], "-->")
 }
 
 func removeVTTTags(s string) string {

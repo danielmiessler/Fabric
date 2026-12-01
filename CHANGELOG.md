@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.587 (2026-11-30)
+
+### PR [#2369](https://github.com/danielmiessler/Fabric/pull/2369) by [askmorse](https://github.com/askmorse): feat(providers): add Morse as an OpenAI-compatible provider
+
+- Added Morse as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://inference.trymorse.ai/v1` and authentication via the `MORSE_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Morse provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Morse.
+
 ## v1.4.586 (2026-11-30)
 
 ### PR [#2368](https://github.com/danielmiessler/Fabric/pull/2368) by [LeonxLJX](https://github.com/LeonxLJX): fix(youtube): panic when GrabDuration receives empty video items

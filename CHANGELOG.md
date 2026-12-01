@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.588 (2026-12-01)
+
+### PR [#2372](https://github.com/danielmiessler/Fabric/pull/2372) by [tarunspandit](https://github.com/tarunspandit): feat(providers): add Infer as an OpenAI-compatible provider
+
+- Added Infer as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://infer.flow7.org/v1` and authentication via the `INFER_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Infer provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Infer.
+
 ## v1.4.587 (2026-11-30)
 
 ### PR [#2369](https://github.com/danielmiessler/Fabric/pull/2369) by [askmorse](https://github.com/askmorse): feat(providers): add Morse as an OpenAI-compatible provider

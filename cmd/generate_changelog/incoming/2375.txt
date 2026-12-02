@@ -1,0 +1,3 @@
+### PR [#2375](https://github.com/danielmiessler/Fabric/pull/2375) by [mrmps](https://github.com/mrmps): feat: add optional Context.dev search tool
+
+- Add optional Context.dev web search

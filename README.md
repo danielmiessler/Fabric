@@ -756,6 +756,7 @@ Application Options:
       --serply_search=              Search Google using Serply and send the results to chat
       --parallel_search=            Search the web using Parallel (anonymous by default) and return source excerpts
       --firecrawl_search=           Search the web using Firecrawl and send the top pages to chat as Markdown
+      --context_search=             Search the web using Context.dev and return relevant passages
       --searchapi_search=           Search Google using SearchApi and send the results to chat
       --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
@@ -836,6 +837,15 @@ Parallel account and its billing. You can also set it via `fabric --setup`.
 Authentication and rate-limit errors are returned directly, without switching
 providers or retrying anonymously. Fabric exposes only the MCP search tool,
 not fetch, research, or other server tools.
+
+### Optional Context.dev web search
+
+Set `CONTEXT_DEV_API_KEY` in the environment or through `fabric --setup`, then run
+`fabric --context_search "golang generics tutorial"` to print up to five source
+URLs and relevant passages. Add `-p summarize` to send the results to a configured
+model. [Context.dev search](https://docs.context.dev/api-reference/web-scraping/search)
+requests Highlights by default; results without Highlights use a labelled description.
+This optional provider requires a Context.dev API key and uses your account credits.
 
 ### Dry Run Mode
 

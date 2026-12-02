@@ -99,6 +99,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 	for _, tool := range []searchTool{
 		{currentFlags.SerplySearch, registry.Serply},
 		{currentFlags.FirecrawlSearch, registry.Firecrawl},
+		{currentFlags.ContextSearch, registry.ContextDev},
 		{currentFlags.ParallelSearch, registry.Parallel},
 		{currentFlags.SearchApiSearch, registry.SearchApi},
 		{currentFlags.SofyaSearch, registry.Sofya},

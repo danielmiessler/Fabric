@@ -74,6 +74,7 @@ type Flags struct {
 	SerplySearch                    string               `long:"serply_search" description:"Search Google using Serply and send the results to chat"`
 	ParallelSearch                  string               `long:"parallel_search" description:"Search the web using Parallel (anonymous by default) and return source excerpts"`
 	FirecrawlSearch                 string               `long:"firecrawl_search" description:"Search the web using Firecrawl and send the top pages to chat as Markdown"`
+	ContextSearch                   string               `long:"context_search" description:"Search the web using Context.dev and return relevant passages"`
 	SearchApiSearch                 string               `long:"searchapi_search" description:"Search Google using SearchApi and send the results to chat"`
 	SofyaSearch                     string               `long:"sofya_search" description:"Search the web using Sofya and send the top pages to chat as Markdown"`
 	KeenableSearch                  string               `long:"keenable_search" description:"Search the web using Keenable (no API key required) and send the results to chat"`

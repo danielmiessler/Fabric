@@ -41,6 +41,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 	"github.com/danielmiessler/fabric/internal/plugins/template"
 	"github.com/danielmiessler/fabric/internal/tools"
+	"github.com/danielmiessler/fabric/internal/tools/contextdev"
 	"github.com/danielmiessler/fabric/internal/tools/custom_patterns"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
 	"github.com/danielmiessler/fabric/internal/tools/jina"
@@ -68,6 +69,7 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 		Keenable:       keenable.NewClient(),
 		Serply:         serply.NewClient(),
 		Firecrawl:      firecrawl.NewClient(),
+		ContextDev:     contextdev.NewClient(),
 		Parallel:       parallel.NewClient(),
 		SearchApi:      searchapi.NewClient(),
 		Sofya:          sofya.NewClient(),
@@ -165,6 +167,7 @@ type PluginRegistry struct {
 	Keenable           *keenable.Client
 	Serply             *serply.Client
 	Firecrawl          *firecrawl.Client
+	ContextDev         *contextdev.Client
 	Parallel           *parallel.Client
 	SearchApi          *searchapi.Client
 	Sofya              *sofya.Client
@@ -190,6 +193,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
 	o.Firecrawl.SetupFillEnvFileContent(&envFileContent)
+	o.ContextDev.SetupFillEnvFileContent(&envFileContent)
 	o.Parallel.SetupFillEnvFileContent(&envFileContent)
 	o.SearchApi.SetupFillEnvFileContent(&envFileContent)
 	o.Sofya.SetupFillEnvFileContent(&envFileContent)
@@ -351,7 +355,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.SearchApi, o.Serply, o.Sofya, o.Spotify, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.ContextDev, o.SearchApi, o.Serply, o.Sofya, o.Spotify, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -543,6 +547,7 @@ func (o *PluginRegistry) Configure() (err error) {
 	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()
 	_ = o.Firecrawl.Configure()
+	_ = o.ContextDev.Configure()
 	_ = o.Parallel.Configure()
 	_ = o.SearchApi.Configure()
 	_ = o.Sofya.Configure()

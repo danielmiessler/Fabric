@@ -517,6 +517,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.martllm.com/v1",
 		ImplementsResponses: false,
 	},
+	"UncensoredLabs": {
+		Name:                "UncensoredLabs",
+		BaseURL:             "https://uncensoredlabs.dev/v1",
+		ImplementsResponses: false,
+	},
 	"Venice AI": {
 		Name:                "Venice AI",
 		BaseURL:             "https://api.venice.ai/api/v1",

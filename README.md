@@ -406,6 +406,7 @@ Fabric supports a wide range of AI providers:
 - TeamoRouter
 - Together
 - MartLLM
+- UncensoredLabs
 - Venice AI
 - Wiro
 - WorldRouter

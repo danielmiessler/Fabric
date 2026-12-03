@@ -4,9 +4,12 @@
 // - yt-dlp: Required for transcript extraction (must be installed separately)
 // - ffmpeg and tesseract: Required, with yt-dlp, for visual extraction
 // - YouTube API key: Optional, only needed for comments, metadata, duration, and playlists
+// - Tapline API key: Optional, gets transcripts, comments, metadata, and playlists over HTTP
 //
 // The implementation uses yt-dlp for transcript extraction and the YouTube API
-// for comments/metadata.
+// for comments/metadata. When a Tapline API key is set, Tapline is asked first:
+// transcripts fall back to yt-dlp, and comments, metadata, and playlists fall
+// back to the YouTube API when its key is set.
 package youtube
 
 import (
@@ -33,6 +36,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/kballard/go-shellquote"
 
 	"google.golang.org/api/option"
@@ -77,6 +81,8 @@ func NewYouTube() (ret *YouTube) {
 	}
 
 	ret.ApiKey = ret.AddSetupQuestion("API key", false)
+	ret.Tapline = tapline.NewClient()
+	ret.normalizeRegex = regexp.MustCompile(`[^a-zA-Z0-9]+`)
 
 	return
 }
@@ -87,6 +93,7 @@ type YouTube struct {
 	// YtDlpArgs holds the yt-dlp arguments from the --yt-dlp-args flag or the
 	// config file. GrabTranscript and GrabTranscriptWithTimestamps use them.
 	YtDlpArgs string
+	Tapline   *tapline.Client
 
 	normalizeRegex *regexp.Regexp
 	service        *youtube.Service
@@ -98,7 +105,6 @@ func (o *YouTube) initService() (err error) {
 			err = errors.New(i18n.T("youtube_api_key_required"))
 			return
 		}
-		o.normalizeRegex = regexp.MustCompile(`[^a-zA-Z0-9]+`)
 		ctx := context.Background()
 		o.service, err = youtube.NewService(ctx, option.WithAPIKey(o.ApiKey.Value))
 	}
@@ -160,6 +166,12 @@ func (o *YouTube) GrabTranscript(videoId string, language string) (ret string, e
 // "--cookies-from-browser brave" for authentication.
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
+	if o.Tapline.IsConfigured() {
+		if ret, err = o.tryMethodTapline(videoId, language, o.readAndCleanVTTFile); err == nil {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_transcript_fallback"), err)
+	}
 	return o.tryMethodYtDlp(videoId, language, additionalArgs)
 }
 
@@ -178,7 +190,40 @@ func (o *YouTube) GrabTranscriptWithTimestamps(videoId string, language string) 
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
 // It returns the timestamped transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithTimestampsWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
+	if o.Tapline.IsConfigured() {
+		if ret, err = o.tryMethodTapline(videoId, language, o.readAndFormatVTTWithTimestamps); err == nil {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_transcript_fallback"), err)
+	}
 	return o.tryMethodYtDlpWithTimestamps(videoId, language, additionalArgs)
+}
+
+// tryMethodTapline gets the subtitles of videoId from Tapline as VTT and
+// applies processVTTFileFunc to them.
+func (o *YouTube) tryMethodTapline(videoId string, language string, processVTTFileFunc func(filename string) (string, error)) (ret string, err error) {
+	var fallbackLanguages []string
+	if len(language) > 2 {
+		fallbackLanguages = append(fallbackLanguages, language[:2])
+	}
+	fallbackLanguages = append(fallbackLanguages, "*")
+
+	var vtt string
+	if vtt, err = o.Tapline.GrabSubtitlesVTT(videoId, language, fallbackLanguages); err != nil {
+		return
+	}
+
+	tempDir, err := os.MkdirTemp("", "fabric-youtube-")
+	if err != nil {
+		return "", fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_failed_create_temp_dir"), err))
+	}
+	defer os.RemoveAll(tempDir)
+
+	vttFile := filepath.Join(tempDir, videoId+".vtt")
+	if err = os.WriteFile(vttFile, []byte(vtt), 0600); err != nil {
+		return
+	}
+	return processVTTFileFunc(vttFile)
 }
 
 func detectError(ytOutput io.Reader) error {
@@ -508,6 +553,12 @@ func visualCueRange(frameTimes []float64, index int) (string, string) {
 }
 
 func (o *YouTube) GrabComments(videoId string) (ret []string, err error) {
+	if o.Tapline.IsConfigured() {
+		if ret, err = o.Tapline.GrabComments(videoId); err == nil || o.ApiKey.Value == "" {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_youtube_api_fallback"), err)
+	}
 	if err = o.initService(); err != nil {
 		return
 	}
@@ -625,6 +676,12 @@ func (o *YouTube) Grab(url string, options *Options) (ret *VideoInfo, err error)
 
 // FetchPlaylistVideos fetches all videos from a YouTube playlist.
 func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err error) {
+	if o.Tapline.IsConfigured() {
+		if ret, err = o.fetchPlaylistVideosViaTapline(playlistID); err == nil || o.ApiKey.Value == "" {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_youtube_api_fallback"), err)
+	}
 	if err = o.initService(); err != nil {
 		return
 	}
@@ -653,6 +710,17 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 		}
 
 		time.Sleep(1 * time.Second) // Pause to respect API rate limit
+	}
+	return
+}
+
+func (o *YouTube) fetchPlaylistVideosViaTapline(playlistID string) (ret []*VideoMeta, err error) {
+	var entries []tapline.PlaylistEntry
+	if entries, err = o.Tapline.FetchPlaylist(playlistID); err != nil {
+		return
+	}
+	for _, entry := range entries {
+		ret = append(ret, &VideoMeta{entry.VideoId, entry.Title, o.normalizeFileName(entry.Title)})
 	}
 	return
 }
@@ -805,6 +873,12 @@ type VideoMetadata struct {
 }
 
 func (o *YouTube) GrabMetadata(videoId string) (metadata *VideoMetadata, err error) {
+	if o.Tapline.IsConfigured() {
+		if metadata, err = o.grabMetadataViaTapline(videoId); err == nil || o.ApiKey.Value == "" {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_youtube_api_fallback"), err)
+	}
 	if err = o.initService(); err != nil {
 		return
 	}
@@ -834,6 +908,44 @@ func (o *YouTube) GrabMetadata(videoId string) (metadata *VideoMetadata, err err
 		Tags:         video.Snippet.Tags,
 		ViewCount:    viewCount,
 		LikeCount:    likeCount,
+	}
+	return
+}
+
+// youtubeCategoryIds maps the assignable YouTube video category names to the IDs the Data API returns.
+var youtubeCategoryIds = map[string]string{
+	"Film & Animation": "1", "Autos & Vehicles": "2", "Music": "10", "Pets & Animals": "15", "Sports": "17",
+	"Travel & Events": "19", "Gaming": "20", "People & Blogs": "22", "Comedy": "23", "Entertainment": "24",
+	"News & Politics": "25", "Howto & Style": "26", "Education": "27", "Science & Technology": "28",
+	"Nonprofits & Activism": "29",
+}
+
+func (o *YouTube) grabMetadataViaTapline(videoId string) (metadata *VideoMetadata, err error) {
+	var video *tapline.Metadata
+	if video, err = o.Tapline.GrabMetadata(videoId); err != nil {
+		return nil, fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_error_getting_metadata"), err))
+	}
+
+	publishedAt := video.UploadDate
+	if video.Timestamp != 0 {
+		publishedAt = time.Unix(video.Timestamp, 0).UTC().Format(time.RFC3339)
+	}
+	var categoryId string
+	if len(video.Categories) > 0 {
+		categoryId = youtubeCategoryIds[video.Categories[0]]
+	}
+
+	metadata = &VideoMetadata{
+		Id:           video.VideoId,
+		Title:        video.Title,
+		Description:  video.Description,
+		PublishedAt:  publishedAt,
+		ChannelId:    video.ChannelId,
+		ChannelTitle: video.Channel,
+		CategoryId:   categoryId,
+		Tags:         video.Tags,
+		ViewCount:    video.ViewCount,
+		LikeCount:    video.LikeCount,
 	}
 	return
 }

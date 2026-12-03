@@ -192,6 +192,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	}
 
 	o.YouTube.SetupFillEnvFileContent(&envFileContent)
+	o.YouTube.Tapline.SetupFillEnvFileContent(&envFileContent)
 	o.Jina.SetupFillEnvFileContent(&envFileContent)
 	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
@@ -359,7 +360,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.YouTube.Tapline, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -547,6 +548,7 @@ func (o *PluginRegistry) Configure() (err error) {
 
 	// These plugins are optional. Ignore their configuration errors.
 	_ = o.YouTube.Configure()
+	_ = o.YouTube.Tapline.Configure()
 	_ = o.Jina.Configure()
 	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.589 (2026-12-04)
+
+### PR [#2376](https://github.com/danielmiessler/Fabric/pull/2376) by [xenxenxen00](https://github.com/xenxenxen00): feat(providers): add UncensoredLabs as an OpenAI-compatible provider
+
+- Added UncensoredLabs as a new OpenAI-compatible provider.
+
 ## v1.4.588 (2026-12-01)
 
 ### PR [#2372](https://github.com/danielmiessler/Fabric/pull/2372) by [tarunspandit](https://github.com/tarunspandit): feat(providers): add Infer as an OpenAI-compatible provider

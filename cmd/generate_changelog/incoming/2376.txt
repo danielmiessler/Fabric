@@ -1,3 +1,0 @@
-### PR [#2376](https://github.com/danielmiessler/Fabric/pull/2376) by [xenxenxen00](https://github.com/xenxenxen00): feat(providers): add UncensoredLabs as an OpenAI-compatible provider
-
-- Added UncensoredLabs as a new OpenAI-compatible provider.

@@ -135,3 +135,32 @@ func TestDateTimePlugin(t *testing.T) {
 		})
 	}
 }
+
+func TestDateTimePluginPeriodBoundaries(t *testing.T) {
+	plugin := &DateTimePlugin{}
+	kolkata := time.FixedZone("IST", 5*3600+30*60)
+	wednesday := time.Date(2026, time.December, 2, 10, 45, 0, 0, kolkata)
+	sunday := time.Date(2026, time.November, 29, 10, 45, 0, 0, kolkata)
+
+	tests := []struct {
+		operation string
+		now       time.Time
+		want      string
+	}{
+		{"startofweek", wednesday, "2026-11-29"},
+		{"endofweek", wednesday, "2026-12-05"},
+		{"endofweek", sunday, "2026-12-05"},
+		{"startofhour", wednesday, "2026-12-02T10:00:00+05:30"},
+		{"endofhour", wednesday, "2026-12-02T10:59:59+05:30"},
+	}
+
+	for _, tt := range tests {
+		got, err := plugin.applyAt(tt.now, tt.operation, "")
+		if err != nil {
+			t.Fatalf("%s at %v: unexpected error: %v", tt.operation, tt.now, err)
+		}
+		if got != tt.want {
+			t.Errorf("%s at %v = %q, want %q", tt.operation, tt.now, got, tt.want)
+		}
+	}
+}

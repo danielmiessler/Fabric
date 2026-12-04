@@ -24,7 +24,10 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 
 	now := time.Now()
 	debugf("DateTime: reference time=%v", now)
+	return p.applyAt(now, operation, value)
+}
 
+func (p *DateTimePlugin) applyAt(now time.Time, operation string, value string) (string, error) {
 	switch operation {
 	case "now":
 		result := now.Format(time.RFC3339)
@@ -42,12 +45,12 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 		return result, nil
 
 	case "startofhour":
-		result := now.Truncate(time.Hour).Format(time.RFC3339)
+		result := startOfHour(now).Format(time.RFC3339)
 		debugf("DateTime: startofhour=%q", result)
 		return result, nil
 
 	case "endofhour":
-		result := now.Truncate(time.Hour).Add(time.Hour - time.Second).Format(time.RFC3339)
+		result := startOfHour(now).Add(time.Hour - time.Second).Format(time.RFC3339)
 		debugf("DateTime: endofhour=%q", result)
 		return result, nil
 
@@ -77,7 +80,7 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 		return result, nil
 
 	case "endofweek":
-		result := now.AddDate(0, 0, 7-int(now.Weekday())).Format("2006-01-02")
+		result := now.AddDate(0, 0, 6-int(now.Weekday())).Format("2006-01-02")
 		debugf("DateTime: endofweek=%q", result)
 		return result, nil
 
@@ -97,6 +100,10 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 	default:
 		return "", fmt.Errorf(i18n.T("template_datetime_error_unknown_operation"), operation)
 	}
+}
+
+func startOfHour(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, 0, t.Location())
 }
 
 func (p *DateTimePlugin) handleRelative(now time.Time, value string) (string, error) {

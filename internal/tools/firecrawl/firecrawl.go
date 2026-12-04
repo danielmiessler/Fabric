@@ -32,7 +32,7 @@ func NewClient() (ret *Client) {
 
 	ret = &Client{
 		PluginBase: &plugins.PluginBase{
-			Name:             i18n.T("firecrawl_label"),
+			Name:             label,
 			SetupDescription: i18n.T("firecrawl_setup_description") + " " + i18n.T("optional_marker"),
 			EnvNamePrefix:    plugins.BuildEnvVariablePrefix(label),
 		},
@@ -79,7 +79,7 @@ func (c *Client) Search(query string) (ret string, err error) {
 
 	var req *http.Request
 	if req, err = http.NewRequest(http.MethodPost, searchURL, bytes.NewReader(payload)); err != nil {
-		err = fmt.Errorf(i18n.T("firecrawl_failed_create_request"), err)
+		err = fmt.Errorf(i18n.T("search_failed_create_request"), err)
 		return
 	}
 	req.Header.Set("Authorization", "Bearer "+c.ApiKey.Value)
@@ -87,24 +87,24 @@ func (c *Client) Search(query string) (ret string, err error) {
 
 	var resp *http.Response
 	if resp, err = httpClient.Do(req); err != nil {
-		err = fmt.Errorf(i18n.T("firecrawl_failed_execute_request"), err)
+		err = fmt.Errorf(i18n.T("search_failed_execute_request"), err)
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		respBody, _ := io.ReadAll(resp.Body)
-		err = fmt.Errorf(i18n.T("firecrawl_api_request_failed"), resp.StatusCode, string(respBody))
+		err = fmt.Errorf(i18n.T("search_api_request_failed"), resp.StatusCode, string(respBody))
 		return
 	}
 
 	var result searchResponse
 	if err = json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		err = fmt.Errorf(i18n.T("firecrawl_failed_decode_response"), err)
+		err = fmt.Errorf(i18n.T("search_failed_decode_response"), err)
 		return
 	}
 	if !result.Success {
-		err = fmt.Errorf(i18n.T("firecrawl_api_request_failed"), resp.StatusCode, result.Error)
+		err = fmt.Errorf(i18n.T("search_api_request_failed"), resp.StatusCode, result.Error)
 		return
 	}
 

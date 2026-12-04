@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.590 (2026-12-03)
+
+### PR [#2364](https://github.com/danielmiessler/Fabric/pull/2364) by [KunalSiyag](https://github.com/KunalSiyag): feat(providers): add GMI Cloud preset
+
+- Feat(providers): add GMI Cloud preset
+
 ## v1.4.589 (2026-12-04)
 
 ### PR [#2376](https://github.com/danielmiessler/Fabric/pull/2376) by [xenxenxen00](https://github.com/xenxenxen00): feat(providers): add UncensoredLabs as an OpenAI-compatible provider

@@ -4,6 +4,7 @@ package template
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -17,7 +18,7 @@ type DateTimePlugin struct{}
 // Time: now (RFC3339), time (HH:MM:SS), unix (timestamp)
 // Hour: startofhour, endofhour
 // Date: today (YYYY-MM-DD), full (Monday, January 2, 2006)
-// Period: startofweek, endofweek, startofmonth, endofmonth
+// Period: startofweek, endofweek (Sunday-Saturday), startofmonth, endofmonth
 // Relative: rel:-1h, rel:-2d, rel:1w, rel:3m, rel:1y
 func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 	debugf("DateTime: operation=%q value=%q", operation, value)
@@ -102,8 +103,12 @@ func (p *DateTimePlugin) applyAt(now time.Time, operation string, value string) 
 	}
 }
 
+// startOfHour returns the start of the local hour that contains t. It subtracts
+// in absolute time, so the result keeps the offset of t in a repeated DST hour.
 func startOfHour(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, 0, t.Location())
+	return t.Add(-(time.Duration(t.Minute())*time.Minute +
+		time.Duration(t.Second())*time.Second +
+		time.Duration(t.Nanosecond())))
 }
 
 func (p *DateTimePlugin) handleRelative(now time.Time, value string) (string, error) {
@@ -137,6 +142,10 @@ func (p *DateTimePlugin) handleRelative(now time.Time, value string) (string, er
 	case "d":
 		result = now.AddDate(0, 0, num).Format("2006-01-02")
 	case "w":
+		// Stop num*7 from wrapping to a wrong date.
+		if num > math.MaxInt/7 || num < math.MinInt/7 {
+			return "", fmt.Errorf(i18n.T("template_datetime_error_invalid_number"), value)
+		}
 		result = now.AddDate(0, 0, num*7).Format("2006-01-02")
 	case "m":
 		result = now.AddDate(0, num, 0).Format("2006-01-02")

@@ -335,6 +335,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - TeamoRouter
 - Together
 - MartLLM
+- UncensoredLabs
 - Venice AI
 - Wiro
 - WorldRouter

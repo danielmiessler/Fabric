@@ -76,6 +76,8 @@ type Flags struct {
 	FirecrawlSearch                 string               `long:"firecrawl_search" description:"Search the web using Firecrawl and send the top pages to chat as Markdown"`
 	SearchApiSearch                 string               `long:"searchapi_search" description:"Search Google using SearchApi and send the results to chat"`
 	SofyaSearch                     string               `long:"sofya_search" description:"Search the web using Sofya and send the top pages to chat as Markdown"`
+	SpecStreamSearch                string               `long:"specstream_search" description:"Search the web using SpecStream and send the top results with page passages to chat"`
+	ContextDevSearch                string               `long:"contextdev_search" description:"Search the web using Context.dev and return relevant passages"`
 	KeenableSearch                  string               `long:"keenable_search" description:"Search the web using Keenable (no API key required) and send the results to chat"`
 	Seed                            int                  `short:"e" long:"seed" yaml:"seed" description:"Seed to be used for LMM generation"`
 	WipeContext                     string               `short:"w" long:"wipecontext" description:"Wipe context"`
@@ -522,6 +524,12 @@ func (o *Flags) AppendMessage(message string) {
 func (o *Flags) IsChatRequest() (ret bool) {
 	ret = o.Message != "" || len(o.Attachments) > 0 || o.Context != "" || o.Session != "" || o.Pattern != "" || o.Workflow != "" || o.PrintPrompt
 	return
+}
+
+// isSearchOnly reports whether the run only prints the results of a search tool.
+func (o *Flags) isSearchOnly() bool {
+	return !o.IsChatRequest() && o.SerplySearch+o.FirecrawlSearch+o.ParallelSearch+o.SearchApiSearch+
+		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch != ""
 }
 
 func (o *Flags) WriteOutput(message string) (err error) {

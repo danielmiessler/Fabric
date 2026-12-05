@@ -13,14 +13,16 @@ import (
 const ConfigDirPerms os.FileMode = 0755
 const EnvFilePerms os.FileMode = 0644
 
-func initializeFabric() (registry *core.PluginRegistry, err error) {
+func initializeFabric(searchOnly bool) (registry *core.PluginRegistry, err error) {
 	var homedir string
 	if homedir, err = os.UserHomeDir(); err != nil {
 		return
 	}
 
 	fabricDb := fsdb.NewDb(filepath.Join(homedir, ".config/fabric"))
-	if err = fabricDb.Configure(); err != nil {
+	// A search-only run can start on a fresh install, before .env exists.
+	// Search does not use the patterns, sessions and contexts that Configure skips then.
+	if err = fabricDb.Configure(); err != nil && !(searchOnly && !fabricDb.IsEnvFileExists()) {
 		return
 	}
 

@@ -1,0 +1,3 @@
+### PR [#2380](https://github.com/danielmiessler/Fabric/pull/2380) by [FiendSaws](https://github.com/FiendSaws): feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider
+
+- Feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.592 (2026-12-05)
+
+### PR [#2378](https://github.com/danielmiessler/Fabric/pull/2378) by [phatstraws](https://github.com/phatstraws) and [ksylvan](https://github.com/ksylvan): fix(template): end the week on Saturday and start the hour in local time
+
+- Fixed the `endofweek` boundary so a week now runs Sunday through Saturday instead of spanning eight days.
+- Fixed `startofhour` and `endofhour` to use local time, correcting results in zones with half-hour offsets such as India (+05:30).
+- Preserved the UTC offset when calculating repeated-hour boundaries during daylight saving fall-back.
+- Rejected relative week offsets that overflow when converted to days.
+- Documented the Sunday-through-Saturday week in the datetime plugin and added tests for repeated-hour offsets, week overflow, and calendar boundaries.
+
 ## v1.4.591 (2026-12-05)
 
 ### PR [#2379](https://github.com/danielmiessler/Fabric/pull/2379) by [ksylvan](https://github.com/ksylvan): feat: add SpecStream and Context.dev search, share search i18n keys

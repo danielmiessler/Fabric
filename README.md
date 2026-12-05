@@ -377,6 +377,7 @@ Fabric supports a wide range of AI providers:
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- GMI Cloud
 - GrokAI
 - Groq
 - Hostinger Router
@@ -759,6 +760,8 @@ Application Options:
       --firecrawl_search=           Search the web using Firecrawl and send the top pages to chat as Markdown
       --searchapi_search=           Search Google using SearchApi and send the results to chat
       --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
+      --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
+      --contextdev_search=          Search the web using Context.dev and return relevant passages
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context

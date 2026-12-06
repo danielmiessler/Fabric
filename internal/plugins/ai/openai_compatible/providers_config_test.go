@@ -98,6 +98,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Impact Relay",
+			provider: "Impact Relay",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - UncensoredLabs",
 			provider: "UncensoredLabs",
 			exists:   true,

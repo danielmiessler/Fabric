@@ -382,6 +382,7 @@ Fabric supports a wide range of AI providers:
 - GrokAI
 - Groq
 - Hostinger Router
+- Impact Relay
 - Infer
 - Langdock
 - LiteLLM

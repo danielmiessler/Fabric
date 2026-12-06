@@ -1,0 +1,3 @@
+### PR [#2381](https://github.com/danielmiessler/Fabric/pull/2381) by [ThomShark](https://github.com/ThomShark): feat(providers): add Nodecode as an OpenAI-compatible provider
+
+- Added Nodecode as a new OpenAI-compatible provider.

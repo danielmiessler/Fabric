@@ -418,6 +418,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://inference.trymorse.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Nodecode": {
+		Name:                "Nodecode",
+		BaseURL:             "https://api.nodecode.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Novita AI": {
 		Name:                "Novita AI",
 		BaseURL:             "https://api.novita.ai/openai/v1",

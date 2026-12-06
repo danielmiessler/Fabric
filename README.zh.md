@@ -387,6 +387,7 @@ Fabric 支持广泛的 AI 供应商：
 - MiniMax
 - Mistral
 - Morse
+- Nodecode
 - Novita AI
 - OpenCode Go
 - OpenCode Zen

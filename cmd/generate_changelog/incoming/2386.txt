@@ -1,0 +1,3 @@
+### PR [#2386](https://github.com/danielmiessler/Fabric/pull/2386) by [bibbycodes](https://github.com/bibbycodes): feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists
+
+- Feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists

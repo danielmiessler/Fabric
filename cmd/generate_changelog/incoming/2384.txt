@@ -1,0 +1,3 @@
+### PR [#2384](https://github.com/danielmiessler/Fabric/pull/2384) by [regimen9u](https://github.com/regimen9u): feat(providers): add Impact Relay as an OpenAI-compatible provider
+
+- Added Impact Relay as a new OpenAI-compatible provider.

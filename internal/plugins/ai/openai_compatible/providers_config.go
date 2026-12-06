@@ -348,6 +348,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://router.hostinger.com/v1",
 		ImplementsResponses: false,
 	},
+	"Impact Relay": {
+		Name:                "Impact Relay",
+		BaseURL:             "https://api.impact-relay.com/v1",
+		ImplementsResponses: false,
+	},
 	"Infer": {
 		Name:                "Infer",
 		BaseURL:             "https://infer.flow7.org/v1",

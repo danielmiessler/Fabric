@@ -314,6 +314,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - GrokAI
 - Groq
 - Hostinger Router
+- Impact Relay
 - Infer
 - Langdock
 - LiteLLM

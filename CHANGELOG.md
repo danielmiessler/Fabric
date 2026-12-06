@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.594 (2026-12-05)
+
+### PR [#2381](https://github.com/danielmiessler/Fabric/pull/2381) by [ThomShark](https://github.com/ThomShark): feat(providers): add Nodecode as an OpenAI-compatible provider
+
+- Added Nodecode as a new OpenAI-compatible provider.
+
 ## v1.4.593 (2026-12-05)
 
 ### PR [#2380](https://github.com/danielmiessler/Fabric/pull/2380) by [FiendSaws](https://github.com/FiendSaws): feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider

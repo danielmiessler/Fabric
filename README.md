@@ -378,6 +378,7 @@ Fabric supports a wide range of AI providers:
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Fluence
 - GMI Cloud
 - GrokAI
 - Groq

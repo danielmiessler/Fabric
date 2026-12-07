@@ -333,6 +333,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Fluence": {
+		Name:                "Fluence",
+		BaseURL:             "https://api.fluence.cloud/v1",
+		ImplementsResponses: false,
+	},
 	"FuturMix": {
 		Name:                "FuturMix",
 		BaseURL:             "https://futurmix.ai/v1",

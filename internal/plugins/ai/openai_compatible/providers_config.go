@@ -273,6 +273,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://global.api-route.com/v1",
 		ImplementsResponses: false,
 	},
+	"AtlasCloud": {
+		Name:                "AtlasCloud",
+		BaseURL:             "https://api.atlascloud.ai/v1",
+		ImplementsResponses: false,
+	},
 	"AtmoRouter": {
 		Name:                "AtmoRouter",
 		BaseURL:             "https://atmorouter.dev/v1",
@@ -333,6 +338,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Fluence": {
+		Name:                "Fluence",
+		BaseURL:             "https://api.fluence.cloud/v1",
+		ImplementsResponses: false,
+	},
 	"FuturMix": {
 		Name:                "FuturMix",
 		BaseURL:             "https://futurmix.ai/v1",
@@ -348,9 +358,19 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://router.hostinger.com/v1",
 		ImplementsResponses: false,
 	},
+	"Impact Relay": {
+		Name:                "Impact Relay",
+		BaseURL:             "https://api.impact-relay.com/v1",
+		ImplementsResponses: false,
+	},
 	"Infer": {
 		Name:                "Infer",
 		BaseURL:             "https://infer.flow7.org/v1",
+		ImplementsResponses: false,
+	},
+	"Inference.net": {
+		Name:                "Inference.net",
+		BaseURL:             "https://api.inference.net/v1",
 		ImplementsResponses: false,
 	},
 	"Infermatic": {
@@ -395,6 +415,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"LLMTR": {
 		Name:                "LLMTR",
 		BaseURL:             "https://llmtr.com/v1",
+		ImplementsResponses: false,
+	},
+	"LowRefusal": {
+		Name:                "LowRefusal",
+		BaseURL:             "https://lowrefusal.com/v1",
 		ImplementsResponses: false,
 	},
 	"Mammouth": {
@@ -482,6 +507,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://router.requesty.ai/v1",
 		ImplementsResponses: false,
 	},
+	"RuAPI": {
+		Name:                "RuAPI",
+		BaseURL:             "https://www.ruapi.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Runcrate": {
 		Name:                "Runcrate",
 		BaseURL:             "https://api.runcrate.ai/v1",
@@ -520,6 +550,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"Together": {
 		Name:                "Together",
 		BaseURL:             "https://api.together.xyz/v1",
+		ImplementsResponses: false,
+	},
+	"TopxAI": {
+		Name:                "TopxAI",
+		BaseURL:             "https://api.topxai.xyz/v1",
 		ImplementsResponses: false,
 	},
 	"TrustedRouter": {

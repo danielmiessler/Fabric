@@ -368,6 +368,7 @@ Fabric 支持广泛的 AI 供应商：
 - AIStupidLevel
 - API Route
 - Apple Foundation Models（本地，macOS 27 或更高版本：运行一次 `sudo fm license`，然后运行 `fm serve --port 1976`；无需 API 密钥；在 `fabric -S` 中选择一次即可启用）
+- AtlasCloud
 - BF16
 - Cerebras
 - cheapaimodel
@@ -375,15 +376,19 @@ Fabric 支持广泛的 AI 供应商：
 - DeepSeek
 - DigitalOcean
 - Eden AI
+- Fluence
 - GMI Cloud
 - GrokAI
 - Groq
 - Hostinger Router
+- Impact Relay
 - Infer
+- Inference.net
 - Langdock
 - LiteLLM
 - llm.buzz
 - LLMTR
+- LowRefusal
 - MiniMax
 - Mistral
 - Morse
@@ -396,12 +401,14 @@ Fabric 支持广泛的 AI 供应商：
 - OrcaRouter
 - Pzero
 - Requesty
+- RuAPI
 - SiliconCloud
 - Straitly
 - Synap
 - Synthorai
 - TeamoRouter
 - Together
+- TopxAI
 - MartLLM
 - UncensoredLabs
 - Venice AI

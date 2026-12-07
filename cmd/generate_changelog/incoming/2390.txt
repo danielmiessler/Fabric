@@ -1,0 +1,5 @@
+### PR [#2390](https://github.com/danielmiessler/Fabric/pull/2390) by [RuAPI-ai](https://github.com/RuAPI-ai): feat(providers): add RuAPI as an OpenAI-compatible provider
+
+- Added RuAPI as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://www.ruapi.ai/v1` and authentication via the `RUAPI_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new RuAPI provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document RuAPI.

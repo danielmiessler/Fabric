@@ -310,6 +310,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Fluence
 - GMI Cloud
 - GrokAI
 - Groq

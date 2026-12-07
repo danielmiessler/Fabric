@@ -522,6 +522,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.together.xyz/v1",
 		ImplementsResponses: false,
 	},
+	"TopxAI": {
+		Name:                "TopxAI",
+		BaseURL:             "https://api.topxai.xyz/v1",
+		ImplementsResponses: false,
+	},
 	"TrustedRouter": {
 		Name:                "TrustedRouter",
 		BaseURL:             "https://api.trustedrouter.com/v1",

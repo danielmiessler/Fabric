@@ -408,6 +408,7 @@ Fabric supports a wide range of AI providers:
 - Synthorai
 - TeamoRouter
 - Together
+- TopxAI
 - MartLLM
 - UncensoredLabs
 - Venice AI

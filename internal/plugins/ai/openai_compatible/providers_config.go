@@ -482,6 +482,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://router.requesty.ai/v1",
 		ImplementsResponses: false,
 	},
+	"RuAPI": {
+		Name:                "RuAPI",
+		BaseURL:             "https://www.ruapi.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Runcrate": {
 		Name:                "Runcrate",
 		BaseURL:             "https://api.runcrate.ai/v1",

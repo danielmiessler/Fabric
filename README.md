@@ -401,6 +401,7 @@ Fabric supports a wide range of AI providers:
 - OVHcloud
 - Pzero
 - Requesty
+- RuAPI
 - SiliconCloud
 - StandardCompute
 - Straitly

@@ -331,6 +331,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - OrcaRouter
 - Pzero
 - Requesty
+- RuAPI
 - SiliconCloud
 - Straitly
 - Synap

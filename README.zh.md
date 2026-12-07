@@ -396,6 +396,7 @@ Fabric 支持广泛的 AI 供应商：
 - OrcaRouter
 - Pzero
 - Requesty
+- RuAPI
 - SiliconCloud
 - Straitly
 - Synap

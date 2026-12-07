@@ -158,6 +158,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - RuAPI",
+			provider: "RuAPI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Runcrate",
 			provider: "Runcrate",
 			exists:   true,

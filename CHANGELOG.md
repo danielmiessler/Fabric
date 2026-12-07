@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.595 (2026-12-07)
+
+### PR [#2392](https://github.com/danielmiessler/Fabric/pull/2392) by [ksylvan](https://github.com/ksylvan): feat(providers): add seven OpenAI-compatible providers
+
+- Added seven new OpenAI-compatible providers to the ProviderMap: AtlasCloud, Fluence, Impact Relay, Inference.net, LowRefusal, RuAPI, and TopxAI.
+- Extended the TestCreateClient test suite with cases covering each of the new providers.
+- Updated the provider lists in the English, Chinese, and Arabic README files to document the new integrations.
+- Consolidated and superseded seven earlier provider pull requests (#2384, #2385, #2387, #2388, #2389, #2390, and #2391) into a single change.
+
 ## v1.4.594 (2026-12-05)
 
 ### PR [#2381](https://github.com/danielmiessler/Fabric/pull/2381) by [ThomShark](https://github.com/ThomShark): feat(providers): add Nodecode as an OpenAI-compatible provider

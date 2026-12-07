@@ -73,6 +73,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Inference.net",
+			provider: "Inference.net",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Infermatic",
 			provider: "Infermatic",
 			exists:   true,

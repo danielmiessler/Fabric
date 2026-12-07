@@ -353,6 +353,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://infer.flow7.org/v1",
 		ImplementsResponses: false,
 	},
+	"Inference.net": {
+		Name:                "Inference.net",
+		BaseURL:             "https://api.inference.net/v1",
+		ImplementsResponses: false,
+	},
 	"Infermatic": {
 		Name:                "Infermatic",
 		BaseURL:             "https://api.totalgpt.ai/v1",

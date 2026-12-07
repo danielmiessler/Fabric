@@ -315,6 +315,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Groq
 - Hostinger Router
 - Infer
+- Inference.net
 - Langdock
 - LiteLLM
 - llm.buzz

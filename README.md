@@ -383,6 +383,7 @@ Fabric supports a wide range of AI providers:
 - Groq
 - Hostinger Router
 - Infer
+- Inference.net
 - Langdock
 - LiteLLM
 - llm.buzz

@@ -1,0 +1,5 @@
+### PR [#2387](https://github.com/danielmiessler/Fabric/pull/2387) by [binyangzhu000-sudo](https://github.com/binyangzhu000-sudo): feat(providers): add Atlas Cloud as an OpenAI-compatible provider
+
+- Added Atlas Cloud as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.atlascloud.ai/v1`.
+- Added a `TestCreateClient` test case covering the new Atlas Cloud provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Atlas Cloud.

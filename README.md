@@ -391,6 +391,7 @@ Fabric supports a wide range of AI providers:
 - llm.buzz
 - LLMTR
 - LowRefusal
+- Lunomi
 - MiniMax
 - Mistral
 - Morse

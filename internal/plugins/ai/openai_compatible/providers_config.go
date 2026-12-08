@@ -422,6 +422,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://lowrefusal.com/v1",
 		ImplementsResponses: false,
 	},
+	"Lunomi": {
+		Name:                "Lunomi",
+		BaseURL:             "https://api.lunomi.io/v1",
+		ImplementsResponses: false,
+	},
 	"Mammouth": {
 		Name:                "Mammouth",
 		BaseURL:             "https://api.mammouth.ai/v1",

@@ -324,6 +324,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - llm.buzz
 - LLMTR
 - LowRefusal
+- Lunomi
 - MiniMax
 - Mistral
 - Morse

@@ -273,6 +273,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://global.api-route.com/v1",
 		ImplementsResponses: false,
 	},
+	"Atlara": {
+		Name:                "Atlara",
+		BaseURL:             "https://api.atlara.ai/v1",
+		ImplementsResponses: false,
+	},
 	"AtlasCloud": {
 		Name:                "AtlasCloud",
 		BaseURL:             "https://api.atlascloud.ai/v1",

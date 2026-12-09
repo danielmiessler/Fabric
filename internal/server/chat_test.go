@@ -3,6 +3,7 @@ package restapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -272,5 +273,28 @@ func TestHandleChat_SessionWithNullMessage(t *testing.T) {
 	}
 	if strings.Contains(got, `"type":"error"`) {
 		t.Fatalf("expected no error event, got body %q", got)
+	}
+}
+
+func TestBuildPromptChatOptions_PassesMaxTokensSeedAndRaw(t *testing.T) {
+	var request ChatRequest
+	body := `{"prompts":[{"model":"m"}],"temperature":0.5,"maxTokens":123,"seed":42,"raw":true}`
+	if err := json.Unmarshal([]byte(body), &request); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	opts := buildPromptChatOptions(request.Prompts[0], request, nil)
+
+	if opts.MaxTokens != 123 {
+		t.Errorf("MaxTokens = %d, want 123", opts.MaxTokens)
+	}
+	if opts.Seed != 42 {
+		t.Errorf("Seed = %d, want 42", opts.Seed)
+	}
+	if !opts.Raw {
+		t.Error("Raw = false, want true")
+	}
+	if opts.Temperature != 0.5 || opts.Model != "m" || !opts.Quiet {
+		t.Errorf("existing options changed: %+v", opts)
 	}
 }

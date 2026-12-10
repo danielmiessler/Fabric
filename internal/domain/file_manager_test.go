@@ -130,6 +130,45 @@ Some text after.`,
 	}
 }
 
+func TestParseFileChanges_BracketsInContent(t *testing.T) {
+	tests := []struct {
+		name        string
+		input       string
+		wantContent string
+	}{
+		{
+			name:        "Closing bracket",
+			input:       `[{"operation":"create","path":"parser.py","content":"]"}]`,
+			wantContent: "]",
+		},
+		{
+			name:        "Unmatched opening bracket",
+			input:       `[{"operation":"create","path":"parser.py","content":"[a-z"}]`,
+			wantContent: "[a-z",
+		},
+		{
+			name:        "Escaped quote next to bracket",
+			input:       `[{"operation":"create","path":"parser.py","content":"print(\"]\")"}]`,
+			wantContent: `print("]")`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, got, err := ParseFileChanges(FileChangesMarker + "\n" + tt.input)
+			if err != nil {
+				t.Fatalf("ParseFileChanges() error = %v", err)
+			}
+			if len(got) != 1 {
+				t.Fatalf("ParseFileChanges() got %d file changes, want 1", len(got))
+			}
+			if got[0].Content != tt.wantContent {
+				t.Errorf("File content = %q, want %q", got[0].Content, tt.wantContent)
+			}
+		})
+	}
+}
+
 func TestApplyFileChanges(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "file-manager-test")
 	if err != nil {

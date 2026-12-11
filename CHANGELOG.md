@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.598 (2026-12-11)
+
+### PR [#2395](https://github.com/danielmiessler/Fabric/pull/2395) by [slatesys](https://github.com/slatesys): feat(providers): add Lunomi as an OpenAI-compatible provider
+
+- Feat(providers): add Lunomi as an OpenAI-compatible provider
+
 ## v1.4.597 (2026-12-11)
 
 ### PR [#2399](https://github.com/danielmiessler/Fabric/pull/2399) by [simplast](https://github.com/simplast): fix(codex): send the web_search tool type the Codex backend accepts

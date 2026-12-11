@@ -1,3 +1,0 @@
-### PR [#2395](https://github.com/danielmiessler/Fabric/pull/2395) by [slatesys](https://github.com/slatesys): feat(providers): add Lunomi as an OpenAI-compatible provider
-
-- Feat(providers): add Lunomi as an OpenAI-compatible provider

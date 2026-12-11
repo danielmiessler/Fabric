@@ -63,8 +63,28 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Atlara",
+			provider: "Atlara",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - AtlasCloud",
+			provider: "AtlasCloud",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Hostinger Router",
 			provider: "Hostinger Router",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Infer",
+			provider: "Infer",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Inference.net",
+			provider: "Inference.net",
 			exists:   true,
 		},
 		{
@@ -80,6 +100,41 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - MiniMax",
 			provider: "MiniMax",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Morse",
+			provider: "Morse",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Nodecode",
+			provider: "Nodecode",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Impact Relay",
+			provider: "Impact Relay",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - UncensoredLabs",
+			provider: "UncensoredLabs",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - LowRefusal",
+			provider: "LowRefusal",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - BF16",
+			provider: "BF16",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Lunomi",
+			provider: "Lunomi",
 			exists:   true,
 		},
 		{
@@ -123,8 +178,13 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
-			name:     "Existing provider - UberLLM",
-			provider: "UberLLM",
+			name:     "Existing provider - TopxAI",
+			provider: "TopxAI",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - MartLLM",
+			provider: "MartLLM",
 			exists:   true,
 		},
 		{
@@ -135,6 +195,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - OpenCode Go",
 			provider: "OpenCode Go",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - RuAPI",
+			provider: "RuAPI",
 			exists:   true,
 		},
 		{
@@ -155,6 +220,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - EmpirioLabs AI",
 			provider: "EmpirioLabs AI",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Fluence",
+			provider: "Fluence",
 			exists:   true,
 		},
 		{
@@ -185,6 +255,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - llmman",
 			provider: "llmman",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - LLMTR",
+			provider: "LLMTR",
 			exists:   true,
 		},
 		{
@@ -220,6 +295,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - Wiro",
 			provider: "Wiro",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - GMI Cloud",
+			provider: "GMI Cloud",
 			exists:   true,
 		},
 		{

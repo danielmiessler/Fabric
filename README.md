@@ -368,23 +368,35 @@ Fabric supports a wide range of AI providers:
 - AIStupidLevel
 - API Route
 - Apple Foundation Models (local, macOS 27 or later: run `sudo fm license` once, then `fm serve --port 1976`; no API key; select it once in `fabric -S` to enable it)
+- Atlara
+- AtlasCloud
 - AtmoRouter
+- BF16
 - Cerebras
 - cheapaimodel
-- llm.buzz
 - Cheaper Inference
 - DeepSeek
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Fluence
+- GMI Cloud
 - GrokAI
 - Groq
 - Hostinger Router
+- Impact Relay
+- Infer
+- Inference.net
 - Langdock
 - LiteLLM
 - llm.buzz
+- LLMTR
+- LowRefusal
+- Lunomi
 - MiniMax
 - Mistral
+- Morse
+- Nodecode
 - Novita AI
 - Obscurify AI
 - OpenCode Go
@@ -396,6 +408,7 @@ Fabric supports a wide range of AI providers:
 - Pzero
 - Rapid-MLX
 - Requesty
+- RuAPI
 - SiliconCloud
 - StandardCompute
 - Straitly
@@ -403,7 +416,9 @@ Fabric supports a wide range of AI providers:
 - Synthorai
 - TeamoRouter
 - Together
-- UberLLM
+- TopxAI
+- MartLLM
+- UncensoredLabs
 - Venice AI
 - Wiro
 - WorldRouter
@@ -756,6 +771,8 @@ Application Options:
       --firecrawl_search=           Search the web using Firecrawl and send the top pages to chat as Markdown
       --searchapi_search=           Search Google using SearchApi and send the results to chat
       --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
+      --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
+      --contextdev_search=          Search the web using Context.dev and return relevant passages
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context

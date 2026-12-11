@@ -1,5 +1,115 @@
 # Changelog
 
+## v1.4.598 (2026-12-11)
+
+### PR [#2395](https://github.com/danielmiessler/Fabric/pull/2395) by [slatesys](https://github.com/slatesys): feat(providers): add Lunomi as an OpenAI-compatible provider
+
+- Feat(providers): add Lunomi as an OpenAI-compatible provider
+
+## v1.4.597 (2026-12-11)
+
+### PR [#2399](https://github.com/danielmiessler/Fabric/pull/2399) by [simplast](https://github.com/simplast): fix(codex): send the web_search tool type the Codex backend accepts
+
+- Fixed the Codex vendor to send the `web_search` tool type instead of `web_search_preview`, resolving HTTP 400 errors when running `fabric --search` (refs #2398).
+- Added a unit test that verifies the shape of the Codex Responses request.
+
+## v1.4.596 (2026-12-08)
+
+### PR [#2393](https://github.com/danielmiessler/Fabric/pull/2393) by [sachinkrgarg](https://github.com/sachinkrgarg): feat(providers): add Atlara as an OpenAI-compatible provider
+
+- Added Atlara as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.atlara.ai/v1` and authentication via the `ATLARA_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Atlara provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Atlara.
+
+## v1.4.595 (2026-12-07)
+
+### PR [#2392](https://github.com/danielmiessler/Fabric/pull/2392) by [ksylvan](https://github.com/ksylvan): feat(providers): add seven OpenAI-compatible providers
+
+- Added seven new OpenAI-compatible providers to the ProviderMap: AtlasCloud, Fluence, Impact Relay, Inference.net, LowRefusal, RuAPI, and TopxAI.
+- Extended the TestCreateClient test suite with cases covering each of the new providers.
+- Updated the provider lists in the English, Chinese, and Arabic README files to document the new integrations.
+- Consolidated and superseded seven earlier provider pull requests (#2384, #2385, #2387, #2388, #2389, #2390, and #2391) into a single change.
+
+## v1.4.594 (2026-12-05)
+
+### PR [#2381](https://github.com/danielmiessler/Fabric/pull/2381) by [ThomShark](https://github.com/ThomShark): feat(providers): add Nodecode as an OpenAI-compatible provider
+
+- Added Nodecode as a new OpenAI-compatible provider.
+
+## v1.4.593 (2026-12-05)
+
+### PR [#2380](https://github.com/danielmiessler/Fabric/pull/2380) by [FiendSaws](https://github.com/FiendSaws): feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider
+
+- Feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider
+
+## v1.4.592 (2026-12-05)
+
+### PR [#2378](https://github.com/danielmiessler/Fabric/pull/2378) by [phatstraws](https://github.com/phatstraws) and [ksylvan](https://github.com/ksylvan): fix(template): end the week on Saturday and start the hour in local time
+
+- Fixed the `endofweek` boundary so a week now runs Sunday through Saturday instead of spanning eight days.
+- Fixed `startofhour` and `endofhour` to use local time, correcting results in zones with half-hour offsets such as India (+05:30).
+- Preserved the UTC offset when calculating repeated-hour boundaries during daylight saving fall-back.
+- Rejected relative week offsets that overflow when converted to days.
+- Documented the Sunday-through-Saturday week in the datetime plugin and added tests for repeated-hour offsets, week overflow, and calendar boundaries.
+
+## v1.4.591 (2026-12-05)
+
+### PR [#2379](https://github.com/danielmiessler/Fabric/pull/2379) by [ksylvan](https://github.com/ksylvan): feat: add SpecStream and Context.dev search, share search i18n keys
+
+- Added `--specstream_search` (SpecStream) and `--contextdev_search` (Context.dev) search plugins, both following the existing Sofya plugin pattern.
+- Consolidated the per-plugin error keys for Firecrawl, Keenable, SearchApi, Serply, and Sofya into four shared `search_*` i18n keys.
+- Removed the `*_label` i18n keys, since brand names are not translated.
+- Enabled search-only runs to start when `~/.config/fabric/.env` is missing, so keyless search works on a fresh install.
+
+## v1.4.590 (2026-12-03)
+
+### PR [#2364](https://github.com/danielmiessler/Fabric/pull/2364) by [KunalSiyag](https://github.com/KunalSiyag): feat(providers): add GMI Cloud preset
+
+- Feat(providers): add GMI Cloud preset
+
+## v1.4.589 (2026-12-04)
+
+### PR [#2376](https://github.com/danielmiessler/Fabric/pull/2376) by [xenxenxen00](https://github.com/xenxenxen00): feat(providers): add UncensoredLabs as an OpenAI-compatible provider
+
+- Added UncensoredLabs as a new OpenAI-compatible provider.
+
+## v1.4.588 (2026-12-01)
+
+### PR [#2372](https://github.com/danielmiessler/Fabric/pull/2372) by [tarunspandit](https://github.com/tarunspandit): feat(providers): add Infer as an OpenAI-compatible provider
+
+- Added Infer as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://infer.flow7.org/v1` and authentication via the `INFER_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Infer provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Infer.
+
+## v1.4.587 (2026-11-30)
+
+### PR [#2369](https://github.com/danielmiessler/Fabric/pull/2369) by [askmorse](https://github.com/askmorse): feat(providers): add Morse as an OpenAI-compatible provider
+
+- Added Morse as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://inference.trymorse.ai/v1` and authentication via the `MORSE_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Morse provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Morse.
+
+## v1.4.586 (2026-11-30)
+
+### PR [#2368](https://github.com/danielmiessler/Fabric/pull/2368) by [LeonxLJX](https://github.com/LeonxLJX): fix(youtube): panic when GrabDuration receives empty video items
+
+- Fix(youtube): panic when GrabDuration receives empty video items
+
+## v1.4.585 (2026-11-27)
+
+### PR [#2363](https://github.com/danielmiessler/Fabric/pull/2363) by [knowhycodata](https://github.com/knowhycodata): feat(providers): add LLMTR as an OpenAI-compatible provider
+
+- Added LLMTR as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://llmtr.com/v1` and authentication via the `LLMTR_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new LLMTR provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document LLMTR.
+
+## v1.4.584 (2026-11-27)
+
+### PR [#2360](https://github.com/danielmiessler/Fabric/pull/2360) by [al-global-tech](https://github.com/al-global-tech): Rename UberLLM to MartLLM
+
+- Renamed UberLLM to MartLLM, with the same service, accounts, and API keys carried over.
+- Updated the site to <https://martllm.com> and the API base URL to <https://api.martllm.com/v1>, while the legacy uberllm.dev addresses continue to work.
+
 ## v1.4.583 (2026-11-24)
 
 ### PR [#2357](https://github.com/danielmiessler/Fabric/pull/2357) by [2867297362mjb-sketch](https://github.com/2867297362mjb-sketch): feat(providers): add TeamoRouter as an OpenAI-compatible provider

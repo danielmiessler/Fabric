@@ -273,6 +273,16 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://global.api-route.com/v1",
 		ImplementsResponses: false,
 	},
+	"Atlara": {
+		Name:                "Atlara",
+		BaseURL:             "https://api.atlara.ai/v1",
+		ImplementsResponses: false,
+	},
+	"AtlasCloud": {
+		Name:                "AtlasCloud",
+		BaseURL:             "https://api.atlascloud.ai/v1",
+		ImplementsResponses: false,
+	},
 	"AtmoRouter": {
 		Name:                "AtmoRouter",
 		BaseURL:             "https://atmorouter.dev/v1",
@@ -281,6 +291,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"ByteDance Ark": {
 		Name:                "ByteDance Ark",
 		BaseURL:             "https://ark.cn-beijing.volces.com/api/v3",
+		ImplementsResponses: false,
+	},
+	"BF16": {
+		Name:                "BF16",
+		BaseURL:             "https://api.bf16.ai/v1",
 		ImplementsResponses: false,
 	},
 	"Cerebras": {
@@ -328,14 +343,39 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Fluence": {
+		Name:                "Fluence",
+		BaseURL:             "https://api.fluence.cloud/v1",
+		ImplementsResponses: false,
+	},
 	"FuturMix": {
 		Name:                "FuturMix",
 		BaseURL:             "https://futurmix.ai/v1",
 		ImplementsResponses: false,
 	},
+	"GMI Cloud": {
+		Name:                "GMI Cloud",
+		BaseURL:             "https://api.gmi-serving.com/v1",
+		ImplementsResponses: false,
+	},
 	"Hostinger Router": {
 		Name:                "Hostinger Router",
 		BaseURL:             "https://router.hostinger.com/v1",
+		ImplementsResponses: false,
+	},
+	"Impact Relay": {
+		Name:                "Impact Relay",
+		BaseURL:             "https://api.impact-relay.com/v1",
+		ImplementsResponses: false,
+	},
+	"Infer": {
+		Name:                "Infer",
+		BaseURL:             "https://infer.flow7.org/v1",
+		ImplementsResponses: false,
+	},
+	"Inference.net": {
+		Name:                "Inference.net",
+		BaseURL:             "https://api.inference.net/v1",
 		ImplementsResponses: false,
 	},
 	"Infermatic": {
@@ -377,6 +417,21 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "http://localhost:17434/v1",
 		ImplementsResponses: false,
 	},
+	"LLMTR": {
+		Name:                "LLMTR",
+		BaseURL:             "https://llmtr.com/v1",
+		ImplementsResponses: false,
+	},
+	"LowRefusal": {
+		Name:                "LowRefusal",
+		BaseURL:             "https://lowrefusal.com/v1",
+		ImplementsResponses: false,
+	},
+	"Lunomi": {
+		Name:                "Lunomi",
+		BaseURL:             "https://api.lunomi.io/v1",
+		ImplementsResponses: false,
+	},
 	"Mammouth": {
 		Name:                "Mammouth",
 		BaseURL:             "https://api.mammouth.ai/v1",
@@ -391,6 +446,16 @@ var ProviderMap = map[string]ProviderConfig{
 	"Mistral": {
 		Name:                "Mistral",
 		BaseURL:             "https://api.mistral.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Morse": {
+		Name:                "Morse",
+		BaseURL:             "https://inference.trymorse.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Nodecode": {
+		Name:                "Nodecode",
+		BaseURL:             "https://api.nodecode.ai/v1",
 		ImplementsResponses: false,
 	},
 	"Novita AI": {
@@ -458,6 +523,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://router.requesty.ai/v1",
 		ImplementsResponses: false,
 	},
+	"RuAPI": {
+		Name:                "RuAPI",
+		BaseURL:             "https://www.ruapi.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Runcrate": {
 		Name:                "Runcrate",
 		BaseURL:             "https://api.runcrate.ai/v1",
@@ -498,14 +568,24 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.together.xyz/v1",
 		ImplementsResponses: false,
 	},
+	"TopxAI": {
+		Name:                "TopxAI",
+		BaseURL:             "https://api.topxai.xyz/v1",
+		ImplementsResponses: false,
+	},
 	"TrustedRouter": {
 		Name:                "TrustedRouter",
 		BaseURL:             "https://api.trustedrouter.com/v1",
 		ImplementsResponses: false,
 	},
-	"UberLLM": {
-		Name:                "UberLLM",
-		BaseURL:             "https://api.uberllm.dev/v1",
+	"MartLLM": {
+		Name:                "MartLLM",
+		BaseURL:             "https://api.martllm.com/v1",
+		ImplementsResponses: false,
+	},
+	"UncensoredLabs": {
+		Name:                "UncensoredLabs",
+		BaseURL:             "https://uncensoredlabs.dev/v1",
 		ImplementsResponses: false,
 	},
 	"Venice AI": {

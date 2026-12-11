@@ -420,6 +420,7 @@ Fabric supports a wide range of AI providers:
 - MartLLM
 - UncensoredLabs
 - Venice AI
+- Vuto
 - Wiro
 - WorldRouter
 - Y-API

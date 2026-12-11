@@ -252,6 +252,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.aimlapi.com/v1",
 		ImplementsResponses: false,
 	},
+	"airub": {
+		Name:                "airub",
+		BaseURL:             "https://api.airub.ru/v1",
+		ImplementsResponses: false,
+	},
 	"AIStupidLevel": {
 		Name:                "AIStupidLevel",
 		BaseURL:             "https://aistupidlevel.info/v1",

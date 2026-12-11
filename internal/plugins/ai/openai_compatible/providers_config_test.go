@@ -58,6 +58,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - airub",
+			provider: "airub",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - AIStupidLevel",
 			provider: "AIStupidLevel",
 			exists:   true,

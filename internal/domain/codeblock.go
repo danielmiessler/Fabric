@@ -7,6 +7,7 @@ import "strings"
 //
 // A fence is a line of three or more backticks or tildes, optionally indented
 // by up to three spaces and followed by an info string such as a language tag.
+// Body lines lose up to that many leading spaces.
 // The block is closed by a line of the same character that is at least as long
 // as the opening fence. A block left open at the end of text runs to the end.
 // The second return value is false when text contains no fenced code block.
@@ -16,6 +17,7 @@ func ExtractFencedCodeBlock(text string, last bool) (string, bool) {
 		found  bool
 		inside bool
 		fence  string
+		indent int
 		body   []string
 	)
 
@@ -24,6 +26,7 @@ func ExtractFencedCodeBlock(text string, last bool) (string, bool) {
 		if !inside {
 			if marker, ok := openingFence(trimmed); ok {
 				inside, fence, body = true, marker, nil
+				indent = len(trimmed) - len(strings.TrimLeft(trimmed, " "))
 			}
 			continue
 		}
@@ -34,6 +37,9 @@ func ExtractFencedCodeBlock(text string, last bool) (string, bool) {
 				return result, true
 			}
 			continue
+		}
+		for removed := 0; removed < indent && strings.HasPrefix(trimmed, " "); removed++ {
+			trimmed = trimmed[1:]
 		}
 		body = append(body, trimmed)
 	}

@@ -1,0 +1,3 @@
+### PR [#2371](https://github.com/danielmiessler/Fabric/pull/2371) by [Lanqiao-Luca](https://github.com/Lanqiao-Luca): Remove Markdown fence indentation from extracted code
+
+- Fix: remove fence indentation from extracted code

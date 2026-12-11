@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.4.597 (2026-12-11)
+
+### PR [#2399](https://github.com/danielmiessler/Fabric/pull/2399) by [simplast](https://github.com/simplast): fix(codex): send the web_search tool type the Codex backend accepts
+
+- Fixed the Codex vendor to send the `web_search` tool type instead of `web_search_preview`, resolving HTTP 400 errors when running `fabric --search` (refs #2398).
+- Added a unit test that verifies the shape of the Codex Responses request.
+
+## v1.4.596 (2026-12-08)
+
+### PR [#2393](https://github.com/danielmiessler/Fabric/pull/2393) by [sachinkrgarg](https://github.com/sachinkrgarg): feat(providers): add Atlara as an OpenAI-compatible provider
+
+- Added Atlara as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.atlara.ai/v1` and authentication via the `ATLARA_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Atlara provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Atlara.
+
 ## v1.4.595 (2026-12-07)
 
 ### PR [#2392](https://github.com/danielmiessler/Fabric/pull/2392) by [ksylvan](https://github.com/ksylvan): feat(providers): add seven OpenAI-compatible providers

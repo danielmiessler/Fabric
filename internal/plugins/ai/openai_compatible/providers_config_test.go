@@ -63,6 +63,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Atlara",
+			provider: "Atlara",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - AtlasCloud",
 			provider: "AtlasCloud",
 			exists:   true,

@@ -91,6 +91,7 @@ type Flags struct {
 	DryRun                          bool                 `long:"dry-run" description:"Show what would be sent to the model without actually sending it"`
 	Serve                           bool                 `long:"serve" description:"Serve the Fabric Rest API"`
 	ServeOllama                     bool                 `long:"serveOllama" description:"Serve the Fabric Rest API with ollama endpoints"`
+	TUI                             bool                 `long:"tui" description:"Open the interactive terminal UI"`
 	ServeAddress                    string               `long:"address" description:"The address to bind the REST API" default:"127.0.0.1:8080"`
 	ServeAPIKey                     string               `long:"api-key" env:"FABRIC_API_KEY" description:"API key used to secure server routes" default:""`
 	ServeCORSOrigins                []string             `long:"cors-origins" env:"FABRIC_CORS_ORIGINS" env-delim:"," description:"Browser origins that can call the server (repeatable; * for all)"`

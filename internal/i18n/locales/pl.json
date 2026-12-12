@@ -534,6 +534,7 @@
   "serply_search_help": "Wyszukaj w Google przy użyciu Serply i wyślij wyniki do czatu",
   "serply_setup_description": "Serply - do wyszukiwania w Google i wysyłania wyników do czatu",
   "serve_fabric_api_ollama_endpoints": "Uruchom fabric Rest API z endpointami ollama",
+  "open_terminal_ui": "Otwórz interaktywny interfejs terminala",
   "serve_fabric_rest_api": "Uruchom fabric Rest API",
   "server_api_key_arg_warning": "ostrzeżenie: Inni lokalni użytkownicy mogą zobaczyć klucz na liście procesów. Użyj zmiennej środowiskowej FABRIC_API_KEY lub pliku .env",
   "server_api_key_required": "odmowa udostępniania na adresie %s spoza pętli zwrotnej bez klucza API: ustaw --api-key lub FABRIC_API_KEY, albo powiąż adres pętli zwrotnej, np. 127.0.0.1:8080",

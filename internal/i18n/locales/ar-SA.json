@@ -534,6 +534,7 @@
   "serply_search_help": "البحث في Google باستخدام Serply وإرسال النتائج إلى المحادثة",
   "serply_setup_description": "Serply - للبحث في Google وإرسال النتائج إلى المحادثة",
   "serve_fabric_api_ollama_endpoints": "تشغيل Fabric REST API مع نقاط نهاية ollama",
+  "open_terminal_ui": "فتح واجهة الطرفية التفاعلية",
   "serve_fabric_rest_api": "تشغيل Fabric REST API",
   "server_api_key_arg_warning": "تحذير: يمكن للمستخدمين المحليين الآخرين رؤية المفتاح في قائمة العمليات. استخدم متغير البيئة FABRIC_API_KEY أو ملف .env",
   "server_api_key_required": "رفض التشغيل على العنوان غير المحلي %s بدون مفتاح API: عيّن --api-key أو FABRIC_API_KEY، أو اربط عنوانًا محليًا مثل 127.0.0.1:8080",

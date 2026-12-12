@@ -156,6 +156,7 @@ function __fabric_register_completions
         complete -c $cmd -l search -d "Enable web search tool for supported models (Anthropic, OpenAI, Gemini, Grok)"
         complete -c $cmd -l serve -d "Serve the Fabric Rest API"
         complete -c $cmd -l serveOllama -d "Serve the Fabric Rest API with ollama endpoints"
+        complete -c $cmd -l tui -d "Open the interactive terminal UI"
         complete -c $cmd -l version -d "Print current version"
         complete -c $cmd -l listextensions -d "List all registered extensions"
         complete -c $cmd -l liststrategies -d "List all strategies"

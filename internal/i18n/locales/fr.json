@@ -534,6 +534,7 @@
   "serply_search_help": "Rechercher sur Google avec Serply et envoyer les résultats au chat",
   "serply_setup_description": "Serply - pour rechercher sur Google et envoyer les résultats au chat",
   "serve_fabric_api_ollama_endpoints": "Servir l'API REST Fabric avec les endpoints ollama",
+  "open_terminal_ui": "Ouvrir l'interface interactive du terminal",
   "serve_fabric_rest_api": "Servir l'API REST Fabric",
   "server_api_key_arg_warning": "avertissement : Les autres utilisateurs locaux peuvent voir la clé dans la liste des processus. Utilisez la variable d'environnement FABRIC_API_KEY ou le fichier .env",
   "server_api_key_required": "refus de servir sur l'adresse non loopback %s sans clé API : définissez --api-key ou FABRIC_API_KEY, ou liez une adresse loopback comme 127.0.0.1:8080",

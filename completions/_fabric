@@ -135,6 +135,7 @@ _fabric() {
     '(--print-prompt)--print-prompt[Print the rendered prompt without sending it to a model]' \
     '(--serve)--serve[Serve the Fabric Rest API]' \
     '(--serveOllama)--serveOllama[Serve the Fabric Rest API with ollama endpoints]' \
+    '(--tui)--tui[Open the interactive terminal UI]' \
     '(--address)--address[The address to bind the REST API (default: :8080)]:address:' \
     '(--api-key)--api-key[API key used to secure server routes]:api-key:' \
     '*--cors-origins[Browser origins that can call the server (repeatable; * for all)]:origin:' \

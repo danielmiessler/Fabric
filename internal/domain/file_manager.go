@@ -44,7 +44,20 @@ func ParseFileChanges(output string) (changeSummary string, changes []FileChange
 
 	bracketCount := 0
 	jsonEnd := jsonStart
+	inQuotes := false
 	for i := jsonStart; i < len(output); i++ {
+		if inQuotes {
+			if output[i] == '\\' {
+				i++
+			} else if output[i] == '"' {
+				inQuotes = false
+			}
+			continue
+		}
+		if output[i] == '"' {
+			inQuotes = true
+			continue
+		}
 		if output[i] == '[' {
 			bracketCount++
 		} else if output[i] == ']' {

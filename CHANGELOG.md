@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.601 (2026-12-10)
+
+### PR [#2401](https://github.com/danielmiessler/Fabric/pull/2401) by [nurlanmnn](https://github.com/nurlanmnn): fix(domain): ignore brackets inside JSON strings when parsing file changes
+
+- Fix(domain): ignore brackets inside JSON strings when parsing file changes
+
 ## v1.4.600 (2026-12-11)
 
 ### PR [#2403](https://github.com/danielmiessler/Fabric/pull/2403) by [airub-ru](https://github.com/airub-ru): feat(providers): add airub as an OpenAI-compatible provider

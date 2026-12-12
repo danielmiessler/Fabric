@@ -1,3 +1,0 @@
-### PR [#2401](https://github.com/danielmiessler/Fabric/pull/2401) by [nurlanmnn](https://github.com/nurlanmnn): fix(domain): ignore brackets inside JSON strings when parsing file changes
-
-- Fix(domain): ignore brackets inside JSON strings when parsing file changes

@@ -399,6 +399,7 @@ Fabric supports a wide range of AI providers:
 - Mistral
 - Morse
 - Nodecode
+- NotHoly
 - Novita AI
 - Obscurify AI
 - OpenCode Go

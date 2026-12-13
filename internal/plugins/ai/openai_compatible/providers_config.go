@@ -303,6 +303,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.bf16.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Brocoding": {
+		Name:                "Brocoding",
+		BaseURL:             "https://brocod.ing/v1",
+		ImplementsResponses: false,
+	},
 	"Cerebras": {
 		Name:                "Cerebras",
 		BaseURL:             "https://api.cerebras.ai/v1",

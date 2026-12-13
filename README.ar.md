@@ -306,6 +306,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Atlara
 - AtlasCloud
 - BF16
+- Brocoding
 - Cerebras
 - cheapaimodel
 - Cheaper Inference

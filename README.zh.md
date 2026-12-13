@@ -372,6 +372,7 @@ Fabric 支持广泛的 AI 供应商：
 - Atlara
 - AtlasCloud
 - BF16
+- Brocoding
 - Cerebras
 - cheapaimodel
 - Cheaper Inference

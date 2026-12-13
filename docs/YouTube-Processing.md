@@ -106,6 +106,10 @@ fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist --patte
 fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist -o playlist.csv
 ```
 
+The CSV export runs only when the command has no pattern, workflow, context, session, attachment, input text, or `--print-prompt` flag. With one of these, `-o` gets the model response.
+
+If your config file has a `pattern:` key, each command has a pattern. To get the CSV, use `--config` with a file that has no `pattern:` key.
+
 ### Language Support
 
 Specify transcript language:

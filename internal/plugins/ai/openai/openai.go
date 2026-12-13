@@ -401,7 +401,7 @@ func (o *Client) buildResponseParams(
 	}
 
 	// Raw mode leaves out the sampling options. It keeps the output limit that the user asked for.
-	if opts.MaxTokens != 0 {
+	if opts.MaxTokens > 0 {
 		ret.MaxOutputTokens = openai.Int(int64(opts.MaxTokens))
 	}
 

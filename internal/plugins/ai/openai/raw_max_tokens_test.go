@@ -9,7 +9,7 @@ import (
 )
 
 func rawMaxTokensMessages() []*chat.ChatCompletionMessage {
-	return []*chat.ChatCompletionMessage{{Role: "User", Content: "My msg"}}
+	return []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "My msg"}}
 }
 
 // Raw mode is switched on for reasoning models (Chatter.NeedsRawMode). It must drop the sampling
@@ -35,18 +35,21 @@ func TestBuildResponseParams_RawWithoutMaxTokensSendsNoLimit(t *testing.T) {
 
 func TestBuildChatCompletionParams_RawReasoningModelUsesMaxCompletionTokens(t *testing.T) {
 	for _, model := range []string{"gpt-5", "gpt-6-luna", "o1", "o3-mini", "o4-mini"} {
-		opts := &domain.ChatOptions{Model: model, Raw: true, MaxTokens: 50, Temperature: 0.8, TopP: 0.9}
+		t.Run(model, func(t *testing.T) {
+			opts := &domain.ChatOptions{Model: model, Raw: true, MaxTokens: 50, Temperature: 0.8, TopP: 0.9}
 
-		params := NewClient().buildChatCompletionParams(rawMaxTokensMessages(), opts)
+			params := NewClient().buildChatCompletionParams(rawMaxTokensMessages(), opts)
 
-		assert.True(t, params.MaxCompletionTokens.Valid(), model)
-		assert.EqualValues(t, 50, params.MaxCompletionTokens.Value, model)
-		assert.False(t, params.MaxTokens.Valid(), "%s: reasoning models reject max_tokens", model)
-		assert.False(t, params.Temperature.Valid(), "%s: raw mode must not send temperature", model)
-		assert.False(t, params.TopP.Valid(), "%s: raw mode must not send top_p", model)
+			assert.True(t, params.MaxCompletionTokens.Valid())
+			assert.EqualValues(t, 50, params.MaxCompletionTokens.Value)
+			assert.False(t, params.MaxTokens.Valid(), "reasoning models reject max_tokens")
+			assert.False(t, params.Temperature.Valid(), "raw mode must not send temperature")
+			assert.False(t, params.TopP.Valid(), "raw mode must not send top_p")
+		})
 	}
 }
 
+// glm models need raw mode (NeedsRawMode) but are not OpenAI reasoning models, so they keep max_tokens.
 func TestBuildChatCompletionParams_RawOtherModelKeepsMaxTokens(t *testing.T) {
 	opts := &domain.ChatOptions{Model: "glm-4.6", Raw: true, MaxTokens: 50, Temperature: 0.8}
 
@@ -54,8 +57,8 @@ func TestBuildChatCompletionParams_RawOtherModelKeepsMaxTokens(t *testing.T) {
 
 	assert.True(t, params.MaxTokens.Valid())
 	assert.EqualValues(t, 50, params.MaxTokens.Value)
-	assert.False(t, params.MaxCompletionTokens.Valid())
-	assert.False(t, params.Temperature.Valid())
+	assert.False(t, params.MaxCompletionTokens.Valid(), "non-reasoning models must not get max_completion_tokens")
+	assert.False(t, params.Temperature.Valid(), "raw mode must not send temperature")
 }
 
 func TestBuildChatCompletionParams_NotRawStillSendsMaxTokensAndSampling(t *testing.T) {
@@ -78,4 +81,6 @@ func TestBuildChatCompletionParams_RawStillDropsPenaltiesAndSeed(t *testing.T) {
 	assert.False(t, params.PresencePenalty.Valid())
 	assert.False(t, params.FrequencyPenalty.Valid())
 	assert.False(t, params.Seed.Valid())
+	assert.False(t, params.MaxTokens.Valid(), "no limit was asked for")
+	assert.False(t, params.MaxCompletionTokens.Valid(), "no limit was asked for")
 }

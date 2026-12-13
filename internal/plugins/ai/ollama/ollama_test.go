@@ -271,8 +271,17 @@ func TestCreateChatRequestMapsMaxTokensAndSeed(t *testing.T) {
 	assert.Equal(t, 128, req.Options["num_predict"])
 	assert.Equal(t, 42, req.Options["seed"])
 
-	req, err = client.createChatRequest(context.Background(), msgs, &domain.ChatOptions{Model: "m"})
-	require.NoError(t, err)
-	assert.NotContains(t, req.Options, "num_predict")
-	assert.NotContains(t, req.Options, "seed")
+}
+
+// 0 means vendor default. A negative limit has no meaning for Fabric, so it is not sent.
+func TestCreateChatRequestOmitsUnsetMaxTokensAndSeed(t *testing.T) {
+	client := &Client{}
+	msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+
+	for _, maxTokens := range []int{0, -1} {
+		req, err := client.createChatRequest(context.Background(), msgs, &domain.ChatOptions{Model: "m", MaxTokens: maxTokens})
+		require.NoError(t, err)
+		assert.NotContains(t, req.Options, "num_predict", "MaxTokens=%d", maxTokens)
+		assert.NotContains(t, req.Options, "seed")
+	}
 }

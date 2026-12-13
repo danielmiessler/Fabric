@@ -135,18 +135,7 @@ func (h *ChatHandler) HandleChat(c *gin.Context) {
 
 				chatReq := buildPromptChatRequest(p, request.Language)
 
-				opts := &domain.ChatOptions{
-					Model:            p.Model,
-					Temperature:      request.Temperature,
-					TopP:             request.TopP,
-					FrequencyPenalty: request.FrequencyPenalty,
-					PresencePenalty:  request.PresencePenalty,
-					Thinking:         request.Thinking,
-					Search:           request.Search,
-					SearchLocation:   request.SearchLocation,
-					UpdateChan:       streamChan,
-					Quiet:            true,
-				}
+				opts := buildPromptChatOptions(p, request, streamChan)
 
 				_, err = chatter.Send(c.Request.Context(), chatReq, opts)
 				if err != nil {
@@ -242,6 +231,24 @@ func unreportedSendError(sendErrChan <-chan error, sawError bool) (StreamRespons
 		}, true
 	default:
 		return StreamResponse{}, false
+	}
+}
+
+func buildPromptChatOptions(p PromptRequest, request ChatRequest, updateChan chan domain.StreamUpdate) *domain.ChatOptions {
+	return &domain.ChatOptions{
+		Model:            p.Model,
+		Temperature:      request.Temperature,
+		TopP:             request.TopP,
+		FrequencyPenalty: request.FrequencyPenalty,
+		PresencePenalty:  request.PresencePenalty,
+		Raw:              request.Raw,
+		Seed:             request.Seed,
+		MaxTokens:        request.MaxTokens,
+		Thinking:         request.Thinking,
+		Search:           request.Search,
+		SearchLocation:   request.SearchLocation,
+		UpdateChan:       updateChan,
+		Quiet:            true,
 	}
 }
 

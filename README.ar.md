@@ -306,6 +306,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Atlara
 - AtlasCloud
 - BF16
+- Brocoding
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
@@ -351,6 +352,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - MartLLM
 - UncensoredLabs
 - Venice AI
+- Vuto
 - Wiro
 - WorldRouter
 - Y-API

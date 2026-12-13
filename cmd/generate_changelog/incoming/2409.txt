@@ -1,7 +1,0 @@
-### PR [#2409](https://github.com/danielmiessler/Fabric/pull/2409) by [ksylvan](https://github.com/ksylvan): fix(ai): forward --maxTokens and --seed in OpenAI raw mode, Ollama, and POST /chat
-
-- Fixed the OpenAI provider so raw mode keeps the `--maxTokens` limit. The Responses API now gets `max_output_tokens`, and Chat Completions gets `max_completion_tokens` for the reasoning model prefixes (`gpt-5`, `gpt-6`, `o1`, `o3`, `o4`) and `max_tokens` for other models.
-- Shared one reasoning-model prefix list between `NeedsRawMode` and the new `isOpenAIReasoningModel` check.
-- Fixed the Ollama provider to map `--maxTokens` to `num_predict` and `--seed` to `seed` in the request options.
-- Fixed the REST `POST /chat` handler to forward `maxTokens`, `seed`, and `raw` from the request body to the chatter through a new `buildPromptChatOptions` helper.
-- Added tests for each path. Consolidated and superseded #2317, #2396, and #2397 by @pcbeingused33.

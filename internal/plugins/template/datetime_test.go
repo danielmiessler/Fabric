@@ -118,6 +118,12 @@ func TestDateTimePlugin(t *testing.T) {
 			value:     "2x",
 			wantErr:   true,
 		},
+		{
+			name:      "relative weeks overflow",
+			operation: "rel",
+			value:     "9223372036854775807w",
+			wantErr:   true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -133,5 +139,67 @@ func TestDateTimePlugin(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDateTimePluginPeriodBoundaries(t *testing.T) {
+	plugin := &DateTimePlugin{}
+	kolkata := time.FixedZone("IST", 5*3600+30*60)
+	// Minute 45 is not on a half-hour mark. Truncate(time.Hour) gives 10:30 here, not 10:00.
+	wednesday := time.Date(2026, time.December, 2, 10, 45, 0, 0, kolkata)
+	sunday := time.Date(2026, time.November, 29, 10, 45, 0, 0, kolkata)
+	saturday := time.Date(2026, time.December, 5, 10, 45, 0, 0, kolkata)
+	leapFebruary := time.Date(2028, time.February, 10, 10, 45, 0, 0, kolkata)
+
+	tests := []struct {
+		operation string
+		now       time.Time
+		want      string
+	}{
+		{"startofweek", wednesday, "2026-11-29"},
+		{"endofweek", wednesday, "2026-12-05"},
+		{"endofweek", sunday, "2026-12-05"},
+		{"endofweek", saturday, "2026-12-05"},
+		{"startofhour", wednesday, "2026-12-02T10:00:00+05:30"},
+		{"endofhour", wednesday, "2026-12-02T10:59:59+05:30"},
+		{"startofmonth", wednesday, "2026-12-01"},
+		{"endofmonth", wednesday, "2026-12-31"},
+		{"startofmonth", leapFebruary, "2028-02-01"},
+		{"endofmonth", leapFebruary, "2028-02-29"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.operation+"/"+tt.now.Weekday().String(), func(t *testing.T) {
+			got, err := plugin.applyAt(tt.now, tt.operation, "")
+			if err != nil {
+				t.Fatalf("%s at %v: unexpected error: %v", tt.operation, tt.now, err)
+			}
+			if got != tt.want {
+				t.Errorf("%s at %v = %q, want %q", tt.operation, tt.now, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDateTimePluginHourAtDSTFallBack(t *testing.T) {
+	la, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Skipf("time zone data not available: %v", err)
+	}
+	plugin := &DateTimePlugin{}
+	// The second 01:45 on the fall-back day. The offset is -08:00.
+	now := time.Date(2026, time.November, 1, 9, 45, 0, 0, time.UTC).In(la)
+
+	for operation, want := range map[string]string{
+		"startofhour": "2026-11-01T01:00:00-08:00",
+		"endofhour":   "2026-11-01T01:59:59-08:00",
+	} {
+		got, err := plugin.applyAt(now, operation, "")
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", operation, err)
+		}
+		if got != want {
+			t.Errorf("%s at %v = %q, want %q", operation, now, got, want)
+		}
 	}
 }

@@ -63,6 +63,8 @@ var flagDescriptionMap = map[string]string{
 	"parallel_search":            "parallel_search_help",
 	"searchapi_search":           "searchapi_search_help",
 	"sofya_search":               "sofya_search_help",
+	"specstream_search":          "specstream_search_help",
+	"contextdev_search":          "contextdev_search_help",
 	"keenable_search":            "keenable_search_help",
 	"seed":                       "seed_for_lmm_generation",
 	"wipecontext":                "wipe_context",

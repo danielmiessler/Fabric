@@ -35,7 +35,7 @@ func Cli(version string) (err error) {
 		return
 	}
 
-	var registry, err2 = initializeFabric()
+	var registry, err2 = initializeFabric(currentFlags.isSearchOnly())
 	if err2 != nil {
 		if !currentFlags.Setup {
 			debuglog.Log("%s\n", err2.Error())

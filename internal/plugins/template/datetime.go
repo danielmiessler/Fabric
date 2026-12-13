@@ -4,6 +4,7 @@ package template
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -17,14 +18,17 @@ type DateTimePlugin struct{}
 // Time: now (RFC3339), time (HH:MM:SS), unix (timestamp)
 // Hour: startofhour, endofhour
 // Date: today (YYYY-MM-DD), full (Monday, January 2, 2006)
-// Period: startofweek, endofweek, startofmonth, endofmonth
+// Period: startofweek, endofweek (Sunday-Saturday), startofmonth, endofmonth
 // Relative: rel:-1h, rel:-2d, rel:1w, rel:3m, rel:1y
 func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 	debugf("DateTime: operation=%q value=%q", operation, value)
 
 	now := time.Now()
 	debugf("DateTime: reference time=%v", now)
+	return p.applyAt(now, operation, value)
+}
 
+func (p *DateTimePlugin) applyAt(now time.Time, operation string, value string) (string, error) {
 	switch operation {
 	case "now":
 		result := now.Format(time.RFC3339)
@@ -42,12 +46,12 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 		return result, nil
 
 	case "startofhour":
-		result := now.Truncate(time.Hour).Format(time.RFC3339)
+		result := startOfHour(now).Format(time.RFC3339)
 		debugf("DateTime: startofhour=%q", result)
 		return result, nil
 
 	case "endofhour":
-		result := now.Truncate(time.Hour).Add(time.Hour - time.Second).Format(time.RFC3339)
+		result := startOfHour(now).Add(time.Hour - time.Second).Format(time.RFC3339)
 		debugf("DateTime: endofhour=%q", result)
 		return result, nil
 
@@ -77,7 +81,7 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 		return result, nil
 
 	case "endofweek":
-		result := now.AddDate(0, 0, 7-int(now.Weekday())).Format("2006-01-02")
+		result := now.AddDate(0, 0, 6-int(now.Weekday())).Format("2006-01-02")
 		debugf("DateTime: endofweek=%q", result)
 		return result, nil
 
@@ -97,6 +101,14 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 	default:
 		return "", fmt.Errorf(i18n.T("template_datetime_error_unknown_operation"), operation)
 	}
+}
+
+// startOfHour returns the start of the local hour that contains t. It subtracts
+// in absolute time, so the result keeps the offset of t in a repeated DST hour.
+func startOfHour(t time.Time) time.Time {
+	return t.Add(-(time.Duration(t.Minute())*time.Minute +
+		time.Duration(t.Second())*time.Second +
+		time.Duration(t.Nanosecond())))
 }
 
 func (p *DateTimePlugin) handleRelative(now time.Time, value string) (string, error) {
@@ -130,6 +142,10 @@ func (p *DateTimePlugin) handleRelative(now time.Time, value string) (string, er
 	case "d":
 		result = now.AddDate(0, 0, num).Format("2006-01-02")
 	case "w":
+		// Stop num*7 from wrapping to a wrong date.
+		if num > math.MaxInt/7 || num < math.MinInt/7 {
+			return "", fmt.Errorf(i18n.T("template_datetime_error_invalid_number"), value)
+		}
 		result = now.AddDate(0, 0, num*7).Format("2006-01-02")
 	case "m":
 		result = now.AddDate(0, num, 0).Format("2006-01-02")

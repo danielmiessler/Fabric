@@ -119,6 +119,8 @@ _fabric() {
     '(--parallel_search)--parallel_search[Search the web using Parallel]:query:' \
     '(--searchapi_search)--searchapi_search[Search Google using SearchApi]:query:' \
     '(--sofya_search)--sofya_search[Search the web using Sofya]:query:' \
+    '(--specstream_search)--specstream_search[Search the web using SpecStream]:query:' \
+    '(--contextdev_search)--contextdev_search[Search the web using Context.dev]:query:' \
     '(--keenable_search)--keenable_search[Search the web using Keenable]:query:' \
     '(-e --seed)'{-e,--seed}'[Seed to be used for LMM generation]:seed:' \
     '(--thinking)--thinking[Set reasoning/thinking level]:level:(off low medium high)' \

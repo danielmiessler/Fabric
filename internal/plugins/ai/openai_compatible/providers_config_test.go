@@ -58,13 +58,38 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - airub",
+			provider: "airub",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - AIStupidLevel",
 			provider: "AIStupidLevel",
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Atlara",
+			provider: "Atlara",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - AtlasCloud",
+			provider: "AtlasCloud",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Hostinger Router",
 			provider: "Hostinger Router",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Infer",
+			provider: "Infer",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Inference.net",
+			provider: "Inference.net",
 			exists:   true,
 		},
 		{
@@ -80,6 +105,51 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - MiniMax",
 			provider: "MiniMax",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Morse",
+			provider: "Morse",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Nodecode",
+			provider: "Nodecode",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Impact Relay",
+			provider: "Impact Relay",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - UncensoredLabs",
+			provider: "UncensoredLabs",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - LowRefusal",
+			provider: "LowRefusal",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - BF16",
+			provider: "BF16",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Brocoding",
+			provider: "Brocoding",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Lunomi",
+			provider: "Lunomi",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Vuto",
+			provider: "Vuto",
 			exists:   true,
 		},
 		{
@@ -108,6 +178,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Rapid-MLX",
+			provider: "Rapid-MLX",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Straitly",
 			provider: "Straitly",
 			exists:   true,
@@ -118,8 +193,13 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
-			name:     "Existing provider - UberLLM",
-			provider: "UberLLM",
+			name:     "Existing provider - TopxAI",
+			provider: "TopxAI",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - MartLLM",
+			provider: "MartLLM",
 			exists:   true,
 		},
 		{
@@ -130,6 +210,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - OpenCode Go",
 			provider: "OpenCode Go",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - RuAPI",
+			provider: "RuAPI",
 			exists:   true,
 		},
 		{
@@ -150,6 +235,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - EmpirioLabs AI",
 			provider: "EmpirioLabs AI",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Fluence",
+			provider: "Fluence",
 			exists:   true,
 		},
 		{
@@ -180,6 +270,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - llmman",
 			provider: "llmman",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - LLMTR",
+			provider: "LLMTR",
 			exists:   true,
 		},
 		{
@@ -218,6 +313,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - GMI Cloud",
+			provider: "GMI Cloud",
+			exists:   true,
+		},
+		{
 			name:     "Non-existent provider",
 			provider: "NonExistent",
 			exists:   false,
@@ -250,17 +350,29 @@ func TestOpenCodeProvidersConfigureSessionRouting(t *testing.T) {
 }
 
 func TestIsConfiguredOptionalKey(t *testing.T) {
-	const envVar = "APPLE_FOUNDATION_MODELS_API_BASE_URL"
-	t.Setenv(envVar, "")
+	for _, tc := range []struct {
+		provider string
+		envVar   string
+		baseURL  string
+	}{
+		{"Apple Foundation Models", "APPLE_FOUNDATION_MODELS_API_BASE_URL", "http://localhost:1976/v1"},
+		{"Rapid-MLX", "RAPID_MLX_API_BASE_URL", "http://localhost:8000/v1"},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			t.Setenv(tc.envVar, "")
+			client, _ := CreateClient(tc.provider)
+			t.Setenv(client.ApiKey.EnvVariable, "")
+			assert.False(t, client.ApiKey.Required)
+			assert.Equal(t, tc.envVar, client.ApiBaseURL.EnvVariable)
+			if client.IsConfigured() {
+				t.Fatal("optional-key provider must not be configured until its base URL is in the environment")
+			}
 
-	apple, _ := CreateClient("Apple Foundation Models")
-	if apple.IsConfigured() {
-		t.Fatal("optional-key provider must not be configured until its base URL is in the environment")
-	}
-
-	t.Setenv(envVar, "http://localhost:1976/v1")
-	if !apple.IsConfigured() {
-		t.Fatal("optional-key provider must be configured once its base URL is in the environment")
+			t.Setenv(tc.envVar, tc.baseURL)
+			if !client.IsConfigured() {
+				t.Fatal("optional-key provider must be configured once its base URL is in the environment")
+			}
+		})
 	}
 
 	groq, _ := CreateClient("Groq")

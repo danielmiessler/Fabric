@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -24,4 +25,19 @@ func TestSearchToolPrecedenceAndOptIn(t *testing.T) {
 		_, err := handleToolProcessing(flags, registry)
 		require.NoError(t, err)
 	}
+}
+
+func TestSearchOnlyRunStartsWithoutEnvFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	_, err := initializeFabric((&Flags{}).isSearchOnly())
+	require.ErrorContains(t, err, ".env")
+
+	require.False(t, (&Flags{KeenableSearch: "query", Pattern: "summarize"}).isSearchOnly())
+	registry, err := initializeFabric((&Flags{KeenableSearch: "query"}).isSearchOnly())
+	require.NoError(t, err)
+	require.NotNil(t, registry)
+	require.NoFileExists(t, filepath.Join(home, ".config", "fabric", ".env"))
 }

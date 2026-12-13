@@ -170,6 +170,9 @@ Stream AI responses using Server-Sent Events (SSE).
 | `frequencyPenalty` | No | `0.0` | Reduce repetition (-2.0 to 2.0) |
 | `presencePenalty` | No | `0.0` | Encourage new topics (-2.0 to 2.0) |
 | `thinking` | No | `0` | Reasoning level (0=off, or numeric for tokens) |
+| `raw` | No | `false` | Put the pattern text in the user message instead of the system message |
+| `seed` | No | `0` | Seed for repeatable output (0=no seed) |
+| `maxTokens` | No | `0` | Maximum tokens the model may generate (0=vendor default) |
 
 **Response:**
 

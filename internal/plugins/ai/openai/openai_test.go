@@ -29,9 +29,27 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func TestNeedsRawModeGPT6(t *testing.T) {
-	if !NewClient().NeedsRawMode("gpt-6-astra") {
-		t.Fatal("gpt-6 models should use raw mode")
+func TestNeedsRawMode(t *testing.T) {
+	tests := []struct {
+		model string
+		want  bool
+	}{
+		{"gpt-5", true},
+		{"gpt-6-astra", true},
+		{"o1", true},
+		{"o3-mini", true},
+		{"o4-mini", true},
+		{"glm-4.6", true},
+		{"gpt-4o-mini-search-preview", true},
+		{"gpt-4o-mini-search-preview-2025-03-11", true},
+		{"gpt-4o-search-preview", true},
+		{"gpt-4o-search-preview-2025-03-11", true},
+		{"gpt-4o", false},
+		{"gpt-4.1", false},
+		{"openai/o3", false},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, NewClient().NeedsRawMode(tt.model), tt.model)
 	}
 }
 

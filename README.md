@@ -373,6 +373,7 @@ Fabric supports a wide range of AI providers:
 - AtlasCloud
 - AtmoRouter
 - BF16
+- Brocoding
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
@@ -421,6 +422,7 @@ Fabric supports a wide range of AI providers:
 - MartLLM
 - UncensoredLabs
 - Venice AI
+- Vuto
 - Wiro
 - WorldRouter
 - Y-API

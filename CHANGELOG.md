@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.604 (2026-12-13)
+
+### PR [#2371](https://github.com/danielmiessler/Fabric/pull/2371) by [Lanqiao-Luca](https://github.com/Lanqiao-Luca) and [ksylvan](https://github.com/ksylvan): Remove Markdown fence indentation from extracted code
+
+- Fix: `--extract` and `--extract-last` now remove the opening-fence indentation from each body line. Relative indentation in the body is kept.
+
 ## v1.4.603 (2026-12-13)
 
 ### PR [#2409](https://github.com/danielmiessler/Fabric/pull/2409) by [ksylvan](https://github.com/ksylvan): fix(ai): forward --maxTokens and --seed in OpenAI raw mode, Ollama, and POST /chat

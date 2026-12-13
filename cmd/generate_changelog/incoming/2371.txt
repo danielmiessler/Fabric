@@ -1,3 +1,0 @@
-### PR [#2371](https://github.com/danielmiessler/Fabric/pull/2371) by [Lanqiao-Luca](https://github.com/Lanqiao-Luca) and [ksylvan](https://github.com/ksylvan): Remove Markdown fence indentation from extracted code
-
-- Fix: `--extract` and `--extract-last` now remove the opening-fence indentation from each body line. Relative indentation in the body is kept.

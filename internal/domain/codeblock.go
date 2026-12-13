@@ -7,7 +7,7 @@ import "strings"
 //
 // A fence is a line of three or more backticks or tildes, optionally indented
 // by up to three spaces and followed by an info string such as a language tag.
-// Body lines lose up to that many leading spaces.
+// Body lines lose leading spaces up to the opening fence indentation.
 // The block is closed by a line of the same character that is at least as long
 // as the opening fence. A block left open at the end of text runs to the end.
 // The second return value is false when text contains no fenced code block.

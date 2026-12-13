@@ -94,9 +94,22 @@ func TestExtractFencedCodeBlock(t *testing.T) {
 			wantFound: true,
 		},
 		{
-			name:      "remove only the opening fence indentation",
+			name:      "body loses only the opening fence indentation",
 			input:     "   ```python\n   def f():\n       return 1\n \n# comment\n ```",
 			want:      "def f():\n    return 1\n\n# comment",
+			wantFound: true,
+		},
+		{
+			name:      "tab-indented body line keeps its tab",
+			input:     "   ```\n\tcode\n   ```",
+			want:      "\tcode",
+			wantFound: true,
+		},
+		{
+			name:      "indent resets between blocks",
+			input:     "   ```\n   a\n   ```\n```\n  b\n```",
+			last:      true,
+			want:      "  b",
 			wantFound: true,
 		},
 		{

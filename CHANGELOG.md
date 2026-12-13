@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.602 (2026-12-13)
+
+### PR [#2408](https://github.com/danielmiessler/Fabric/pull/2408) by [ksylvan](https://github.com/ksylvan): feat(providers): add Brocoding and Vuto as OpenAI-compatible providers
+
+- Added Brocoding (`https://brocod.ing/v1`) and Vuto (`https://vuto.ai/v2`) to the OpenAI-compatible ProviderMap.
+- Added `TestCreateClient` cases for both providers.
+- Updated the provider lists in the English, Chinese, and Arabic README files.
+- Consolidated and superseded two earlier provider pull requests (#2405 and #2402) into a single change.
+
 ## v1.4.601 (2026-12-10)
 
 ### PR [#2401](https://github.com/danielmiessler/Fabric/pull/2401) by [nurlanmnn](https://github.com/nurlanmnn): fix(domain): ignore brackets inside JSON strings when parsing file changes

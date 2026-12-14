@@ -221,7 +221,7 @@ func Init() (ret *Flags, err error) {
 						} else {
 							flagField.Set(yamlField)
 						}
-						debuglog.Debug(debuglog.Detailed, "Applied YAML value for %s: %v\n", yamlTag, yamlField.Interface())
+						debuglog.Debug(debuglog.Detailed, "Applied YAML value for %s\n", yamlTag)
 					}
 				}
 			}
@@ -327,7 +327,7 @@ func loadYAMLConfig(configPath string) (*Flags, error) {
 		return nil, fmt.Errorf(i18n.T("error_parsing_config_file"), err)
 	}
 
-	debuglog.Debug(debuglog.Detailed, "Config: %v\n", config)
+	debuglog.Debug(debuglog.Detailed, "Loaded configuration (%d bytes)\n", len(data))
 
 	return config, nil
 }

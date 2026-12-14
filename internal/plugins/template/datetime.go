@@ -20,8 +20,6 @@ type DateTimePlugin struct{}
 // Period: startofweek, endofweek, startofmonth, endofmonth
 // Relative: rel:-1h, rel:-2d, rel:1w, rel:3m, rel:1y
 func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
-	debugf("DateTime: operation=%q value=%q", operation, value)
-
 	now := time.Now()
 	debugf("DateTime: reference time=%v", now)
 
@@ -100,8 +98,6 @@ func (p *DateTimePlugin) Apply(operation string, value string) (string, error) {
 }
 
 func (p *DateTimePlugin) handleRelative(now time.Time, value string) (string, error) {
-	debugf("DateTime: handling relative time value=%q", value)
-
 	if value == "" {
 		return "", errors.New(i18n.T("template_datetime_error_relative_requires_value"))
 	}

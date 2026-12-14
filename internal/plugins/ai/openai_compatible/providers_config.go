@@ -368,6 +368,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.gmi-serving.com/v1",
 		ImplementsResponses: false,
 	},
+	"Hopscotch": {
+		Name:                "Hopscotch",
+		BaseURL:             "https://api.hopscotchlabs.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Hostinger Router": {
 		Name:                "Hostinger Router",
 		BaseURL:             "https://router.hostinger.com/v1",

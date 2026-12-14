@@ -38,7 +38,7 @@ jobs:
           go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest ./...
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v21
+        uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Check Formatting
         run: nix flake check

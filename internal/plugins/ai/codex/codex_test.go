@@ -166,6 +166,25 @@ func TestBuildCodexResponseParamsMovesSystemPromptToInstructions(t *testing.T) {
 	}
 }
 
+func TestBuildCodexResponseParamsUsesCodexWebSearchToolType(t *testing.T) {
+	client := NewClient()
+
+	req := client.buildCodexResponseParams([]*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "What changed in the latest release?"},
+	}, &domain.ChatOptions{
+		Model:  "gpt-5.4",
+		Search: true,
+	})
+
+	encoded, err := json.Marshal(req.Tools)
+	if err != nil {
+		t.Fatalf("json.Marshal(tools) error = %v", err)
+	}
+	if got, want := string(encoded), `[{"type":"web_search"}]`; got != want {
+		t.Fatalf("tools = %s, want %s", got, want)
+	}
+}
+
 func TestListModelsFiltersSupportedVisibleModels(t *testing.T) {
 	modelsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got == "" {

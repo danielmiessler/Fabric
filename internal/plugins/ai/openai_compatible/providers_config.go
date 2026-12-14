@@ -242,9 +242,19 @@ var ProviderMap = map[string]ProviderConfig{
 		ModelsURL:           "static:abacus",
 		ImplementsResponses: false,
 	},
+	"AIGROW": {
+		Name:                "AIGROW",
+		BaseURL:             "https://aigrow.gg/v1",
+		ImplementsResponses: false,
+	},
 	"AIML": {
 		Name:                "AIML",
 		BaseURL:             "https://api.aimlapi.com/v1",
+		ImplementsResponses: false,
+	},
+	"airub": {
+		Name:                "airub",
+		BaseURL:             "https://api.airub.ru/v1",
 		ImplementsResponses: false,
 	},
 	"AIStupidLevel": {
@@ -268,14 +278,49 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://global.api-route.com/v1",
 		ImplementsResponses: false,
 	},
+	"Atlara": {
+		Name:                "Atlara",
+		BaseURL:             "https://api.atlara.ai/v1",
+		ImplementsResponses: false,
+	},
+	"AtlasCloud": {
+		Name:                "AtlasCloud",
+		BaseURL:             "https://api.atlascloud.ai/v1",
+		ImplementsResponses: false,
+	},
+	"AtmoRouter": {
+		Name:                "AtmoRouter",
+		BaseURL:             "https://atmorouter.dev/v1",
+		ImplementsResponses: false,
+	},
 	"ByteDance Ark": {
 		Name:                "ByteDance Ark",
 		BaseURL:             "https://ark.cn-beijing.volces.com/api/v3",
 		ImplementsResponses: false,
 	},
+	"BF16": {
+		Name:                "BF16",
+		BaseURL:             "https://api.bf16.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Brocoding": {
+		Name:                "Brocoding",
+		BaseURL:             "https://brocod.ing/v1",
+		ImplementsResponses: false,
+	},
 	"Cerebras": {
 		Name:                "Cerebras",
 		BaseURL:             "https://api.cerebras.ai/v1",
+		ImplementsResponses: false,
+	},
+	"cheapaimodel": {
+		Name:                "cheapaimodel",
+		BaseURL:             "https://api.cheapaimodel.ai/v1",
+		ImplementsResponses: false,
+	},
+	"llmbuzz": {
+		Name:                "llmbuzz",
+		BaseURL:             "https://api.llm.buzz/api/v1",
 		ImplementsResponses: false,
 	},
 	"Cheaper Inference": {
@@ -303,14 +348,44 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.edenai.run/v3",
 		ImplementsResponses: false,
 	},
+	"EmpirioLabs AI": {
+		Name:                "EmpirioLabs AI",
+		BaseURL:             "https://api.empiriolabs.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Fluence": {
+		Name:                "Fluence",
+		BaseURL:             "https://api.fluence.cloud/v1",
+		ImplementsResponses: false,
+	},
 	"FuturMix": {
 		Name:                "FuturMix",
 		BaseURL:             "https://futurmix.ai/v1",
 		ImplementsResponses: false,
 	},
+	"GMI Cloud": {
+		Name:                "GMI Cloud",
+		BaseURL:             "https://api.gmi-serving.com/v1",
+		ImplementsResponses: false,
+	},
 	"Hostinger Router": {
 		Name:                "Hostinger Router",
 		BaseURL:             "https://router.hostinger.com/v1",
+		ImplementsResponses: false,
+	},
+	"Impact Relay": {
+		Name:                "Impact Relay",
+		BaseURL:             "https://api.impact-relay.com/v1",
+		ImplementsResponses: false,
+	},
+	"Infer": {
+		Name:                "Infer",
+		BaseURL:             "https://infer.flow7.org/v1",
+		ImplementsResponses: false,
+	},
+	"Inference.net": {
+		Name:                "Inference.net",
+		BaseURL:             "https://api.inference.net/v1",
 		ImplementsResponses: false,
 	},
 	"Infermatic": {
@@ -342,9 +417,29 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "http://localhost:4000",
 		ImplementsResponses: false,
 	},
+	"llm.buzz": {
+		Name:                "llm.buzz",
+		BaseURL:             "https://api.llm.buzz/api/v1",
+		ImplementsResponses: false,
+	},
 	"llmman": {
 		Name:                "llmman",
 		BaseURL:             "http://localhost:17434/v1",
+		ImplementsResponses: false,
+	},
+	"LLMTR": {
+		Name:                "LLMTR",
+		BaseURL:             "https://llmtr.com/v1",
+		ImplementsResponses: false,
+	},
+	"LowRefusal": {
+		Name:                "LowRefusal",
+		BaseURL:             "https://lowrefusal.com/v1",
+		ImplementsResponses: false,
+	},
+	"Lunomi": {
+		Name:                "Lunomi",
+		BaseURL:             "https://api.lunomi.io/v1",
 		ImplementsResponses: false,
 	},
 	"Mammouth": {
@@ -363,6 +458,16 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.mistral.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Morse": {
+		Name:                "Morse",
+		BaseURL:             "https://inference.trymorse.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Nodecode": {
+		Name:                "Nodecode",
+		BaseURL:             "https://api.nodecode.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Novita AI": {
 		Name:                "Novita AI",
 		BaseURL:             "https://api.novita.ai/openai/v1",
@@ -371,6 +476,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"onomeo": {
 		Name:                "onomeo",
 		BaseURL:             "https://onomeo.com/v1",
+		ImplementsResponses: false,
+	},
+	"Obscurify AI": {
+		Name:                "Obscurify AI",
+		BaseURL:             "https://obscurify.ai/v1",
 		ImplementsResponses: false,
 	},
 	"OpenCode Go": {
@@ -412,9 +522,20 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.pzero.studio/v1",
 		ImplementsResponses: false,
 	},
+	"Rapid-MLX": {
+		Name:                "Rapid-MLX",
+		BaseURL:             "http://localhost:8000/v1",
+		ImplementsResponses: false,
+		ApiKeyOptional:      true,
+	},
 	"Requesty": {
 		Name:                "Requesty",
 		BaseURL:             "https://router.requesty.ai/v1",
+		ImplementsResponses: false,
+	},
+	"RuAPI": {
+		Name:                "RuAPI",
+		BaseURL:             "https://www.ruapi.ai/v1",
 		ImplementsResponses: false,
 	},
 	"Runcrate": {
@@ -427,9 +548,29 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.siliconflow.cn/v1",
 		ImplementsResponses: false,
 	},
+	"StandardCompute": {
+		Name:                "StandardCompute",
+		BaseURL:             "https://api.stdcmpt.com/v1",
+		ImplementsResponses: false,
+	},
+	"Straitly": {
+		Name:                "Straitly",
+		BaseURL:             "https://api.straitly.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Synap": {
+		Name:                "Synap",
+		BaseURL:             "https://synap402.com/v1",
+		ImplementsResponses: false,
+	},
 	"Synthorai": {
 		Name:                "Synthorai",
 		BaseURL:             "https://synthorai.io/v1",
+		ImplementsResponses: false,
+	},
+	"TeamoRouter": {
+		Name:                "TeamoRouter",
+		BaseURL:             "https://api.teamorouter.com/v1",
 		ImplementsResponses: false,
 	},
 	"Together": {
@@ -437,9 +578,24 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.together.xyz/v1",
 		ImplementsResponses: false,
 	},
+	"TopxAI": {
+		Name:                "TopxAI",
+		BaseURL:             "https://api.topxai.xyz/v1",
+		ImplementsResponses: false,
+	},
 	"TrustedRouter": {
 		Name:                "TrustedRouter",
 		BaseURL:             "https://api.trustedrouter.com/v1",
+		ImplementsResponses: false,
+	},
+	"MartLLM": {
+		Name:                "MartLLM",
+		BaseURL:             "https://api.martllm.com/v1",
+		ImplementsResponses: false,
+	},
+	"UncensoredLabs": {
+		Name:                "UncensoredLabs",
+		BaseURL:             "https://uncensoredlabs.dev/v1",
 		ImplementsResponses: false,
 	},
 	"Venice AI": {
@@ -447,9 +603,24 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.venice.ai/api/v1",
 		ImplementsResponses: false,
 	},
+	"Vuto": {
+		Name:                "Vuto",
+		BaseURL:             "https://vuto.ai/v2",
+		ImplementsResponses: false,
+	},
 	"WebWright": {
 		Name:                "WebWright",
 		BaseURL:             "https://webwright.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Wiro": {
+		Name:                "Wiro",
+		BaseURL:             "https://llm.wiro.ai/v1",
+		ImplementsResponses: false,
+	},
+	"WorldRouter": {
+		Name:                "WorldRouter",
+		BaseURL:             "https://inference-api.worldrouter.ai/v1",
 		ImplementsResponses: false,
 	},
 	"Y-API": {

@@ -25,7 +25,7 @@ Current Year: {{plugin:datetime:year}}
 
 ```
 Week Start: {{plugin:datetime:startofweek}}
-Week End: {{plugin:datetime:endofweek}}
+Week End: {{plugin:datetime:endofweek}} (Sunday-Saturday week)
 Month Start: {{plugin:datetime:startofmonth}}
 Month End: {{plugin:datetime:endofmonth}}
 ```

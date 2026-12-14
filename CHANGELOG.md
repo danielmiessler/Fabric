@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.4.606 (2026-12-13)
+
+### PR [#2411](https://github.com/danielmiessler/Fabric/pull/2411) by [ksylvan](https://github.com/ksylvan): chore(ci): update nix-installer-action to v23
+
+- Update `DeterminateSystems/nix-installer-action` from v21 to v23 in the CI and version update workflows.
+- v21 targets Node.js 20, which GitHub Actions deprecated. v22 and later target Node.js 24.
+
+## v1.4.605 (2026-12-13)
+
+### PR [#2362](https://github.com/danielmiessler/Fabric/pull/2362) by [ZainnQureshii](https://github.com/ZainnQureshii) and [ksylvan](https://github.com/ksylvan): fix(cli): save patterned YouTube playlist output to the requested file
+
+- Fixed `--playlist` with `--pattern` and `-o` writing a video-list CSV to the output file and passing empty input to the pattern; the CSV export now runs only when the command is not a chat request.
+- Added a regression test with a local YouTube API fixture and a fake model that checks both the standalone CSV export and the saved pattern response.
+
 ## v1.4.604 (2026-12-13)
 
 ### PR [#2371](https://github.com/danielmiessler/Fabric/pull/2371) by [Lanqiao-Luca](https://github.com/Lanqiao-Luca) and [ksylvan](https://github.com/ksylvan): Remove Markdown fence indentation from extracted code

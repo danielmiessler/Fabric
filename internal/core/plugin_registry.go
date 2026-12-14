@@ -53,6 +53,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/sofya"
 	"github.com/danielmiessler/fabric/internal/tools/specstream"
 	"github.com/danielmiessler/fabric/internal/tools/spotify"
+	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/danielmiessler/fabric/internal/tools/youtube"
 	"github.com/danielmiessler/fabric/internal/util"
 )
@@ -78,6 +79,7 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 		Spotify:        spotify.NewSpotify(),
 		Strategies:     strategy.NewStrategiesManager(),
 	}
+	ret.Tapline = ret.YouTube.Tapline
 
 	var homedir string
 	if homedir, err = os.UserHomeDir(); err != nil {
@@ -164,6 +166,7 @@ type PluginRegistry struct {
 	PatternsLoader     *tools.PatternsLoader
 	CustomPatterns     *custom_patterns.CustomPatterns
 	YouTube            *youtube.YouTube
+	Tapline            *tapline.Client
 	Language           *lang.Language
 	Jina               *jina.Client
 	Keenable           *keenable.Client
@@ -192,7 +195,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	}
 
 	o.YouTube.SetupFillEnvFileContent(&envFileContent)
-	o.YouTube.Tapline.SetupFillEnvFileContent(&envFileContent)
+	o.Tapline.SetupFillEnvFileContent(&envFileContent)
 	o.Jina.SetupFillEnvFileContent(&envFileContent)
 	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
@@ -360,7 +363,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.YouTube.Tapline, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Tapline, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -548,7 +551,7 @@ func (o *PluginRegistry) Configure() (err error) {
 
 	// These plugins are optional. Ignore their configuration errors.
 	_ = o.YouTube.Configure()
-	_ = o.YouTube.Tapline.Configure()
+	_ = o.Tapline.Configure()
 	_ = o.Jina.Configure()
 	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()

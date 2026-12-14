@@ -4,7 +4,7 @@
 // - yt-dlp: Required for transcript extraction (must be installed separately)
 // - ffmpeg and tesseract: Required, with yt-dlp, for visual extraction
 // - YouTube API key: Optional, only needed for comments, metadata, duration, and playlists
-// - Tapline API key: Optional, gets transcripts, comments, metadata, and playlists over HTTP
+// - Tapline API key: Optional, gets transcripts, comments, metadata, and playlists over HTTPS
 //
 // The implementation uses yt-dlp for transcript extraction and the YouTube API
 // for comments/metadata. When a Tapline API key is set, Tapline is asked first:
@@ -93,7 +93,9 @@ type YouTube struct {
 	// YtDlpArgs holds the yt-dlp arguments from the --yt-dlp-args flag or the
 	// config file. GrabTranscript and GrabTranscriptWithTimestamps use them.
 	YtDlpArgs string
-	Tapline   *tapline.Client
+	// Tapline, when its key is set, is asked first. On an error, transcripts fall back to yt-dlp,
+	// and comments, metadata, and playlists fall back to the YouTube API when its key is set.
+	Tapline *tapline.Client
 
 	normalizeRegex *regexp.Regexp
 	service        *youtube.Service
@@ -152,31 +154,29 @@ func (o *YouTube) GrabTranscriptForUrl(url string, language string) (ret string,
 	return o.GrabTranscript(videoId, language)
 }
 
-// GrabTranscript retrieves the transcript for the specified video ID using yt-dlp
-// and the arguments in the YtDlpArgs field.
+// GrabTranscript retrieves the transcript for the specified video ID from Tapline when its
+// key is set, else (or when Tapline fails) with yt-dlp and the arguments in the YtDlpArgs field.
 // The language parameter specifies the preferred subtitle language code (e.g., "en", "es").
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscript(videoId string, language string) (ret string, err error) {
 	return o.GrabTranscriptWithArgs(videoId, language, o.YtDlpArgs)
 }
 
-// GrabTranscriptWithArgs retrieves the transcript for the specified video ID using yt-dlp
-// with custom command-line arguments. The language parameter specifies the preferred subtitle
+// GrabTranscriptWithArgs retrieves the transcript for the specified video ID from Tapline when its
+// key is set, else (or when Tapline fails) with yt-dlp and custom command-line arguments, which
+// Tapline does not use. The language parameter specifies the preferred subtitle
 // language code. The additionalArgs parameter allows passing extra yt-dlp options like
 // "--cookies-from-browser brave" for authentication.
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
-	if o.Tapline.IsConfigured() {
-		if ret, err = o.tryMethodTapline(videoId, language, o.readAndCleanVTTFile); err == nil {
-			return
-		}
-		debuglog.Log(i18n.T("youtube_tapline_transcript_fallback"), err)
-	}
-	return o.tryMethodYtDlp(videoId, language, additionalArgs)
+	return o.grabTranscriptTaplineFirst(videoId, language, o.readAndCleanVTTFile, func() (string, error) {
+		return o.tryMethodYtDlp(videoId, language, additionalArgs)
+	})
 }
 
 // GrabTranscriptWithTimestamps retrieves the transcript with timestamps for the specified
-// video ID using yt-dlp and the arguments in the YtDlpArgs field. The language parameter
+// video ID from Tapline when its key is set, else (or when Tapline fails) with yt-dlp and the
+// arguments in the YtDlpArgs field. The language parameter
 // specifies the preferred subtitle language code.
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
 // It returns the timestamped transcript text or an error if the transcript cannot be retrieved.
@@ -185,45 +185,15 @@ func (o *YouTube) GrabTranscriptWithTimestamps(videoId string, language string) 
 }
 
 // GrabTranscriptWithTimestampsWithArgs retrieves the transcript with timestamps for the specified
-// video ID using yt-dlp with custom command-line arguments. The language parameter specifies the
+// video ID from Tapline when its key is set, else (or when Tapline fails) with yt-dlp and custom
+// command-line arguments, which Tapline does not use. The language parameter specifies the
 // preferred subtitle language code. The additionalArgs parameter allows passing extra yt-dlp options.
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
 // It returns the timestamped transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithTimestampsWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
-	if o.Tapline.IsConfigured() {
-		if ret, err = o.tryMethodTapline(videoId, language, o.readAndFormatVTTWithTimestamps); err == nil {
-			return
-		}
-		debuglog.Log(i18n.T("youtube_tapline_transcript_fallback"), err)
-	}
-	return o.tryMethodYtDlpWithTimestamps(videoId, language, additionalArgs)
-}
-
-// tryMethodTapline gets the subtitles of videoId from Tapline as VTT and
-// applies processVTTFileFunc to them.
-func (o *YouTube) tryMethodTapline(videoId string, language string, processVTTFileFunc func(filename string) (string, error)) (ret string, err error) {
-	var fallbackLanguages []string
-	if len(language) > 2 {
-		fallbackLanguages = append(fallbackLanguages, language[:2])
-	}
-	fallbackLanguages = append(fallbackLanguages, "*")
-
-	var vtt string
-	if vtt, err = o.Tapline.GrabSubtitlesVTT(videoId, language, fallbackLanguages); err != nil {
-		return
-	}
-
-	tempDir, err := os.MkdirTemp("", "fabric-youtube-")
-	if err != nil {
-		return "", fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_failed_create_temp_dir"), err))
-	}
-	defer os.RemoveAll(tempDir)
-
-	vttFile := filepath.Join(tempDir, videoId+".vtt")
-	if err = os.WriteFile(vttFile, []byte(vtt), 0600); err != nil {
-		return
-	}
-	return processVTTFileFunc(vttFile)
+	return o.grabTranscriptTaplineFirst(videoId, language, o.readAndFormatVTTWithTimestamps, func() (string, error) {
+		return o.tryMethodYtDlpWithTimestamps(videoId, language, additionalArgs)
+	})
 }
 
 func detectError(ytOutput io.Reader) error {
@@ -714,17 +684,6 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 	return
 }
 
-func (o *YouTube) fetchPlaylistVideosViaTapline(playlistID string) (ret []*VideoMeta, err error) {
-	var entries []tapline.PlaylistEntry
-	if entries, err = o.Tapline.FetchPlaylist(playlistID); err != nil {
-		return
-	}
-	for _, entry := range entries {
-		ret = append(ret, &VideoMeta{entry.VideoId, entry.Title, o.normalizeFileName(entry.Title)})
-	}
-	return
-}
-
 // SaveVideosToCSV saves the list of videos to a CSV file.
 func (o *YouTube) SaveVideosToCSV(filename string, videos []*VideoMeta) (err error) {
 	var file *os.File
@@ -908,44 +867,6 @@ func (o *YouTube) GrabMetadata(videoId string) (metadata *VideoMetadata, err err
 		Tags:         video.Snippet.Tags,
 		ViewCount:    viewCount,
 		LikeCount:    likeCount,
-	}
-	return
-}
-
-// youtubeCategoryIds maps the assignable YouTube video category names to the IDs the Data API returns.
-var youtubeCategoryIds = map[string]string{
-	"Film & Animation": "1", "Autos & Vehicles": "2", "Music": "10", "Pets & Animals": "15", "Sports": "17",
-	"Travel & Events": "19", "Gaming": "20", "People & Blogs": "22", "Comedy": "23", "Entertainment": "24",
-	"News & Politics": "25", "Howto & Style": "26", "Education": "27", "Science & Technology": "28",
-	"Nonprofits & Activism": "29",
-}
-
-func (o *YouTube) grabMetadataViaTapline(videoId string) (metadata *VideoMetadata, err error) {
-	var video *tapline.Metadata
-	if video, err = o.Tapline.GrabMetadata(videoId); err != nil {
-		return nil, fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_error_getting_metadata"), err))
-	}
-
-	publishedAt := video.UploadDate
-	if video.Timestamp != 0 {
-		publishedAt = time.Unix(video.Timestamp, 0).UTC().Format(time.RFC3339)
-	}
-	var categoryId string
-	if len(video.Categories) > 0 {
-		categoryId = youtubeCategoryIds[video.Categories[0]]
-	}
-
-	metadata = &VideoMetadata{
-		Id:           video.VideoId,
-		Title:        video.Title,
-		Description:  video.Description,
-		PublishedAt:  publishedAt,
-		ChannelId:    video.ChannelId,
-		ChannelTitle: video.Channel,
-		CategoryId:   categoryId,
-		Tags:         video.Tags,
-		ViewCount:    video.ViewCount,
-		LikeCount:    video.LikeCount,
 	}
 	return
 }

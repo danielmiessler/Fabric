@@ -1,0 +1,7 @@
+### PR [#2324](https://github.com/danielmiessler/Fabric/pull/2324) by [tanishqbaweja](https://github.com/tanishqbaweja) and [ksylvan](https://github.com/ksylvan): fix(cli): apply --extract to --workflow output and print it with --stream
+
+- Fixed `--workflow` to honor `--extract` and `--extract-last`, so the extracted code block is printed, copied (`-c`), and written (`-o`) instead of the full final-step response.
+- Fixed silent output when combining `--workflow` with `--stream`: buffered stream results are now printed, so `fabric --workflow wf.yaml -s --extract` no longer exits with empty stdout.
+- Hardened CLI output security by removing sensitive configuration, prompts, and responses from debug logs and hiding provider error details in workflow diagnostics.
+- Centralized fenced code extraction across chat and workflow processing, preserving indentation and trailing whitespace.
+- Improved file output reliability with atomic writes using owner-only permissions, removal of duplicate trailing newlines, and reporting of stdout write failures.

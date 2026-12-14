@@ -425,14 +425,14 @@ schema = 3
     version = "v0.33.0"
     hash = "sha256-+vJT1JCDgvIPbWCwofV5sSGB3l02suNlphcGBIodbSw="
   [mod."golang.org/x/crypto"]
-    version = "v0.58.0"
-    hash = "sha256-33ioL7suoYfgBIEQDAeqy+lwhbCgy885BkcXavowffo="
+    version = "v0.60.0"
+    hash = "sha256-dJDDT6qU8L/Xgj8A+wojca9zOYuUue9tZUa8vIkvA4s="
   [mod."golang.org/x/mod"]
     version = "v0.43.0"
     hash = "sha256-JwZNuiZrkAScZmQqEvmF0mDzhgyJuf5H31YjeaZWshU="
   [mod."golang.org/x/net"]
-    version = "v0.62.0"
-    hash = "sha256-BX+i/MyhVigz/sDRJNGydfkimaeAHAFtrRN//eXuZFY="
+    version = "v0.64.0"
+    hash = "sha256-UGTFxH0Z1PCu4ZB2OEBjfA7ZYeZZhatxOOxVjeWdnRo="
   [mod."golang.org/x/oauth2"]
     version = "v0.38.0"
     hash = "sha256-cYUQdmagDGC4lkqukAdSNQXJoIlknqMKsSFiFhRRxrs="

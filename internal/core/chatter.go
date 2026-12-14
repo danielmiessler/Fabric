@@ -46,7 +46,7 @@ func recordFirstStreamError(errChan chan error, err error) {
 	select {
 	case errChan <- err:
 	default:
-		debuglog.Debug(debuglog.Wire, "additional stream error discarded: %v\n", err)
+		debuglog.Debug(debuglog.Wire, "additional stream error discarded\n")
 	}
 }
 
@@ -102,7 +102,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 	if debuglog.GetLevel() >= debuglog.Wire {
 		debuglog.Debug(debuglog.Wire, "FABRIC->LLM request messages (%d)\n", len(vendorMessages))
 		for i, msg := range vendorMessages {
-			debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] role=%s content=%q\n", i, msg.Role, msg.Content)
+			debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] role=%s bytes=%d\n", i, msg.Role, len(msg.Content))
 			if len(msg.MultiContent) > 0 {
 				debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] parts=%d\n", i, len(msg.MultiContent))
 			}
@@ -146,7 +146,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 
 		for update := range responseChan {
 			if debuglog.GetLevel() >= debuglog.Wire {
-				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s content=%q\n", update.Type, update.Content)
+				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s bytes=%d\n", update.Type, len(update.Content))
 				if update.Usage != nil {
 					debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream usage input=%d output=%d total=%d\n", update.Usage.InputTokens, update.Usage.OutputTokens, update.Usage.TotalTokens)
 				}
@@ -185,9 +185,6 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 					)
 				}
 			case domain.StreamTypeError:
-				if !opts.Quiet {
-					fmt.Fprintf(os.Stderr, "%s\n", fmt.Sprintf(i18n.T("chatter_error_stream_update"), update.Content))
-				}
 				recordFirstStreamError(errChan, &domain.ProviderError{Err: errors.New(update.Content)})
 			}
 		}
@@ -213,7 +210,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 			return
 		}
 		if debuglog.GetLevel() >= debuglog.Wire {
-			debuglog.Debug(debuglog.Wire, "LLM->FABRIC response content=%q\n", message)
+			debuglog.Debug(debuglog.Wire, "LLM->FABRIC response bytes=%d\n", len(message))
 		}
 	}
 

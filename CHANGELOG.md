@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.606 (2026-12-13)
+
+### PR [#2411](https://github.com/danielmiessler/Fabric/pull/2411) by [ksylvan](https://github.com/ksylvan): chore(ci): update nix-installer-action to v23
+
+- Update `DeterminateSystems/nix-installer-action` from v21 to v23 in the CI and version update workflows.
+- v21 targets Node.js 20, which GitHub Actions deprecated. v22 and later target Node.js 24.
+
 ## v1.4.605 (2026-12-13)
 
 ### PR [#2362](https://github.com/danielmiessler/Fabric/pull/2362) by [ZainnQureshii](https://github.com/ZainnQureshii) and [ksylvan](https://github.com/ksylvan): fix(cli): save patterned YouTube playlist output to the requested file

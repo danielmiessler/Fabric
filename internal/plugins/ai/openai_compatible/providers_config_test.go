@@ -173,6 +173,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - OpenLux",
+			provider: "OpenLux",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Synap",
 			provider: "Synap",
 			exists:   true,

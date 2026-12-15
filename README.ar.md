@@ -335,6 +335,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Novita AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter

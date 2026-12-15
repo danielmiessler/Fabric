@@ -403,6 +403,7 @@ Fabric supports a wide range of AI providers:
 - Obscurify AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter

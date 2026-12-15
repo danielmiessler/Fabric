@@ -131,7 +131,7 @@ func (c *Client) Search(query string) (ret string, err error) {
 			continue
 		}
 		fmt.Fprintf(&sb, "## %s\n%s\n\n%s\n\n",
-			truncate(r.Title, titleMaxChars), truncate(r.URL, urlMaxChars), truncate(r.Snippet, snippetMaxChars))
+			truncate(sanitize(r.Title), titleMaxChars), truncate(sanitize(r.URL), urlMaxChars), truncate(sanitize(r.Snippet), snippetMaxChars))
 		count++
 	}
 	ret = strings.TrimSpace(sb.String())

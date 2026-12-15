@@ -243,3 +243,13 @@ func TestSearchLimitsResultsAndFields(t *testing.T) {
 	require.NotContains(t, got, strings.Repeat("T", titleMaxChars+1))
 	require.NotContains(t, got, strings.Repeat("s", snippetMaxChars+1))
 }
+
+func TestSearchResultsArePrintable(t *testing.T) {
+	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"results":[{"title":"a\u001b]0;x\u0007\nb","url":"https://example.com/\u001b","snippet":"s\u001b[2J"}]}`)
+	})
+
+	got, err := newClient("secret").Search("q")
+	require.NoError(t, err)
+	require.Equal(t, "## a ]0;x  b\nhttps://example.com/ \n\ns [2J", got)
+}

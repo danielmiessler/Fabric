@@ -78,6 +78,12 @@ func TestSearchKeepsKeyOutOfURL(t *testing.T) {
 	require.Equal(t, "query=a%26b%3Dc", rawQuery.Load())
 }
 
+func TestNewClientApiKeySetting(t *testing.T) {
+	client := NewClient()
+	require.Equal(t, "TINYFISH_API_KEY", client.ApiKey.EnvVariable)
+	require.False(t, client.ApiKey.Required)
+}
+
 func TestIsConfiguredRequiresApiKey(t *testing.T) {
 	require.False(t, newClient("").IsConfigured())
 	require.False(t, newClient("   ").IsConfigured())
@@ -225,12 +231,12 @@ func TestSearchPreservesBodyReadFailures(t *testing.T) {
 func TestSearchLimitsResultsAndFields(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`{"results":[`)
-	for i := range 50 {
+	for i := range maxResults + 1 {
 		if i > 0 {
 			sb.WriteString(",")
 		}
 		fmt.Fprintf(&sb, `{"title":%q,"url":"https://example.com/%d","snippet":%q}`,
-			strings.Repeat("T", 500), i, strings.Repeat("s", 5000))
+			strings.Repeat("T", titleMaxChars+1), i, strings.Repeat("s", snippetMaxChars+1))
 	}
 	sb.WriteString(`]}`)
 	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
@@ -242,6 +248,42 @@ func TestSearchLimitsResultsAndFields(t *testing.T) {
 	require.Equal(t, maxResults, strings.Count(got, "## "))
 	require.NotContains(t, got, strings.Repeat("T", titleMaxChars+1))
 	require.NotContains(t, got, strings.Repeat("s", snippetMaxChars+1))
+}
+
+func TestTruncate(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		max  int
+		want string
+	}{
+		{"empty", "", 3, ""},
+		{"under the limit", "ab", 3, "ab"},
+		{"at the limit", "abc", 3, "abc"},
+		{"one over", "abcd", 3, "abc…"},
+		{"multi-byte at the limit", "日本語", 3, "日本語"},
+		{"multi-byte one over", "日本語版", 3, "日本語…"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, truncate(tc.in, tc.max))
+		})
+	}
+}
+
+func TestSearchUsesURLWhenTitleIsEmpty(t *testing.T) {
+	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"results":[
+			{"url":"https://example.com/missing","snippet":"one"},
+			{"title":" \u001b\n ","url":"https://example.com/\u001bblank","snippet":"two"},
+			{"title":"","url":"\u001b","snippet":"dropped"}
+		]}`)
+	})
+
+	got, err := newClient("secret").Search("q")
+	require.NoError(t, err)
+	require.Equal(t, "## https://example.com/missing\nhttps://example.com/missing\n\none\n\n"+
+		"## https://example.com/ blank\nhttps://example.com/ blank\n\ntwo", got)
 }
 
 func TestSearchResultsArePrintable(t *testing.T) {

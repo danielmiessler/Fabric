@@ -85,6 +85,7 @@ type searchResponse struct {
 }
 
 // Search returns the top web results for query as markdown, one section per result.
+// It returns an empty string when there are no results, and at most maxResults results.
 func (c *Client) Search(query string) (ret string, err error) {
 	params := url.Values{}
 	params.Set("query", query)
@@ -127,11 +128,16 @@ func (c *Client) Search(query string) (ret string, err error) {
 		if count == maxResults {
 			break
 		}
-		if r.URL == "" {
+		link := sanitize(r.URL)
+		if strings.TrimSpace(link) == "" {
 			continue
 		}
+		title := strings.TrimSpace(sanitize(r.Title))
+		if title == "" {
+			title = strings.TrimSpace(link)
+		}
 		fmt.Fprintf(&sb, "## %s\n%s\n\n%s\n\n",
-			truncate(sanitize(r.Title), titleMaxChars), truncate(sanitize(r.URL), urlMaxChars), truncate(sanitize(r.Snippet), snippetMaxChars))
+			truncate(title, titleMaxChars), truncate(link, urlMaxChars), truncate(sanitize(r.Snippet), snippetMaxChars))
 		count++
 	}
 	ret = strings.TrimSpace(sb.String())

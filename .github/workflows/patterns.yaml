@@ -5,6 +5,9 @@ on:
     paths:
       - "data/patterns/**" # Trigger only on changes to files in the patterns folder
 
+permissions:
+  contents: read
+
 jobs:
   zip-and-upload:
     name: Zip and Upload Patterns Folder
@@ -14,6 +17,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify Changes in Patterns Folder
         id: check-changes

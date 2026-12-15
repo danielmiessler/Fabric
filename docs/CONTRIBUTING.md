@@ -49,6 +49,10 @@ docs: update installation instructions
 - `data/patterns/` - AI patterns
 - `docs/` - Documentation
 
+### Workflow Actions
+
+The actions used in `.github/workflows/` are locked in `.github/workflows/actions.lock`. After adding a workflow or changing a `uses:` line, install the GitHub CLI extension once with `gh extension install github/gh-actions-lock`, run `gh actions-lock` at the repository root, and commit the updated lockfile with your change.
+
 ## Pull Request Process
 
 ### Pull Request Guidelines

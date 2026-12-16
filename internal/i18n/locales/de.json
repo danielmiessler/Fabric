@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "Absoluter Pfad konnte nicht ermittelt werden: %w",
   "template_utils_failed_get_home_dir": "Benutzer-Home-Verzeichnis konnte nicht ermittelt werden: %w",
   "template_utils_path_not_exist": "Pfad existiert nicht: %w",
+  "tinyfish_search_help": "Websuche mit TinyFish, die besten Ergebnisse werden an den Chat gesendet",
+  "tinyfish_setup_description": "TinyFish - zum Durchsuchen des Webs und Senden der besten Ergebnisse an den Chat (Schlüssel unter https://agent.tinyfish.ai/api-keys)",
   "transcription_model_required": "Transkriptionsmodell ist erforderlich (verwende --transcribe-model)",
   "transparent_background_png_webp_only": "transparenter Hintergrund kann nur mit PNG- und WebP-Formaten verwendet werden, nicht %s",
   "tts_audio_generated_successfully": "TTS-Audio erfolgreich generiert und gespeichert unter: %s\n",

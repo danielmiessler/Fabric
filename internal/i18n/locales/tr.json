@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "mutlak yol alınamadı: %w",
   "template_utils_failed_get_home_dir": "kullanıcı ana dizini alınamadı: %w",
   "template_utils_path_not_exist": "yol mevcut değil: %w",
+  "tinyfish_search_help": "TinyFish kullanarak web'de ara ve en iyi sonuçları sohbete gönder",
+  "tinyfish_setup_description": "TinyFish - web'de arama yapıp en iyi sonuçları sohbete göndermek için (anahtar: https://agent.tinyfish.ai/api-keys)",
   "transcription_model_required": "transkripsiyon modeli gereklidir (--transcribe-model kullanın)",
   "transparent_background_png_webp_only": "şeffaf arka plan yalnızca PNG ve WebP biçimleriyle kullanılabilir, %s ile değil",
   "tts_audio_generated_successfully": "TTS sesi başarıyla oluşturuldu ve şuraya kaydedildi: %s\n",

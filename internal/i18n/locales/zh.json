@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "获取绝对路径失败：%w",
   "template_utils_failed_get_home_dir": "获取用户主目录失败：%w",
   "template_utils_path_not_exist": "路径不存在：%w",
+  "tinyfish_search_help": "使用 TinyFish 搜索网络并将排名靠前的结果发送到聊天",
+  "tinyfish_setup_description": "TinyFish - 搜索网络并将排名靠前的结果发送到聊天（在 https://agent.tinyfish.ai/api-keys 获取密钥）",
   "transcription_model_required": "需要转录模型（使用 --transcribe-model）",
   "transparent_background_png_webp_only": "透明背景只能用于 PNG 和 WebP 格式，不支持 %s",
   "tts_audio_generated_successfully": "TTS 音频生成成功并保存到：%s\n",

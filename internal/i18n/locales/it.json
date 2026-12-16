@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "Impossibile ottenere il percorso assoluto: %w",
   "template_utils_failed_get_home_dir": "Impossibile ottenere la directory home dell'utente: %w",
   "template_utils_path_not_exist": "Il percorso non esiste: %w",
+  "tinyfish_search_help": "Cerca sul web usando TinyFish e invia i migliori risultati alla chat",
+  "tinyfish_setup_description": "TinyFish - per cercare sul web e inviare i migliori risultati alla chat (ottieni una chiave su https://agent.tinyfish.ai/api-keys)",
   "transcription_model_required": "è richiesto un modello di trascrizione (usa --transcribe-model)",
   "transparent_background_png_webp_only": "lo sfondo trasparente può essere utilizzato solo con formati PNG e WebP, non %s",
   "tts_audio_generated_successfully": "Audio TTS generato con successo e salvato in: %s\n",

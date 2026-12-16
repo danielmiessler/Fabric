@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "فشل الحصول على المسار المطلق: %w",
   "template_utils_failed_get_home_dir": "فشل الحصول على المجلد الرئيسي للمستخدم: %w",
   "template_utils_path_not_exist": "المسار غير موجود: %w",
+  "tinyfish_search_help": "البحث في الويب باستخدام TinyFish وإرسال أفضل النتائج إلى المحادثة",
+  "tinyfish_setup_description": "TinyFish - للبحث في الويب وإرسال أفضل النتائج إلى المحادثة (احصل على مفتاح من https://agent.tinyfish.ai/api-keys)",
   "transcription_model_required": "نموذج التفريغ النصي مطلوب (استخدم --transcribe-model)",
   "transparent_background_png_webp_only": "لا يمكن استخدام الخلفية الشفافة إلا مع تنسيقي PNG وWebP، وليس %s",
   "tts_audio_generated_successfully": "تم إنشاء صوت TTS بنجاح وحفظه في: %s\n",

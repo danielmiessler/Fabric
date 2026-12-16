@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "絶対パスの取得に失敗しました: %w",
   "template_utils_failed_get_home_dir": "ユーザーホームディレクトリの取得に失敗しました: %w",
   "template_utils_path_not_exist": "パスが存在しません: %w",
+  "tinyfish_search_help": "TinyFish を使用して Web を検索し、上位の結果をチャットに送信",
+  "tinyfish_setup_description": "TinyFish - Web を検索して上位の結果をチャットに送信 (キーの取得: https://agent.tinyfish.ai/api-keys)",
   "transcription_model_required": "転写モデルが必要です（--transcribe-model を使用）",
   "transparent_background_png_webp_only": "透明背景はPNGおよびWebP形式でのみ使用できます。%s では使用できません",
   "tts_audio_generated_successfully": "TTS音声が正常に生成され、保存されました：%s\n",

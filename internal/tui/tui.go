@@ -527,7 +527,7 @@ func (m Model) View() string {
 	b.WriteString("\n")
 
 	tabs := make([]string, 0, paneCount)
-	for p := Pane(0); p < paneCount; p++ {
+	for p := range paneCount {
 		if p == m.focus {
 			tabs = append(tabs, "["+p.String()+"]")
 		} else {

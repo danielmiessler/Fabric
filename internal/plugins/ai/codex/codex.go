@@ -80,6 +80,11 @@ func NewClient() *Client {
 	client.Client = openaivendor.NewClientCompatibleNoSetupQuestions(vendorName, client.configure)
 	client.ImplementsResponses = true
 
+	// The Codex backend validates the same Responses API web search tool the
+	// official Codex CLI sends: {"type":"web_search"}. The OpenAI default,
+	// "web_search_preview", is rejected with HTTP 400 when Search is enabled.
+	client.Client.SetWebSearchToolName("web_search")
+
 	client.AccessToken = client.AddSetting("Access Token", false)
 	client.RefreshToken = client.AddSetting("Refresh Token", true)
 	client.AccountID = client.AddSetting("Account ID", true)

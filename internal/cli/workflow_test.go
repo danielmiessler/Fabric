@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
+	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/plugins/ai/dryrun"
@@ -198,7 +200,7 @@ func TestExtractStepOutput(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			out, err := extractStepOutput(tc.sess)
+			out, err := extractStepOutput(tc.sess, false)
 			if tc.wantErr == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -272,17 +274,34 @@ func TestMergeVars(t *testing.T) {
 	}
 }
 
-// stepVendor is a dry run vendor that gives the same reply to each request. It
-// keeps the last message of each request, which is the input of the step.
+// stepVendor records each input. Set firstReply to give the first step a different reply.
 type stepVendor struct {
 	*dryrun.Client
-	reply  string
-	inputs []string
+	reply       string
+	firstReply  string
+	providerErr error
+	inputs      []string
 }
 
 func (v *stepVendor) Send(_ context.Context, msgs []*chat.ChatCompletionMessage, _ *domain.ChatOptions) (string, error) {
 	v.inputs = append(v.inputs, msgs[len(msgs)-1].Content)
-	return v.reply, nil
+	if len(v.inputs) == 1 && v.firstReply != "" {
+		return v.firstReply, nil
+	}
+	return v.reply, v.providerErr
+}
+
+// Send one character per update to split both fences.
+func (v *stepVendor) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, updates chan domain.StreamUpdate) error {
+	defer close(updates)
+	reply, err := v.Send(ctx, msgs, opts)
+	for _, ch := range reply {
+		updates <- domain.StreamUpdate{Type: domain.StreamTypeContent, Content: string(ch)}
+	}
+	if err != nil {
+		updates <- domain.StreamUpdate{Type: domain.StreamTypeError, Content: err.Error()}
+	}
+	return err
 }
 
 // newStepRegistry makes a registry with vendor as the default vendor and a
@@ -344,28 +363,229 @@ func TestRunWorkflowInputHasVars(t *testing.T) {
 	}
 }
 
+func newWorkflowTest(t *testing.T, vendor *stepVendor, flags *Flags) *core.PluginRegistry {
+	t.Helper()
+	dir := t.TempDir()
+	wfPath := filepath.Join(dir, "wf.yaml")
+	steps := "steps:\n  - pattern: first\n"
+	if vendor.firstReply != "" {
+		steps += "  - pattern: second\n"
+	}
+	must(t, os.WriteFile(wfPath, []byte(steps), 0o644))
+	wf, err := LoadWorkflow(wfPath)
+	must(t, err)
+
+	flags.Workflow, flags.Message, flags.Language = wfPath, "in", "en"
+	flags.Output = filepath.Join(dir, "out.txt")
+	return newStepRegistry(t, vendor, wf)
+}
+
+func stubClipboard(t *testing.T, err error) *[]string {
+	t.Helper()
+	old := writeClipboard
+	t.Cleanup(func() { writeClipboard = old })
+	var copied []string
+	writeClipboard = func(message string) error {
+		copied = append(copied, message)
+		return err
+	}
+	return &copied
+}
+
 // TestHandleWorkflowProcessingSanitizesOutput checks that the printed result
 // has no terminal control sequence, and that the output file keeps the full
 // reply.
 func TestHandleWorkflowProcessingSanitizesOutput(t *testing.T) {
-	dir := t.TempDir()
-	wfPath := filepath.Join(dir, "wf.yaml")
-	must(t, os.WriteFile(wfPath, []byte("steps:\n  - pattern: only\n"), 0o644))
-	wf, err := LoadWorkflow(wfPath)
-	must(t, err)
-
 	const reply = "a\x1b]8;;http://evil.example\x07b"
-	registry := newStepRegistry(t, &stepVendor{Client: dryrun.NewClient(), reply: reply}, wf)
-	outPath := filepath.Join(dir, "out.txt")
-	flags := &Flags{Workflow: wfPath, Message: "in", Output: outPath, Language: "en"}
-
+	flags := &Flags{}
+	registry := newWorkflowTest(t, &stepVendor{Client: dryrun.NewClient(), reply: reply}, flags)
 	printed := captureStdout(t, func() { must(t, handleWorkflowProcessing(flags, registry, "")) })
 	if got := string(printed); got != "ab\n" {
 		t.Errorf("printed %q, want %q", got, "ab\n")
 	}
-	saved, err := os.ReadFile(outPath)
+	saved, err := os.ReadFile(flags.Output)
 	must(t, err)
 	if string(saved) != reply+"\n" {
 		t.Errorf("output file = %q, want %q", saved, reply+"\n")
+	}
+}
+
+func TestHandleWorkflowProcessingExtract(t *testing.T) {
+	const blocks = "First:\n```go\nfmt.Println(1)\n```\nLast:\n```sh\necho 2\n```"
+	const indented = "    ~~~\n    example\n    ~~~\nprivate prose\n```\nreal\n```"
+	const plain = "  no block  \n"
+	tests := []struct {
+		name  string
+		reply string
+		flags Flags
+		want  string
+	}{
+		{"extract", blocks, Flags{Extract: true}, "fmt.Println(1)"},
+		{"extract with stream", blocks, Flags{Extract: true, Stream: true}, "fmt.Println(1)"},
+		{"extract-last", blocks, Flags{ExtractLast: true}, "echo 2"},
+		{"extract-last with stream", blocks, Flags{ExtractLast: true, Stream: true}, "echo 2"},
+		{"live", "live reply", Flags{Stream: true}, "live reply"},
+		{"suppress thoughts", "<think>\n~~~\nprivate\n~~~\n</think>\n" + blocks, Flags{Stream: true, SuppressThink: true, Extract: true}, "fmt.Println(1)"},
+		{"both", blocks, Flags{Extract: true, ExtractLast: true}, "echo 2"},
+		{"empty", "~~~\n~~~", Flags{Extract: true}, ""},
+		{"indented", indented, Flags{Extract: true}, "real"},
+		{"indented last", indented, Flags{ExtractLast: true, Stream: true}, "real"},
+		{"plain", plain, Flags{Extract: true, Stream: true}, plain},
+		{"plain last", plain, Flags{ExtractLast: true}, plain},
+		{"unclosed", "~~~\ncode  ", Flags{Extract: true}, "code  "},
+		{"unclosed last", "~~~\ncode  ", Flags{ExtractLast: true, Stream: true}, "code  "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			flags := tc.flags
+			flags.Copy = true
+			copied := stubClipboard(t, nil)
+			registry := newWorkflowTest(t, &stepVendor{Client: dryrun.NewClient(), reply: tc.reply}, &flags)
+			printed := captureStdout(t, func() { must(t, handleWorkflowProcessing(&flags, registry, "")) })
+			want := tc.want
+			if !strings.HasSuffix(want, "\n") {
+				want += "\n"
+			}
+			if string(printed) != want {
+				t.Errorf("printed %q, want %q", printed, want)
+			}
+			if !slices.Equal(*copied, []string{tc.want}) {
+				t.Errorf("copied %q, want %q", *copied, tc.want)
+			}
+			saved, err := os.ReadFile(flags.Output)
+			must(t, err)
+			if string(saved) != want {
+				t.Errorf("output file = %q, want %q", saved, want)
+			}
+		})
+	}
+}
+
+func TestWorkflowExtractFinalStep(t *testing.T) {
+	const first = "intro\n~~~\nprevious\n~~~\nend"
+	const code = "a\x1b]8;;http://evil.example\x07b"
+	vendor := &stepVendor{Client: dryrun.NewClient(), firstReply: first, reply: "intro\n~~~\nother\n~~~\n~~~\n" + code + "\n~~~"}
+	flags := &Flags{Stream: true, ExtractLast: true, Copy: true}
+	registry := newWorkflowTest(t, vendor, flags)
+	copied := stubClipboard(t, nil)
+	printed := captureStdout(t, func() { must(t, handleWorkflowProcessing(flags, registry, "")) })
+	if !slices.Equal(vendor.inputs, []string{"in", first}) {
+		t.Errorf("step inputs = %q", vendor.inputs)
+	}
+	if string(printed) != "ab\n" {
+		t.Errorf("printed %q, want ab followed by one newline", printed)
+	}
+	if !slices.Equal(*copied, []string{code}) {
+		t.Errorf("copied %q, want %q", *copied, code)
+	}
+	saved, err := os.ReadFile(flags.Output)
+	must(t, err)
+	if string(saved) != code+"\n" {
+		t.Errorf("saved %q, want %q", saved, code+"\n")
+	}
+}
+
+func TestWorkflowStdoutError(t *testing.T) {
+	flags := &Flags{Stream: true, Extract: true}
+	registry := newWorkflowTest(t, &stepVendor{Client: dryrun.NewClient(), reply: "~~~\ncode\n~~~"}, flags)
+	readOnly, err := os.Open(os.DevNull)
+	must(t, err)
+	defer readOnly.Close()
+	old := os.Stdout
+	os.Stdout = readOnly
+	defer func() { os.Stdout = old }()
+	if err := handleWorkflowProcessing(flags, registry, ""); err == nil || !strings.Contains(err.Error(), "stdout") {
+		t.Fatalf("expected stdout error, got %v", err)
+	}
+}
+
+func TestWorkflowOutputErrors(t *testing.T) {
+	for _, dest := range []string{"clipboard", "file"} {
+		t.Run(dest, func(t *testing.T) {
+			flags := &Flags{Extract: true, Stream: true, Copy: dest == "clipboard"}
+			registry := newWorkflowTest(t, &stepVendor{Client: dryrun.NewClient(), reply: "~~~\ncode\n~~~"}, flags)
+			copied := stubClipboard(t, fmt.Errorf("clipboard unavailable"))
+			if !flags.Copy {
+				must(t, os.WriteFile(flags.Output, []byte("original"), 0o600))
+			}
+			captureStdout(t, func() {
+				if err := handleWorkflowProcessing(flags, registry, ""); err == nil {
+					t.Fatal("expected output error")
+				}
+			})
+			data, err := os.ReadFile(flags.Output)
+			if flags.Copy {
+				if !slices.Equal(*copied, []string{"code"}) || !os.IsNotExist(err) {
+					t.Fatalf("clipboard = %q, file error = %v", *copied, err)
+				}
+			} else if err != nil || string(data) != "original" {
+				t.Fatalf("original file changed: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func captureWorkflowDiagnostics(t *testing.T, level debuglog.Level) *os.File {
+	t.Helper()
+	log, err := os.CreateTemp(t.TempDir(), "stderr")
+	must(t, err)
+	old, oldLevel := os.Stderr, debuglog.GetLevel()
+	os.Stderr = log
+	debuglog.SetOutput(log)
+	debuglog.SetLevel(level)
+	t.Cleanup(func() {
+		debuglog.SetLevel(oldLevel)
+		debuglog.SetOutput(old)
+		os.Stderr = old
+		log.Close()
+	})
+	return log
+}
+
+func TestWorkflowProviderError(t *testing.T) {
+	const token = "private-token-123"
+	for _, stream := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stream=%t", stream), func(t *testing.T) {
+			log := captureWorkflowDiagnostics(t, debuglog.Wire)
+			flags := &Flags{Stream: stream, Extract: true, Copy: true}
+			vendor := &stepVendor{Client: dryrun.NewClient(), reply: "~~~\npartial", providerErr: errors.New(token)}
+			registry := newWorkflowTest(t, vendor, flags)
+			copied := stubClipboard(t, nil)
+			var err error
+			printed := captureStdout(t, func() { err = handleWorkflowProcessing(flags, registry, "") })
+			if err == nil || !strings.Contains(err.Error(), "[step 1/1 first]") || strings.Contains(err.Error(), token) {
+				t.Errorf("unexpected step error: %v", err)
+			}
+			data, err := os.ReadFile(log.Name())
+			must(t, err)
+			if strings.Contains(string(data), token) {
+				t.Error("provider token in diagnostics")
+			}
+			if _, err := os.Stat(flags.Output); !os.IsNotExist(err) || len(printed) != 0 || len(*copied) != 0 {
+				t.Error("workflow delivered a partial reply")
+			}
+		})
+	}
+}
+
+func TestWorkflowDiagnostics(t *testing.T) {
+	for level := debuglog.Off; level <= debuglog.Wire; level++ {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("level=%d/stream=%t", level, stream), func(t *testing.T) {
+				log := captureWorkflowDiagnostics(t, level)
+				flags := &Flags{Stream: stream, Extract: true}
+				vendor := &stepVendor{Client: dryrun.NewClient(), reply: "private prose\n~~~\nprivate code\n~~~"}
+				registry := newWorkflowTest(t, vendor, flags)
+				flags.Message = "private prompt"
+				captureStdout(t, func() { must(t, handleWorkflowProcessing(flags, registry, "")) })
+				data, err := os.ReadFile(log.Name())
+				must(t, err)
+				for _, secret := range []string{flags.Message, "private prose", "private code", flags.Output, "content="} {
+					if strings.Contains(string(data), secret) {
+						t.Errorf("diagnostics contain %q", secret)
+					}
+				}
+			})
+		}
 	}
 }

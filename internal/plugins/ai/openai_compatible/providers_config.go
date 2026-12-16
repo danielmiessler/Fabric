@@ -252,6 +252,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.aimlapi.com/v1",
 		ImplementsResponses: false,
 	},
+	"airub": {
+		Name:                "airub",
+		BaseURL:             "https://api.airub.ru/v1",
+		ImplementsResponses: false,
+	},
 	"AIStupidLevel": {
 		Name:                "AIStupidLevel",
 		BaseURL:             "https://aistupidlevel.info/v1",
@@ -296,6 +301,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"BF16": {
 		Name:                "BF16",
 		BaseURL:             "https://api.bf16.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Brocoding": {
+		Name:                "Brocoding",
+		BaseURL:             "https://brocod.ing/v1",
 		ImplementsResponses: false,
 	},
 	"Cerebras": {
@@ -427,6 +437,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://lowrefusal.com/v1",
 		ImplementsResponses: false,
 	},
+	"Lunomi": {
+		Name:                "Lunomi",
+		BaseURL:             "https://api.lunomi.io/v1",
+		ImplementsResponses: false,
+	},
 	"Mammouth": {
 		Name:                "Mammouth",
 		BaseURL:             "https://api.mammouth.ai/v1",
@@ -507,6 +522,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.pzero.studio/v1",
 		ImplementsResponses: false,
 	},
+	"Rapid-MLX": {
+		Name:                "Rapid-MLX",
+		BaseURL:             "http://localhost:8000/v1",
+		ImplementsResponses: false,
+		ApiKeyOptional:      true,
+	},
 	"Requesty": {
 		Name:                "Requesty",
 		BaseURL:             "https://router.requesty.ai/v1",
@@ -580,6 +601,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"Venice AI": {
 		Name:                "Venice AI",
 		BaseURL:             "https://api.venice.ai/api/v1",
+		ImplementsResponses: false,
+	},
+	"Vuto": {
+		Name:                "Vuto",
+		BaseURL:             "https://vuto.ai/v2",
 		ImplementsResponses: false,
 	},
 	"WebWright": {

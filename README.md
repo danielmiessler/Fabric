@@ -365,6 +365,7 @@ Fabric supports a wide range of AI providers:
 - Abacus
 - AIGROW
 - AIML
+- airub
 - AIStupidLevel
 - API Route
 - Apple Foundation Models (local, macOS 27 or later: run `sudo fm license` once, then `fm serve --port 1976`; no API key; select it once in `fabric -S` to enable it)
@@ -372,6 +373,7 @@ Fabric supports a wide range of AI providers:
 - AtlasCloud
 - AtmoRouter
 - BF16
+- Brocoding
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
@@ -392,6 +394,7 @@ Fabric supports a wide range of AI providers:
 - llm.buzz
 - LLMTR
 - LowRefusal
+- Lunomi
 - MiniMax
 - Mistral
 - Morse
@@ -405,6 +408,7 @@ Fabric supports a wide range of AI providers:
 - OrcaRouter
 - OVHcloud
 - Pzero
+- Rapid-MLX
 - Requesty
 - RuAPI
 - SiliconCloud
@@ -418,6 +422,7 @@ Fabric supports a wide range of AI providers:
 - MartLLM
 - UncensoredLabs
 - Venice AI
+- Vuto
 - Wiro
 - WorldRouter
 - Y-API

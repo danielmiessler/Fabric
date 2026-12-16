@@ -3,6 +3,7 @@ package restapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -133,8 +134,9 @@ func TestUnreportedSendErrorWithEmptyChannel(t *testing.T) {
 }
 
 type serverTestVendor struct {
-	name   string
-	models []string
+	name    string
+	models  []string
+	gotOpts *domain.ChatOptions // the options of the last Send or SendStream call
 }
 
 func (m *serverTestVendor) GetName() string                              { return m.name }
@@ -144,10 +146,12 @@ func (m *serverTestVendor) Configure() error                             { retur
 func (m *serverTestVendor) Setup() error                                 { return nil }
 func (m *serverTestVendor) SetupFillEnvFileContent(*bytes.Buffer)        {}
 func (m *serverTestVendor) ListModels(context.Context) ([]string, error) { return m.models, nil }
-func (m *serverTestVendor) SendStream(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions, chan domain.StreamUpdate) error {
+func (m *serverTestVendor) SendStream(_ context.Context, _ []*chat.ChatCompletionMessage, opts *domain.ChatOptions, _ chan domain.StreamUpdate) error {
+	m.gotOpts = opts
 	return nil
 }
-func (m *serverTestVendor) Send(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+func (m *serverTestVendor) Send(_ context.Context, _ []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (string, error) {
+	m.gotOpts = opts
 	return "", nil
 }
 func (m *serverTestVendor) NeedsRawMode(string) bool { return false }
@@ -162,16 +166,14 @@ func (r *closeNotifierRecorder) CloseNotify() <-chan bool {
 	return r.closeCh
 }
 
-// A strategy that does not exist makes Send fail before the stream starts.
-// The client must get an error event and no complete event (#2100).
-func TestHandleChat_InvalidStrategyEmitsErrorAndSkipsComplete(t *testing.T) {
+// postChat sends body to POST /chat on a handler that knows only vendor ("TestVendor", "test-model").
+func postChat(t *testing.T, db *fsdb.Db, vendor ai.Vendor, body string) *closeNotifierRecorder {
+	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	gin.SetMode(gin.TestMode)
 
-	db := fsdb.NewDb(t.TempDir())
 	vm := ai.NewVendorsManager()
-	vm.AddVendors(&serverTestVendor{name: "TestVendor", models: []string{"test-model"}})
-
+	vm.AddVendors(vendor)
 	registry := &core.PluginRegistry{
 		Db:            db,
 		VendorManager: vm,
@@ -186,15 +188,23 @@ func TestHandleChat_InvalidStrategyEmitsErrorAndSkipsComplete(t *testing.T) {
 	router := gin.New()
 	NewChatHandler(router, registry, db)
 
-	body := `{"prompts":[{"userInput":"hello","vendor":"TestVendor","model":"test-model","strategyName":"missing-strategy"}]}`
 	req := httptest.NewRequest(http.MethodPost, "/chat", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp := &closeNotifierRecorder{
 		ResponseRecorder: httptest.NewRecorder(),
 		closeCh:          make(chan bool, 1),
 	}
-
 	router.ServeHTTP(resp, req)
+	return resp
+}
+
+// A strategy that does not exist makes Send fail before the stream starts.
+// The client must get an error event and no complete event (#2100).
+func TestHandleChat_InvalidStrategyEmitsErrorAndSkipsComplete(t *testing.T) {
+	vendor := &serverTestVendor{name: "TestVendor", models: []string{"test-model"}}
+	body := `{"prompts":[{"userInput":"hello","vendor":"TestVendor","model":"test-model","strategyName":"missing-strategy"}]}`
+
+	resp := postChat(t, fsdb.NewDb(t.TempDir()), vendor, body)
 
 	if resp.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d with body %q", resp.Code, resp.Body.String())
@@ -216,8 +226,9 @@ func TestHandleChat_InvalidStrategyEmitsErrorAndSkipsComplete(t *testing.T) {
 // real vendor does.
 type streamTestVendor struct{ serverTestVendor }
 
-func (m *streamTestVendor) SendStream(_ context.Context, _ []*chat.ChatCompletionMessage, _ *domain.ChatOptions, ch chan domain.StreamUpdate) error {
+func (m *streamTestVendor) SendStream(_ context.Context, _ []*chat.ChatCompletionMessage, opts *domain.ChatOptions, ch chan domain.StreamUpdate) error {
 	defer close(ch)
+	m.gotOpts = opts
 	ch <- domain.StreamUpdate{Type: domain.StreamTypeContent, Content: "reply"}
 	return nil
 }
@@ -225,9 +236,6 @@ func (m *streamTestVendor) SendStream(_ context.Context, _ []*chat.ChatCompletio
 // A session file with a JSON null entry must not stop the server. The
 // /chat request must complete in the normal way.
 func TestHandleChat_SessionWithNullMessage(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	gin.SetMode(gin.TestMode)
-
 	db := fsdb.NewDb(t.TempDir())
 	if err := os.MkdirAll(db.Sessions.Dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -236,32 +244,10 @@ func TestHandleChat_SessionWithNullMessage(t *testing.T) {
 	if err := os.WriteFile(sessionFile, []byte(`[null,{"role":"user","content":"earlier"},null]`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-
-	vm := ai.NewVendorsManager()
-	vm.AddVendors(&streamTestVendor{serverTestVendor{name: "TestVendor", models: []string{"test-model"}}})
-	registry := &core.PluginRegistry{
-		Db:            db,
-		VendorManager: vm,
-		Defaults: &tools.Defaults{
-			PluginBase:         &plugins.PluginBase{},
-			Vendor:             &plugins.Setting{Value: "TestVendor"},
-			Model:              &plugins.SetupQuestion{Setting: &plugins.Setting{Value: "test-model"}},
-			ModelContextLength: &plugins.SetupQuestion{Setting: &plugins.Setting{Value: "0"}},
-		},
-	}
-
-	router := gin.New()
-	NewChatHandler(router, registry, db)
-
+	vendor := &streamTestVendor{serverTestVendor{name: "TestVendor", models: []string{"test-model"}}}
 	body := `{"prompts":[{"userInput":"hello","vendor":"TestVendor","model":"test-model","sessionName":"nulls"}]}`
-	req := httptest.NewRequest(http.MethodPost, "/chat", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	resp := &closeNotifierRecorder{
-		ResponseRecorder: httptest.NewRecorder(),
-		closeCh:          make(chan bool, 1),
-	}
 
-	router.ServeHTTP(resp, req)
+	resp := postChat(t, db, vendor, body)
 
 	if resp.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d with body %q", resp.Code, resp.Body.String())
@@ -272,5 +258,53 @@ func TestHandleChat_SessionWithNullMessage(t *testing.T) {
 	}
 	if strings.Contains(got, `"type":"error"`) {
 		t.Fatalf("expected no error event, got body %q", got)
+	}
+}
+
+// The REST body must reach the vendor with maxTokens, seed, and raw set.
+func TestHandleChat_ForwardsMaxTokensSeedAndRaw(t *testing.T) {
+	vendor := &streamTestVendor{serverTestVendor{name: "TestVendor", models: []string{"test-model"}}}
+	body := `{"prompts":[{"userInput":"hello","vendor":"TestVendor","model":"test-model"}],"maxTokens":123,"seed":42,"raw":true}`
+
+	resp := postChat(t, fsdb.NewDb(t.TempDir()), vendor, body)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d with body %q", resp.Code, resp.Body.String())
+	}
+	if vendor.gotOpts == nil {
+		t.Fatalf("vendor was not called, body %q", resp.Body.String())
+	}
+	if vendor.gotOpts.MaxTokens != 123 || vendor.gotOpts.Seed != 42 || !vendor.gotOpts.Raw {
+		t.Errorf("vendor got MaxTokens=%d Seed=%d Raw=%v, want 123 42 true", vendor.gotOpts.MaxTokens, vendor.gotOpts.Seed, vendor.gotOpts.Raw)
+	}
+}
+
+func TestBuildPromptChatOptions_PassesMaxTokensSeedAndRaw(t *testing.T) {
+	var request ChatRequest
+	// ChatOptions has no JSON tags, so encoding/json matches the keys without regard to case.
+	body := `{"prompts":[{"model":"m"}],"temperature":0.5,"maxTokens":123,"seed":42,"raw":true}`
+	if err := json.Unmarshal([]byte(body), &request); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	opts := buildPromptChatOptions(request.Prompts[0], request, nil)
+
+	if opts.MaxTokens != 123 {
+		t.Errorf("MaxTokens = %d, want 123", opts.MaxTokens)
+	}
+	if opts.Seed != 42 {
+		t.Errorf("Seed = %d, want 42", opts.Seed)
+	}
+	if !opts.Raw {
+		t.Error("Raw = false, want true")
+	}
+	if opts.Temperature != 0.5 {
+		t.Errorf("Temperature = %v, want 0.5", opts.Temperature)
+	}
+	if opts.Model != "m" {
+		t.Errorf("Model = %q, want m", opts.Model)
+	}
+	if !opts.Quiet {
+		t.Error("Quiet = false, want true")
 	}
 }

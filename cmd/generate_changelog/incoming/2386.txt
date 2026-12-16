@@ -1,7 +1,0 @@
-### PR [#2386](https://github.com/danielmiessler/Fabric/pull/2386) by [bibbycodes](https://github.com/bibbycodes) and and [ksylvan](https://github.com/ksylvan): feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists
-
-- Added an opt-in Tapline source for YouTube transcripts, comments, metadata, and playlists.
-- Hardened playlist handling: subtitles are written to a fixed file name, entries with invalid 11-character video IDs are skipped, and the walk stops on a repeated cursor, an empty page, the depth limit, or 200 pages.
-- Improved language handling: a message is printed when Tapline serves another language, fallback languages are sent as a single comma-joined parameter, and language codes are truncated at the first hyphen or underscore.
-- Strengthened HTTP safety and error reporting: redirects are never followed, response bodies are bounded, error bodies are quoted, and errors are prefixed with "Tapline: ".
-- Refined results validation: both errors are returned when Tapline and yt-dlp fail, metadata without a video ID or title is rejected, and empty comments are skipped.

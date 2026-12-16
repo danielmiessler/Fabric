@@ -400,6 +400,7 @@ Fabric 支持广泛的 AI 供应商：
 - Novita AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter

@@ -101,7 +101,7 @@ const (
 // applyTemplate does the work for ApplyTemplate, ApplyTemplateNoSystemPlugins
 // and ApplyTemplateInput.
 func applyTemplate(content string, variables map[string]string, input string, mode tokenMode) (string, error) {
-	debugf("Starting template processing with input='%s'\n", input)
+	debugf("Template input: %d bytes\n", len(input))
 
 	// out is the result. open has an entry for each "{{" that has no "}}"
 	// yet. A "}}" closes the last open "{{". The loop reads only content,
@@ -190,7 +190,7 @@ func resolveToken(body, src string, variables map[string]string, input string, m
 				value = strings.ReplaceAll(value, InputSentinel, input)
 				debugf("Replaced sentinel in extension value with input\n")
 			}
-			debugf("Extension call: name=%s operation=%s value=%s\n", name, operation, value)
+			debugf("Extension input: %d bytes\n", len(value))
 			result, err := extensionManager.ProcessExtension(name, operation, value)
 			if err != nil {
 				return "", fmt.Errorf(i18n.T("template_extension_error"), name, err)
@@ -204,7 +204,7 @@ func resolveToken(body, src string, variables map[string]string, input string, m
 			if mode == noSystemPlugins && namespace != "text" && namespace != "datetime" {
 				return "", fmt.Errorf(i18n.T("template_plugin_not_permitted"), "plugin:"+namespace)
 			}
-			debugf("Plugin call: namespace=%s operation=%s value=%s\n", namespace, operation, value)
+			debugf("Plugin input: %d bytes\n", len(value))
 			var (
 				result string
 				err    error
@@ -219,7 +219,7 @@ func resolveToken(body, src string, variables map[string]string, input string, m
 			case "file":
 				debugf("Executing file plugin\n")
 				result, err = filePlugin.Apply(operation, value)
-				debugf("File plugin result: %#v\n", result)
+				debugf("File plugin result: %d bytes\n", len(result))
 			case "fetch":
 				debugf("Executing fetch plugin\n")
 				result, err = fetchPlugin.Apply(operation, value)
@@ -230,7 +230,7 @@ func resolveToken(body, src string, variables map[string]string, input string, m
 				return "", fmt.Errorf(i18n.T("template_unknown_plugin_namespace"), namespace)
 			}
 			if err != nil {
-				debugf("Plugin error: %v\n", err)
+				debugf("Plugin failed\n")
 				return "", fmt.Errorf(i18n.T("template_plugin_error"), namespace, err)
 			}
 			return result, nil

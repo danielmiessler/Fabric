@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.4.609 (2026-12-16)
+
+### PR [#2419](https://github.com/danielmiessler/Fabric/pull/2419) by [a37836323](https://github.com/a37836323): feat(providers): add OpenLux as an OpenAI-compatible provider
+
+- Added OpenLux as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.openlux.ai/v1` and authentication via the `OPENLUX_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new OpenLux provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document OpenLux.
+
+## v1.4.608 (2026-12-16)
+
+### PR [#2412](https://github.com/danielmiessler/Fabric/pull/2412) by [KeithZhai](https://github.com/KeithZhai): feat: add TinyFish web search via --tinyfish_search flag
+
+- Added a `--tinyfish_search` flag that searches the web with TinyFish and sends the top results to chat.
+- New `internal/tools/tinyfish` client: key sent only in `X-API-Key`, redirects never followed, bounded response reads and error diagnostics, result and field caps.
+- Wired into the plugin registry, optional setup group, search-only runs, README flag list and shell completions, with help and setup strings in all 14 locales.
+
+## v1.4.607 (2026-12-14)
+
+### PR [#2324](https://github.com/danielmiessler/Fabric/pull/2324) by [tanishqbaweja](https://github.com/tanishqbaweja) and [ksylvan](https://github.com/ksylvan): fix(cli): apply --extract to --workflow output and print it with --stream
+
+- Fixed `--workflow` to honor `--extract` and `--extract-last`, so the extracted code block is printed, copied (`-c`), and written (`-o`) instead of the full final-step response.
+- Fixed silent output when combining `--workflow` with `--stream`: buffered stream results are now printed, so `fabric --workflow wf.yaml -s --extract` no longer exits with empty stdout.
+- Hardened CLI output security by removing sensitive configuration, prompts, and responses from debug logs and hiding provider error details in workflow diagnostics.
+- Centralized fenced code extraction across chat and workflow processing, preserving indentation and trailing whitespace.
+- Improved file output reliability with atomic writes using owner-only permissions, removal of duplicate trailing newlines, and reporting of stdout write failures.
+
 ## v1.4.606 (2026-12-13)
 
 ### PR [#2411](https://github.com/danielmiessler/Fabric/pull/2411) by [ksylvan](https://github.com/ksylvan): chore(ci): update nix-installer-action to v23

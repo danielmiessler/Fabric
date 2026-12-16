@@ -403,6 +403,7 @@ Fabric supports a wide range of AI providers:
 - Obscurify AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter
@@ -776,6 +777,7 @@ Application Options:
       --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
       --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
       --contextdev_search=          Search the web using Context.dev and return relevant passages
+      --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context

@@ -121,6 +121,7 @@ _fabric() {
     '(--sofya_search)--sofya_search[Search the web using Sofya]:query:' \
     '(--specstream_search)--specstream_search[Search the web using SpecStream]:query:' \
     '(--contextdev_search)--contextdev_search[Search the web using Context.dev]:query:' \
+    '(--tinyfish_search)--tinyfish_search[Search the web using TinyFish]:query:' \
     '(--keenable_search)--keenable_search[Search the web using Keenable]:query:' \
     '(-e --seed)'{-e,--seed}'[Seed to be used for LMM generation]:seed:' \
     '(--thinking)--thinking[Set reasoning/thinking level]:level:(off low medium high)' \

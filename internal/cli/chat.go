@@ -80,11 +80,8 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 
 	result := session.GetLastMessage().Content
 
-	// Keep only the requested fenced code block. The session keeps the full response.
-	if (currentFlags.Extract || currentFlags.ExtractLast) && !(isTTSModel && isAudioOutput) {
-		if code, found := domain.ExtractFencedCodeBlock(result, currentFlags.ExtractLast); found {
-			result = code
-		}
+	if !(isTTSModel && isAudioOutput) {
+		result = currentFlags.selectOutput(result)
 	}
 
 	// Print the result unless streaming already printed it.

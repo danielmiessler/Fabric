@@ -8,6 +8,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
+	"github.com/danielmiessler/fabric/internal/tools/tinyfish"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,4 +41,12 @@ func TestSearchOnlyRunStartsWithoutEnvFile(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, registry)
 	require.NoFileExists(t, filepath.Join(home, ".config", "fabric", ".env"))
+}
+
+func TestTinyFishSearchRequiresApiKey(t *testing.T) {
+	registry := &core.PluginRegistry{TinyFish: tinyfish.NewClient()}
+
+	_, err := handleToolProcessing(&Flags{TinyFishSearch: "query"}, registry)
+	require.ErrorContains(t, err, "TinyFish is not configured")
+	require.True(t, (&Flags{TinyFishSearch: "query"}).isSearchOnly())
 }

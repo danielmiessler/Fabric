@@ -497,6 +497,11 @@ var ProviderMap = map[string]ProviderConfig{
 		SessionHeader:       openCodeSessionHeader,
 		UserAgent:           "fabric",
 	},
+	"OpenLux": {
+		Name:                "OpenLux",
+		BaseURL:             "https://api.openlux.ai/v1",
+		ImplementsResponses: false,
+	},
 	"OpenRouter": {
 		Name:                "OpenRouter",
 		BaseURL:             "https://openrouter.ai/api/v1",

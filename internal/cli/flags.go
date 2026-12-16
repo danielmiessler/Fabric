@@ -78,6 +78,7 @@ type Flags struct {
 	SofyaSearch                     string               `long:"sofya_search" description:"Search the web using Sofya and send the top pages to chat as Markdown"`
 	SpecStreamSearch                string               `long:"specstream_search" description:"Search the web using SpecStream and send the top results with page passages to chat"`
 	ContextDevSearch                string               `long:"contextdev_search" description:"Search the web using Context.dev and return relevant passages"`
+	TinyFishSearch                  string               `long:"tinyfish_search" description:"Search the web using TinyFish and send the top results to chat"`
 	KeenableSearch                  string               `long:"keenable_search" description:"Search the web using Keenable (no API key required) and send the results to chat"`
 	Seed                            int                  `short:"e" long:"seed" yaml:"seed" description:"Seed to be used for LMM generation"`
 	WipeContext                     string               `short:"w" long:"wipecontext" description:"Wipe context"`
@@ -210,7 +211,7 @@ func Init() (ret *Flags, err error) {
 						} else {
 							flagField.Set(yamlField)
 						}
-						debuglog.Debug(debuglog.Detailed, "Applied YAML value for %s: %v\n", yamlTag, yamlField.Interface())
+						debuglog.Debug(debuglog.Detailed, "Applied YAML value for %s\n", yamlTag)
 					}
 				}
 			}
@@ -306,7 +307,7 @@ func loadYAMLConfig(configPath string) (*Flags, map[string]any, error) {
 		return nil, nil, fmt.Errorf(i18n.T("error_parsing_config_file"), err)
 	}
 
-	debuglog.Debug(debuglog.Detailed, "Config: %v\n", config)
+	debuglog.Debug(debuglog.Detailed, "Loaded configuration (%d bytes)\n", len(data))
 
 	return config, values, nil
 }
@@ -529,7 +530,7 @@ func (o *Flags) IsChatRequest() (ret bool) {
 // isSearchOnly reports whether the run only prints the results of a search tool.
 func (o *Flags) isSearchOnly() bool {
 	return !o.IsChatRequest() && o.SerplySearch+o.FirecrawlSearch+o.ParallelSearch+o.SearchApiSearch+
-		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch != ""
+		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch+o.TinyFishSearch != ""
 }
 
 func (o *Flags) WriteOutput(message string) (err error) {

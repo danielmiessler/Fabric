@@ -715,6 +715,8 @@
   "template_utils_failed_get_absolute_path": "nie udało się pobrać ścieżki bezwzględnej: %w",
   "template_utils_failed_get_home_dir": "nie udało się pobrać katalogu domowego użytkownika: %w",
   "template_utils_path_not_exist": "ścieżka nie istnieje: %w",
+  "tinyfish_search_help": "Wyszukaj w sieci przy użyciu TinyFish i wyślij najlepsze wyniki do czatu",
+  "tinyfish_setup_description": "TinyFish - do wyszukiwania w sieci i wysyłania najlepszych wyników do czatu (klucz: https://agent.tinyfish.ai/api-keys)",
   "transcription_model_required": "wymagany jest model transkrypcji (użyj --transcribe-model)",
   "transparent_background_png_webp_only": "przezroczyste tło może być używane tylko z formatami PNG i WebP, nie z %s",
   "tts_audio_generated_successfully": "Audio TTS zostało pomyślnie wygenerowane i zapisane do: %s\n",

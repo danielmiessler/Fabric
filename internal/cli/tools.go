@@ -104,6 +104,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 		{currentFlags.SofyaSearch, registry.Sofya},
 		{currentFlags.SpecStreamSearch, registry.SpecStream},
 		{currentFlags.ContextDevSearch, registry.ContextDev},
+		{currentFlags.TinyFishSearch, registry.TinyFish},
 		{currentFlags.KeenableSearch, registry.Keenable},
 	} {
 		if tool.query == "" {

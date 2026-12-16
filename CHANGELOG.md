@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.609 (2026-12-16)
+
+### PR [#2419](https://github.com/danielmiessler/Fabric/pull/2419) by [a37836323](https://github.com/a37836323): feat(providers): add OpenLux as an OpenAI-compatible provider
+
+- Added OpenLux as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.openlux.ai/v1` and authentication via the `OPENLUX_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new OpenLux provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document OpenLux.
+
 ## v1.4.608 (2026-12-16)
 
 ### PR [#2412](https://github.com/danielmiessler/Fabric/pull/2412) by [KeithZhai](https://github.com/KeithZhai): feat: add TinyFish web search via --tinyfish_search flag

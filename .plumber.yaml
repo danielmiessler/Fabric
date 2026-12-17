@@ -1,0 +1,12 @@
+# Plumber runs its built-in checks and applies only the changes below.
+extends: plumber:default
+version: "2.0"
+
+github:
+  controls:
+    # Enable once a ruleset protects main
+    branchMustBeProtected:
+      enabled: false
+    # Enable once a ruleset protects the release tags
+    tagMustBeProtected:
+      enabled: false

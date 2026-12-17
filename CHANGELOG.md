@@ -1,5 +1,193 @@
 # Changelog
 
+## v1.4.611 (2026-12-17)
+
+### PR [#2417](https://github.com/danielmiessler/Fabric/pull/2417) by [Totara-thib](https://github.com/Totara-thib) and [ksylvan](https://github.com/ksylvan): chore(ci): lock GoReleaser and the Nix installer by commit, keep tokens out of .git/config
+
+- Disabled credential persistence in checkouts that never push, so the job token is no longer written to `.git/config` for the test, patterns artifact, and release build jobs.
+- Added `.github/workflows/actions.lock` to pin every workflow action to an exact commit, protecting the jobs that push to `main` and publish releases from moved tags.
+- Added lockfile verification to the Go Build workflow on pull requests, with the verification action itself pinned in the lockfile.
+- Scoped the patterns workflow to `contents: read` permissions instead of relying on the repository default, and removed a redundant Git fetch step.
+- Documented how contributors should refresh and verify the lockfile after changing any `uses:` line.
+
+## v1.4.610 (2026-12-16)
+
+### PR [#2386](https://github.com/danielmiessler/Fabric/pull/2386) by [bibbycodes](https://github.com/bibbycodes) and and [ksylvan](https://github.com/ksylvan): feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists
+
+- Added an opt-in Tapline source for YouTube transcripts, comments, metadata, and playlists.
+- Hardened playlist handling: subtitles are written to a fixed file name, entries with invalid 11-character video IDs are skipped, and the walk stops on a repeated cursor, an empty page, the depth limit, or 200 pages.
+- Improved language handling: a message is printed when Tapline serves another language, fallback languages are sent as a single comma-joined parameter, and language codes are truncated at the first hyphen or underscore.
+- Strengthened HTTP safety and error reporting: redirects are never followed, response bodies are bounded, error bodies are quoted, and errors are prefixed with "Tapline: ".
+- Refined results validation: both errors are returned when Tapline and yt-dlp fail, metadata without a video ID or title is rejected, and empty comments are skipped.
+
+## v1.4.609 (2026-12-16)
+
+### PR [#2419](https://github.com/danielmiessler/Fabric/pull/2419) by [a37836323](https://github.com/a37836323): feat(providers): add OpenLux as an OpenAI-compatible provider
+
+- Added OpenLux as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.openlux.ai/v1` and authentication via the `OPENLUX_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new OpenLux provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document OpenLux.
+
+## v1.4.608 (2026-12-16)
+
+### PR [#2412](https://github.com/danielmiessler/Fabric/pull/2412) by [KeithZhai](https://github.com/KeithZhai): feat: add TinyFish web search via --tinyfish_search flag
+
+- Added a `--tinyfish_search` flag that searches the web with TinyFish and sends the top results to chat.
+- New `internal/tools/tinyfish` client: key sent only in `X-API-Key`, redirects never followed, bounded response reads and error diagnostics, result and field caps.
+- Wired into the plugin registry, optional setup group, search-only runs, README flag list and shell completions, with help and setup strings in all 14 locales.
+
+## v1.4.607 (2026-12-14)
+
+### PR [#2324](https://github.com/danielmiessler/Fabric/pull/2324) by [tanishqbaweja](https://github.com/tanishqbaweja) and [ksylvan](https://github.com/ksylvan): fix(cli): apply --extract to --workflow output and print it with --stream
+
+- Fixed `--workflow` to honor `--extract` and `--extract-last`, so the extracted code block is printed, copied (`-c`), and written (`-o`) instead of the full final-step response.
+- Fixed silent output when combining `--workflow` with `--stream`: buffered stream results are now printed, so `fabric --workflow wf.yaml -s --extract` no longer exits with empty stdout.
+- Hardened CLI output security by removing sensitive configuration, prompts, and responses from debug logs and hiding provider error details in workflow diagnostics.
+- Centralized fenced code extraction across chat and workflow processing, preserving indentation and trailing whitespace.
+- Improved file output reliability with atomic writes using owner-only permissions, removal of duplicate trailing newlines, and reporting of stdout write failures.
+
+## v1.4.606 (2026-12-13)
+
+### PR [#2411](https://github.com/danielmiessler/Fabric/pull/2411) by [ksylvan](https://github.com/ksylvan): chore(ci): update nix-installer-action to v23
+
+- Update `DeterminateSystems/nix-installer-action` from v21 to v23 in the CI and version update workflows.
+- v21 targets Node.js 20, which GitHub Actions deprecated. v22 and later target Node.js 24.
+
+## v1.4.605 (2026-12-13)
+
+### PR [#2362](https://github.com/danielmiessler/Fabric/pull/2362) by [ZainnQureshii](https://github.com/ZainnQureshii) and [ksylvan](https://github.com/ksylvan): fix(cli): save patterned YouTube playlist output to the requested file
+
+- Fixed `--playlist` with `--pattern` and `-o` writing a video-list CSV to the output file and passing empty input to the pattern; the CSV export now runs only when the command is not a chat request.
+- Added a regression test with a local YouTube API fixture and a fake model that checks both the standalone CSV export and the saved pattern response.
+
+## v1.4.604 (2026-12-13)
+
+### PR [#2371](https://github.com/danielmiessler/Fabric/pull/2371) by [Lanqiao-Luca](https://github.com/Lanqiao-Luca) and [ksylvan](https://github.com/ksylvan): Remove Markdown fence indentation from extracted code
+
+- Fix: `--extract` and `--extract-last` now remove the opening-fence indentation from each body line. Relative indentation in the body is kept.
+
+## v1.4.603 (2026-12-13)
+
+### PR [#2409](https://github.com/danielmiessler/Fabric/pull/2409) by [ksylvan](https://github.com/ksylvan): fix(ai): forward --maxTokens and --seed in OpenAI raw mode, Ollama, and POST /chat
+
+- Fixed the OpenAI provider so raw mode keeps the `--maxTokens` limit. The Responses API now gets `max_output_tokens`, and Chat Completions gets `max_completion_tokens` for the reasoning model prefixes (`gpt-5`, `gpt-6`, `o1`, `o3`, `o4`) and `max_tokens` for other models.
+- Shared one reasoning-model prefix list between `NeedsRawMode` and the new `isOpenAIReasoningModel` check.
+- Fixed the Ollama provider to map `--maxTokens` to `num_predict` and `--seed` to `seed` in the request options.
+- Fixed the REST `POST /chat` handler to forward `maxTokens`, `seed`, and `raw` from the request body to the chatter through a new `buildPromptChatOptions` helper.
+- Added tests for each path. Consolidated and superseded #2317, #2396, and #2397 by @pcbeingused33.
+
+## v1.4.602 (2026-12-13)
+
+### PR [#2408](https://github.com/danielmiessler/Fabric/pull/2408) by [ksylvan](https://github.com/ksylvan): feat(providers): add Brocoding and Vuto as OpenAI-compatible providers
+
+- Added Brocoding (`https://brocod.ing/v1`) and Vuto (`https://vuto.ai/v2`) to the OpenAI-compatible ProviderMap.
+- Added `TestCreateClient` cases for both providers.
+- Updated the provider lists in the English, Chinese, and Arabic README files.
+- Consolidated and superseded two earlier provider pull requests (#2405 and #2402) into a single change.
+
+## v1.4.601 (2026-12-10)
+
+### PR [#2401](https://github.com/danielmiessler/Fabric/pull/2401) by [nurlanmnn](https://github.com/nurlanmnn): fix(domain): ignore brackets inside JSON strings when parsing file changes
+
+- Fix(domain): ignore brackets inside JSON strings when parsing file changes
+
+## v1.4.600 (2026-12-11)
+
+### PR [#2403](https://github.com/danielmiessler/Fabric/pull/2403) by [airub-ru](https://github.com/airub-ru): feat(providers): add airub as an OpenAI-compatible provider
+
+- Added airub as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.airub.ru/v1` and authentication via the `AIRUB_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new airub provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document airub.
+
+## v1.4.599 (2026-12-11)
+
+### PR [#2361](https://github.com/danielmiessler/Fabric/pull/2361) by [raullenchai](https://github.com/raullenchai): feat(providers): add Rapid-MLX as an OpenAI-compatible provider
+
+- Added Rapid-MLX, a local inference server for Apple Silicon, as an OpenAI-compatible provider with the default base URL `http://localhost:8000/v1` and an optional API key (`RAPID_MLX_API_KEY`).
+- Added a `TestCreateClient` case for Rapid-MLX and extended `TestIsConfiguredOptionalKey` to cover it.
+- Updated the README provider lists (English, Chinese, Arabic) to document Rapid-MLX.
+
+## v1.4.598 (2026-12-11)
+
+### PR [#2395](https://github.com/danielmiessler/Fabric/pull/2395) by [slatesys](https://github.com/slatesys): feat(providers): add Lunomi as an OpenAI-compatible provider
+
+- Feat(providers): add Lunomi as an OpenAI-compatible provider
+
+## v1.4.597 (2026-12-11)
+
+### PR [#2399](https://github.com/danielmiessler/Fabric/pull/2399) by [simplast](https://github.com/simplast): fix(codex): send the web_search tool type the Codex backend accepts
+
+- Fixed the Codex vendor to send the `web_search` tool type instead of `web_search_preview`, resolving HTTP 400 errors when running `fabric --search` (refs #2398).
+- Added a unit test that verifies the shape of the Codex Responses request.
+
+## v1.4.596 (2026-12-08)
+
+### PR [#2393](https://github.com/danielmiessler/Fabric/pull/2393) by [sachinkrgarg](https://github.com/sachinkrgarg): feat(providers): add Atlara as an OpenAI-compatible provider
+
+- Added Atlara as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.atlara.ai/v1` and authentication via the `ATLARA_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Atlara provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Atlara.
+
+## v1.4.595 (2026-12-07)
+
+### PR [#2392](https://github.com/danielmiessler/Fabric/pull/2392) by [ksylvan](https://github.com/ksylvan): feat(providers): add seven OpenAI-compatible providers
+
+- Added seven new OpenAI-compatible providers to the ProviderMap: AtlasCloud, Fluence, Impact Relay, Inference.net, LowRefusal, RuAPI, and TopxAI.
+- Extended the TestCreateClient test suite with cases covering each of the new providers.
+- Updated the provider lists in the English, Chinese, and Arabic README files to document the new integrations.
+- Consolidated and superseded seven earlier provider pull requests (#2384, #2385, #2387, #2388, #2389, #2390, and #2391) into a single change.
+
+## v1.4.594 (2026-12-05)
+
+### PR [#2381](https://github.com/danielmiessler/Fabric/pull/2381) by [ThomShark](https://github.com/ThomShark): feat(providers): add Nodecode as an OpenAI-compatible provider
+
+- Added Nodecode as a new OpenAI-compatible provider.
+
+## v1.4.593 (2026-12-05)
+
+### PR [#2380](https://github.com/danielmiessler/Fabric/pull/2380) by [FiendSaws](https://github.com/FiendSaws): feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider
+
+- Feat(providers): add BF16 (bf16.ai) as an OpenAI-compatible provider
+
+## v1.4.592 (2026-12-05)
+
+### PR [#2378](https://github.com/danielmiessler/Fabric/pull/2378) by [phatstraws](https://github.com/phatstraws) and [ksylvan](https://github.com/ksylvan): fix(template): end the week on Saturday and start the hour in local time
+
+- Fixed the `endofweek` boundary so a week now runs Sunday through Saturday instead of spanning eight days.
+- Fixed `startofhour` and `endofhour` to use local time, correcting results in zones with half-hour offsets such as India (+05:30).
+- Preserved the UTC offset when calculating repeated-hour boundaries during daylight saving fall-back.
+- Rejected relative week offsets that overflow when converted to days.
+- Documented the Sunday-through-Saturday week in the datetime plugin and added tests for repeated-hour offsets, week overflow, and calendar boundaries.
+
+## v1.4.591 (2026-12-05)
+
+### PR [#2379](https://github.com/danielmiessler/Fabric/pull/2379) by [ksylvan](https://github.com/ksylvan): feat: add SpecStream and Context.dev search, share search i18n keys
+
+- Added `--specstream_search` (SpecStream) and `--contextdev_search` (Context.dev) search plugins, both following the existing Sofya plugin pattern.
+- Consolidated the per-plugin error keys for Firecrawl, Keenable, SearchApi, Serply, and Sofya into four shared `search_*` i18n keys.
+- Removed the `*_label` i18n keys, since brand names are not translated.
+- Enabled search-only runs to start when `~/.config/fabric/.env` is missing, so keyless search works on a fresh install.
+
+## v1.4.590 (2026-12-03)
+
+### PR [#2364](https://github.com/danielmiessler/Fabric/pull/2364) by [KunalSiyag](https://github.com/KunalSiyag): feat(providers): add GMI Cloud preset
+
+- Feat(providers): add GMI Cloud preset
+
+## v1.4.589 (2026-12-04)
+
+### PR [#2376](https://github.com/danielmiessler/Fabric/pull/2376) by [xenxenxen00](https://github.com/xenxenxen00): feat(providers): add UncensoredLabs as an OpenAI-compatible provider
+
+- Added UncensoredLabs as a new OpenAI-compatible provider.
+
+## v1.4.588 (2026-12-01)
+
+### PR [#2372](https://github.com/danielmiessler/Fabric/pull/2372) by [tarunspandit](https://github.com/tarunspandit): feat(providers): add Infer as an OpenAI-compatible provider
+
+- Added Infer as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://infer.flow7.org/v1` and authentication via the `INFER_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Infer provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Infer.
+
 ## v1.4.587 (2026-11-30)
 
 ### PR [#2369](https://github.com/danielmiessler/Fabric/pull/2369) by [askmorse](https://github.com/askmorse): feat(providers): add Morse as an OpenAI-compatible provider

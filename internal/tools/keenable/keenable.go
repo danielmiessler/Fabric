@@ -65,7 +65,7 @@ func NewClient() (ret *Client) {
 
 	ret = &Client{
 		PluginBase: &plugins.PluginBase{
-			Name:             i18n.T("keenable_label"),
+			Name:             label,
 			SetupDescription: i18n.T("keenable_setup_description") + " " + i18n.T("optional_marker"),
 			EnvNamePrefix:    plugins.BuildEnvVariablePrefix(label),
 		},
@@ -90,7 +90,7 @@ type searchResponse struct {
 func (c *Client) Search(query string) (ret string, err error) {
 	var payload []byte
 	if payload, err = json.Marshal(map[string]any{"query": query, "max_results": maxResults}); err != nil {
-		err = fmt.Errorf(i18n.T("keenable_failed_create_request"), err)
+		err = fmt.Errorf(i18n.T("search_failed_create_request"), err)
 		return
 	}
 
@@ -102,7 +102,7 @@ func (c *Client) Search(query string) (ret string, err error) {
 
 	var req *http.Request
 	if req, err = http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload)); err != nil {
-		err = fmt.Errorf(i18n.T("keenable_failed_create_request"), err)
+		err = fmt.Errorf(i18n.T("search_failed_create_request"), err)
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -113,25 +113,25 @@ func (c *Client) Search(query string) (ret string, err error) {
 
 	var resp *http.Response
 	if resp, err = httpClient.Do(req); err != nil {
-		err = fmt.Errorf(i18n.T("keenable_failed_execute_request"), err)
+		err = fmt.Errorf(i18n.T("search_failed_execute_request"), err)
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		err = fmt.Errorf(i18n.T("keenable_api_request_failed"), resp.StatusCode, readDiagnostic(resp.Body))
+		err = fmt.Errorf(i18n.T("search_api_request_failed"), resp.StatusCode, readDiagnostic(resp.Body))
 		return
 	}
 
 	var body []byte
 	if body, err = readLimited(resp.Body, maxResponseBytes); err != nil {
-		err = fmt.Errorf(i18n.T("keenable_failed_decode_response"), err)
+		err = fmt.Errorf(i18n.T("search_failed_decode_response"), err)
 		return
 	}
 
 	var result searchResponse
 	if err = json.Unmarshal(body, &result); err != nil {
-		err = fmt.Errorf(i18n.T("keenable_failed_decode_response"), err)
+		err = fmt.Errorf(i18n.T("search_failed_decode_response"), err)
 		return
 	}
 

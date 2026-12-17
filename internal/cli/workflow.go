@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -119,6 +120,9 @@ func runWorkflow(
 		isLast := i == total-1
 		label := stepLabel(i, total, step.Pattern)
 		stepErr := func(e error) error {
+			if _, ok := errors.AsType[*domain.ProviderError](e); ok {
+				return fmt.Errorf("%s failed: provider error", label)
+			}
 			return fmt.Errorf("%s failed: %w", label, e)
 		}
 
@@ -183,7 +187,7 @@ func runWorkflow(
 			return "", stepErr(err)
 		}
 
-		out, extractErr := extractStepOutput(session)
+		out, extractErr := extractStepOutput(session, isLast && (flags.Extract || flags.ExtractLast))
 		if extractErr != nil {
 			return "", stepErr(extractErr)
 		}
@@ -196,9 +200,8 @@ func runWorkflow(
 	return result, nil
 }
 
-// extractStepOutput returns the trimmed assistant response. It fails when the
-// session has no message or the content is blank.
-func extractStepOutput(session *fsdb.Session) (string, error) {
+// Keep the original indentation and trailing spaces for code extraction.
+func extractStepOutput(session *fsdb.Session, preserveWhitespace bool) (string, error) {
 	if session == nil {
 		return "", fmt.Errorf("model returned no session")
 	}
@@ -209,6 +212,9 @@ func extractStepOutput(session *fsdb.Session) (string, error) {
 	out := strings.TrimSpace(last.Content)
 	if out == "" {
 		return "", fmt.Errorf("model returned empty output")
+	}
+	if preserveWhitespace {
+		return last.Content, nil
 	}
 	return out, nil
 }
@@ -239,10 +245,14 @@ func handleWorkflowProcessing(currentFlags *Flags, registry *core.PluginRegistry
 		return
 	}
 
+	result = currentFlags.selectOutput(result)
+
 	// Print the result unless streaming already printed it. Remove terminal
 	// control sequences from the displayed copy only.
-	if !currentFlags.Stream || chatOptions.SuppressThink {
-		fmt.Println(domain.SanitizeTerminalOutput(result))
+	if !currentFlags.Stream || chatOptions.SuppressThink || chatOptions.BufferStream {
+		if _, err = fmt.Println(domain.SanitizeTerminalOutput(strings.TrimSuffix(result, "\n"))); err != nil {
+			return fmt.Errorf("writing workflow output to stdout: %w", err)
+		}
 	}
 
 	if currentFlags.Copy {

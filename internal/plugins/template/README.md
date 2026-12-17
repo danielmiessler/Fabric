@@ -121,19 +121,8 @@ Then resolves: {{plugin:text:upper:john}} -> "JOHN"
    ```
 
 4. **Debugging Nested Templates**
-   ```go
-   Debug = true  // Enable debug logging
-   
-   Template: {{plugin:text:upper:{{user}}}}
-   Debug output:
-   > Processing variable: user
-   > Replacing {{user}} with john
-   > Plugin call:
-   >   Namespace: text
-   >   Operation: upper
-   >   Value: john
-   > Plugin result: JOHN
-   ```
+   - Use `--debug 3` to trace template processing.
+   - For `{{plugin:text:upper:{{user}}}}`, the trace shows the input size and the name of the text plugin.
 
 5. **Variables in Plugin Tokens**
    - A token in the template can use a variable value as a plugin operation or value. For example, `{{plugin:sys:env:{{env_var}}}}` reads the environment variable that `env_var` names
@@ -309,14 +298,14 @@ switch namespace {
 
 2. **Debugging**
    - Use the `debugf` function for logging
-   - Log entry and exit points
-   - Log intermediate calculations
+   - Log the status and the size of the input and output.
+   - Keep prompts, results and file paths out of the log.
 
 ```go
 func (p *MyPlugin) Apply(operation string, value string) (string, error) {
-    debugf("MyPlugin operation: %s value: %s\n", operation, value)
+    debugf("MyPlugin input: %d bytes\n", len(value))
     // ... plugin logic ...
-    debugf("MyPlugin result: %s\n", result)
+    debugf("MyPlugin result: %d bytes\n", len(result))
     return result, nil
 }
 ```
@@ -422,7 +411,7 @@ func TestMathPlugin(t *testing.T) {
 ## Support
 
 For issues and questions:
-1. Check the debugging output (enable with Debug=true)
+1. Use `--debug 3` to check the template trace.
 2. Review the plugin documentation
 3. Open an issue with:
    - Template content

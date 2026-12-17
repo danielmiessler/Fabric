@@ -24,6 +24,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+
       - name: Set up Go
         uses: actions/setup-go@v6.5.0
         with:

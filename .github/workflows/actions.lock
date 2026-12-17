@@ -7,6 +7,7 @@ workflows:
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-go@v6.5.0'
         - 'determinatesystems/nix-installer-action@v23'
+        - 'github/gh-actions-lock@verify/v0.5.1'
     '.github/workflows/patterns.yaml':
         - 'actions/checkout@v6.1.0'
         - 'actions/upload-artifact@v6.0.0'
@@ -38,6 +39,11 @@ dependencies:
         commit: 'sha1-3138316df39ed29be04236d7ffc686fa525866aa'
         owner_id: 80991770
         repo_id: 588678074
+    'github/gh-actions-lock@verify/v0.5.1':
+        ref: 'verify/v0.5.1'
+        commit: 'sha1-5fa07d19c267d19e29f4341f10fdf7f516375038'
+        owner_id: 9919
+        repo_id: 1217640442
     'goreleaser/goreleaser-action@v6.4.0':
         ref: 'v6.4.0'
         commit: 'sha1-e435ccd777264be153ace6237001ef4d979d3a7a'

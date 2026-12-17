@@ -48,10 +48,20 @@ docs: update installation instructions
 - `internal/` - Private application code
 - `data/patterns/` - AI patterns
 - `docs/` - Documentation
+- `.github/workflows/` - CI and release workflows
 
 ### Workflow Actions
 
-The actions used in `.github/workflows/` are locked in `.github/workflows/actions.lock`. After adding a workflow or changing a `uses:` line, install the GitHub CLI extension once with `gh extension install github/gh-actions-lock`, run `gh actions-lock` at the repository root, and commit the updated lockfile with your change.
+The file `.github/workflows/actions.lock` records the commit of each action that the workflows use. If a `uses:` line has no entry in the lockfile, the job stops with a `lockfile missing pin` error.
+
+You must have the [GitHub CLI](https://cli.github.com/) and its `gh-actions-lock` extension. After you add a workflow or change a `uses:` line, do these steps at the repository root:
+
+1. Install the extension one time: `gh extension install github/gh-actions-lock`
+2. Update the lockfile: `gh actions-lock`
+3. Do a check of the lockfile: `gh actions-lock --verify`
+4. Commit the lockfile together with your change.
+
+The `Go Build` workflow runs the same check on each pull request.
 
 ## Pull Request Process
 

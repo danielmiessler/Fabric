@@ -1,0 +1,3 @@
+### PR [#2373](https://github.com/danielmiessler/Fabric/pull/2373) by [adityajai119](https://github.com/adityajai119): fix(youtube): keep numeric caption lines in VTT transcripts
+
+- Fix(youtube): keep numeric caption lines in VTT transcripts

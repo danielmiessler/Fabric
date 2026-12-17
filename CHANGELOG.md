@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.612 (2026-12-17)
+
+### PR [#2373](https://github.com/danielmiessler/Fabric/pull/2373) by [adityajai119](https://github.com/adityajai119): fix(youtube): keep numeric caption lines in VTT transcripts
+
+- Fix(youtube): keep numeric caption lines in VTT transcripts
+
 ## v1.4.611 (2026-12-17)
 
 ### PR [#2417](https://github.com/danielmiessler/Fabric/pull/2417) by [Totara-thib](https://github.com/Totara-thib) and [ksylvan](https://github.com/ksylvan): chore(ci): lock GoReleaser and the Nix installer by commit, keep tokens out of .git/config

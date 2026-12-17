@@ -1,0 +1,7 @@
+### PR [#2417](https://github.com/danielmiessler/Fabric/pull/2417) by [Totara-thib](https://github.com/Totara-thib) and [ksylvan](https://github.com/ksylvan): chore(ci): lock GoReleaser and the Nix installer by commit, keep tokens out of .git/config
+
+- Disabled credential persistence in checkouts that never push, so the job token is no longer written to `.git/config` for the test, patterns artifact, and release build jobs.
+- Added `.github/workflows/actions.lock` to pin every workflow action to an exact commit, protecting the jobs that push to `main` and publish releases from moved tags.
+- Added lockfile verification to the Go Build workflow on pull requests, with the verification action itself pinned in the lockfile.
+- Scoped the patterns workflow to `contents: read` permissions instead of relying on the repository default, and removed a redundant Git fetch step.
+- Documented how contributors should refresh and verify the lockfile after changing any `uses:` line.

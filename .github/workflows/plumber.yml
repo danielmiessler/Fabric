@@ -1,0 +1,33 @@
+name: Plumber
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  plumber:
+    name: Check workflows with Plumber
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # lets Plumber read the workflow states and one run log to check the token scope
+      actions: read
+      # uploads the findings to code scanning
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run Plumber
+        uses: getplumber/plumber@v0.7.38
+        with:
+          min-points: 85
+          # skipped on pull requests from forks, their token cannot upload
+          upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}

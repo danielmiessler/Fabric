@@ -333,6 +333,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://cloudgpu.app/v1",
 		ImplementsResponses: false,
 	},
+	"DarkAPI": {
+		Name:                "DarkAPI",
+		BaseURL:             "https://api.darkapi.ai/v1",
+		ImplementsResponses: false,
+	},
 	"DeepSeek": {
 		Name:                "DeepSeek",
 		BaseURL:             "https://api.deepseek.com",

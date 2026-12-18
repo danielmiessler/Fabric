@@ -68,6 +68,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - DarkAPI",
+			provider: "DarkAPI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Atlara",
 			provider: "Atlara",
 			exists:   true,

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.617 (2026-12-18)
+
+### PR [#2424](https://github.com/danielmiessler/Fabric/pull/2424) by [founden-bot](https://github.com/founden-bot): feat(providers): add GenMagic as an OpenAI-compatible provider
+
+- Feat(providers): add GenMagic as an OpenAI-compatible provider
+
 ## v1.4.616 (2026-12-18)
 
 ### PR [#2423](https://github.com/danielmiessler/Fabric/pull/2423) by [DesolateYH](https://github.com/DesolateYH) and  [ksylvan](https://github.com/ksylvan): fix(util): resolve ~user paths instead of expanding under current home

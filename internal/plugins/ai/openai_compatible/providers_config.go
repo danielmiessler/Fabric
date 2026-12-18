@@ -368,6 +368,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.gmi-serving.com/v1",
 		ImplementsResponses: false,
 	},
+	"Hopscotch": {
+		Name:                "Hopscotch",
+		BaseURL:             "https://api.hopscotchlabs.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Hostinger Router": {
 		Name:                "Hostinger Router",
 		BaseURL:             "https://router.hostinger.com/v1",
@@ -466,6 +471,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"Nodecode": {
 		Name:                "Nodecode",
 		BaseURL:             "https://api.nodecode.ai/v1",
+		ImplementsResponses: false,
+	},
+	"NotHoly": {
+		Name:                "NotHoly",
+		BaseURL:             "https://api.notholy.com/v1",
 		ImplementsResponses: false,
 	},
 	"Novita AI": {

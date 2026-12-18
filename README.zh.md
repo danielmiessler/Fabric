@@ -383,6 +383,7 @@ Fabric 支持广泛的 AI 供应商：
 - GMI Cloud
 - GrokAI
 - Groq
+- Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
@@ -397,6 +398,7 @@ Fabric 支持广泛的 AI 供应商：
 - Mistral
 - Morse
 - Nodecode
+- NotHoly
 - Novita AI
 - OpenCode Go
 - OpenCode Zen

@@ -78,6 +78,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Hopscotch",
+			provider: "Hopscotch",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Hostinger Router",
 			provider: "Hostinger Router",
 			exists:   true,
@@ -115,6 +120,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - Nodecode",
 			provider: "Nodecode",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - NotHoly",
+			provider: "NotHoly",
 			exists:   true,
 		},
 		{

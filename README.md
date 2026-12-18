@@ -385,6 +385,7 @@ Fabric supports a wide range of AI providers:
 - GMI Cloud
 - GrokAI
 - Groq
+- Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
@@ -399,6 +400,7 @@ Fabric supports a wide range of AI providers:
 - Mistral
 - Morse
 - Nodecode
+- NotHoly
 - Novita AI
 - Obscurify AI
 - OpenCode Go

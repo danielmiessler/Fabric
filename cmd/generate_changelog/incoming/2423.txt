@@ -1,7 +1,0 @@
-### PR [#2423](https://github.com/danielmiessler/Fabric/pull/2423) by [DesolateYH](https://github.com/DesolateYH) and  [ksylvan](https://github.com/ksylvan): fix(util): resolve ~user paths instead of expanding under current home
-
-- Fixed `GetAbsolutePath` so that `~user` and `~user/...` paths resolve through `os/user.Lookup` instead of being silently expanded under the current user's home directory (for example, `~alice/file.txt` no longer becomes `$HOME/alice/file.txt`).
-- Limited current-home expansion to bare `~` and `~/...` paths, plus `~\...` on Windows.
-- Added explicit errors when a named user cannot be found or has no home directory.
-- Added user-specific home directory error translations across fourteen locales.
-- Added unit tests covering current-home expansion, `~user` resolution, unknown users, plain paths, localized lookup errors, and symlink resolution fallbacks.

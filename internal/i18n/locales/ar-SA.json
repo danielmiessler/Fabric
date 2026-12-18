@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 تم إنشاء ملف الأنماط الفريدة يحتوي على %d نمط\n",
   "patterns_warning_custom_directory": "تحذير: تعذّرت قراءة مجلد الأنماط المخصصة %s: %v\n",
   "patterns_warning_remove_test_folder": "تحذير: فشل حذف المجلد المؤقت للاختبار '%s': %v\n",
+  "perplexity_search_help": "البحث في الويب باستخدام Perplexity وإرسال النتائج إلى المحادثة",
+  "perplexity_setup_description": "بحث الويب Perplexity (يتطلب مفتاح API)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "تفعيل %v %v (true/false)",
   "plugin_enter_value": "أدخل %v %v",

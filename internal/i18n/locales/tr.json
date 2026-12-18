@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 %d desen içeren benzersiz desenler dosyası oluşturuldu\n",
   "patterns_warning_custom_directory": "Uyarı: Özel desenler dizini %s okunamadı: %v\n",
   "patterns_warning_remove_test_folder": "Uyarı: test geçici klasörü '%s' kaldırılamadı: %v\n",
+  "perplexity_search_help": "Perplexity kullanarak web'de ara ve sonuçları sohbete gönder",
+  "perplexity_setup_description": "Perplexity web araması (API anahtarı gereklidir)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "%v %v etkinleştirilsin mi (true/false)",
   "plugin_enter_value": "%v %v değerinizi girin",

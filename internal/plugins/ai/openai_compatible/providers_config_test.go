@@ -328,6 +328,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - GenMagic",
+			provider: "GenMagic",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - GMI Cloud",
 			provider: "GMI Cloud",
 			exists:   true,

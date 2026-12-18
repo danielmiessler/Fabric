@@ -363,6 +363,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://futurmix.ai/v1",
 		ImplementsResponses: false,
 	},
+	"GenMagic": {
+		Name:                "GenMagic",
+		BaseURL:             "https://genmagic.co/api/v1",
+		ImplementsResponses: false,
+	},
 	"GMI Cloud": {
 		Name:                "GMI Cloud",
 		BaseURL:             "https://api.gmi-serving.com/v1",

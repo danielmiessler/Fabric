@@ -315,6 +315,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - DigitalOcean
 - Eden AI
 - Fluence
+- GenMagic
 - GMI Cloud
 - GrokAI
 - Groq

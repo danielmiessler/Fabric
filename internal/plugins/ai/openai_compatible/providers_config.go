@@ -468,6 +468,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.nodecode.ai/v1",
 		ImplementsResponses: false,
 	},
+	"NotHoly": {
+		Name:                "NotHoly",
+		BaseURL:             "https://api.notholy.com/v1",
+		ImplementsResponses: false,
+	},
 	"Novita AI": {
 		Name:                "Novita AI",
 		BaseURL:             "https://api.novita.ai/openai/v1",

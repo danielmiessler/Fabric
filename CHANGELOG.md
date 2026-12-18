@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.614 (2026-12-15)
+
+### PR [#2418](https://github.com/danielmiessler/Fabric/pull/2418) by [robpalumbowow](https://github.com/robpalumbowow): feat(providers): add Hopscotch as an OpenAI-compatible provider
+
+- Added Hopscotch as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.hopscotchlabs.ai/v1` and authentication via the `HOPSCOTCH_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Hopscotch provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Hopscotch.
+
 ## v1.4.613 (2026-12-15)
 
 ### PR [#2416](https://github.com/danielmiessler/Fabric/pull/2416) by [mathkartel](https://github.com/mathkartel): feat(providers): add NotHoly as an OpenAI-compatible provider

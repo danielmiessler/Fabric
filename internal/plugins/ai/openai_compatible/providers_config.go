@@ -558,6 +558,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.runcrate.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Scrokroad": {
+		Name:                "Scrokroad",
+		BaseURL:             "https://api.scrokroad.com/v1",
+		ImplementsResponses: false,
+	},
 	"SiliconCloud": {
 		Name:                "SiliconCloud",
 		BaseURL:             "https://api.siliconflow.cn/v1",

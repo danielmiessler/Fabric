@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
 // expectedAbsolutePath mirrors GetAbsolutePath's contract for an already
@@ -96,6 +98,9 @@ func TestGetAbsolutePathTildeUserCurrent(t *testing.T) {
 		t.Skipf("current user %q has no home directory", username)
 	}
 
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	missingRel := filepath.Join("fabric-tilde-test-nonexistent", "file.txt")
 
 	t.Run("bare tilde user", func(t *testing.T) {
@@ -124,7 +129,10 @@ func TestGetAbsolutePathTildeUserCurrent(t *testing.T) {
 }
 
 func TestGetAbsolutePathUnknownTildeUser(t *testing.T) {
-	home := currentHomeDir(t)
+	if _, err := i18n.Init("es"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { i18n.Init("") })
 	const username = "fabricnonexistentuserxyz2421"
 	if _, err := user.Lookup(username); err == nil {
 		t.Skipf("test user %q unexpectedly exists on this system", username)
@@ -141,9 +149,11 @@ func TestGetAbsolutePathUnknownTildeUser(t *testing.T) {
 			if err == nil {
 				t.Fatalf("GetAbsolutePath(%q) = %q, want an error", input, got)
 			}
-			if got == filepath.Clean(home) ||
-				strings.HasPrefix(got, filepath.Clean(home)+string(filepath.Separator)) {
-				t.Errorf("GetAbsolutePath(%q) = %q, must not point under current home %q", input, got, home)
+			if got != "" {
+				t.Errorf("GetAbsolutePath(%q) = %q, want an empty path", input, got)
+			}
+			if !strings.HasPrefix(err.Error(), `No se pudo resolver el directorio de inicio del usuario "`+username+`": `) {
+				t.Errorf("unexpected lookup error: %v", err)
 			}
 		})
 	}
@@ -168,7 +178,7 @@ func TestGetAbsolutePathPlainPaths(t *testing.T) {
 		}
 	})
 
-	t.Run("absolute path", func(t *testing.T) {
+	t.Run("missing absolute path", func(t *testing.T) {
 		input := filepath.Join(t.TempDir(), "nested", "file.txt")
 		got, err := GetAbsolutePath(input)
 		if err != nil {
@@ -178,22 +188,6 @@ func TestGetAbsolutePathPlainPaths(t *testing.T) {
 			t.Errorf("GetAbsolutePath(%q) = %q, want %q", input, got, input)
 		}
 	})
-}
-
-func TestGetAbsolutePathMissingPathFallback(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "does-not-exist", "file.txt")
-	abs, err := filepath.Abs(missing)
-	if err != nil {
-		t.Fatalf("filepath.Abs(%q) failed: %v", missing, err)
-	}
-
-	got, err := GetAbsolutePath(missing)
-	if err != nil {
-		t.Fatalf("GetAbsolutePath(%q) returned error: %v", missing, err)
-	}
-	if got != abs {
-		t.Errorf("GetAbsolutePath(%q) = %q, want unresolved absolute path %q", missing, got, abs)
-	}
 }
 
 func TestGetAbsolutePathSymlinkResolution(t *testing.T) {

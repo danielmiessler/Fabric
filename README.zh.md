@@ -380,6 +380,7 @@ Fabric 支持广泛的 AI 供应商：
 - DigitalOcean
 - Eden AI
 - Fluence
+- GenMagic
 - GMI Cloud
 - GrokAI
 - Groq

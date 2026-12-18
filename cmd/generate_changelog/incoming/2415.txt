@@ -1,0 +1,3 @@
+### PR [#2415](https://github.com/danielmiessler/Fabric/pull/2415) by [cooldk](https://github.com/cooldk): feat: add Kunavo with chat-only model discovery
+
+- Feat: add Kunavo chat model discovery to OpenAI-compatible providers

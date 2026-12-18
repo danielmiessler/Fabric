@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.615 (2026-12-01)
+
+### PR [#2374](https://github.com/danielmiessler/Fabric/pull/2374) by [adityajai119](https://github.com/adityajai119): fix(template): return Saturday for datetime endofweek
+
+- Fix(template): return Saturday for datetime endofweek
+
 ## v1.4.614 (2026-12-15)
 
 ### PR [#2418](https://github.com/danielmiessler/Fabric/pull/2418) by [robpalumbowow](https://github.com/robpalumbowow): feat(providers): add Hopscotch as an OpenAI-compatible provider

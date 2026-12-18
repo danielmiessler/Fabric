@@ -1,3 +1,0 @@
-### PR [#2374](https://github.com/danielmiessler/Fabric/pull/2374) by [adityajai119](https://github.com/adityajai119): fix(template): return Saturday for datetime endofweek
-
-- Fix(template): return Saturday for datetime endofweek

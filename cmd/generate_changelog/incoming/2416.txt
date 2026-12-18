@@ -1,3 +1,0 @@
-### PR [#2416](https://github.com/danielmiessler/Fabric/pull/2416) by [mathkartel](https://github.com/mathkartel): feat(providers): add NotHoly as an OpenAI-compatible provider
-
-- Added NotHoly as a new OpenAI-compatible provider.

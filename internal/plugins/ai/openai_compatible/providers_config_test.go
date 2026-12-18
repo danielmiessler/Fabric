@@ -444,3 +444,45 @@ func TestListModelsWithModelsURLHonorsContextCancellation(t *testing.T) {
 		t.Fatal("ListModels ignored the cancelled context")
 	}
 }
+
+func TestKunavoChatModels(t *testing.T) {
+	cfg, ok := GetProviderByName("Kunavo")
+	if !ok {
+		t.Fatal("missing Kunavo preset")
+	}
+	assert.Equal(t, "https://api.kunavo.com/v1", cfg.BaseURL)
+	assert.False(t, cfg.ImplementsResponses)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "GET", r.Method)
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		assert.Equal(t, "Bearer synthetic-key", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"list","data":[
+			{"id":"chat-a","kunavo":{"endpoint":"chat"}},
+			{"id":"image-a","kunavo":{"endpoint":"image"}},
+			{"id":"video-a","kunavo":{"endpoint":"video"}},
+			{"id":"unknown"},
+			{"id":"chat-b","kunavo":{"endpoint":"chat"}}
+		]}`)
+	}))
+	defer server.Close()
+	t.Setenv("KUNAVO_API_KEY", "synthetic-key")
+	t.Setenv("KUNAVO_API_BASE_URL", server.URL+"/v1")
+	client := NewClient(cfg)
+	assert.True(t, client.ApiKey.Required)
+	if err := client.Configure(); err != nil {
+		t.Fatal(err)
+	}
+	if client.ApiBaseURL.Value != server.URL+"/v1" {
+		t.Fatal("expected local test server")
+	}
+	ids, err := client.ListModels(context.Background())
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"chat-a", "chat-b"}, ids)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = client.ListModels(ctx)
+	assert.ErrorIs(t, err, context.Canceled)
+}

@@ -324,6 +324,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Impact Relay
 - Infer
 - Inference.net
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz

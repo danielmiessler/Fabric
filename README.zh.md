@@ -389,6 +389,7 @@ Fabric 支持广泛的 AI 供应商：
 - Impact Relay
 - Infer
 - Inference.net
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz

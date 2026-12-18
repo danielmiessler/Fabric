@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 Utworzono plik unikalnych wzorców z %d wzorcami\n",
   "patterns_warning_custom_directory": "Ostrzeżenie: Nie można odczytać niestandardowego katalogu wzorców %s: %v\n",
   "patterns_warning_remove_test_folder": "Ostrzeżenie: nie udało się usunąć tymczasowego folderu testowego '%s': %v\n",
+  "perplexity_search_help": "Wyszukaj w sieci przy użyciu Perplexity i wyślij wyniki do czatu",
+  "perplexity_setup_description": "Wyszukiwanie w sieci Perplexity (wymagany klucz API)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "Włącz %v %v (true/false)",
   "plugin_enter_value": "Podaj swój %v %v",

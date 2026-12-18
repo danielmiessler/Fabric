@@ -7,6 +7,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
+	"github.com/danielmiessler/fabric/internal/tools/perplexitysearch"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
 	"github.com/danielmiessler/fabric/internal/tools/tinyfish"
 	"github.com/stretchr/testify/require"
@@ -49,4 +50,13 @@ func TestTinyFishSearchRequiresApiKey(t *testing.T) {
 	_, err := handleToolProcessing(&Flags{TinyFishSearch: "query"}, registry)
 	require.ErrorContains(t, err, "TinyFish is not configured")
 	require.True(t, (&Flags{TinyFishSearch: "query"}).isSearchOnly())
+}
+
+func TestPerplexitySearchRequiresApiKey(t *testing.T) {
+	registry := &core.PluginRegistry{Perplexity: perplexitysearch.NewClient()}
+
+	_, err := handleToolProcessing(&Flags{PerplexitySearch: "query"}, registry)
+	require.ErrorContains(t, err, "Perplexity Search is not configured")
+	require.True(t, (&Flags{PerplexitySearch: "query"}).isSearchOnly())
+	require.False(t, (&Flags{PerplexitySearch: "query", Pattern: "summarize"}).isSearchOnly())
 }

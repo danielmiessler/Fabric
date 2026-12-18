@@ -335,6 +335,75 @@ func TestNewPluginRegistry_CodexTokenPersist(t *testing.T) {
 	}
 }
 
+func TestSetupStoresPerplexitySearchKeyApartFromVendorKey(t *testing.T) {
+	const toolKey, vendorKey = "PERPLEXITY_SEARCH_API_KEY", "PERPLEXITY_API_KEY"
+	for _, tc := range []struct {
+		name, initial, toolAnswer, vendorAnswer, wantTool, wantVendor string
+	}{
+		{"tool key set", "", "tool-new", "", "tool-new", ""},
+		{"tool key replaced", "tool-old", "tool-new", "", "tool-new", ""},
+		{"tool key cleared", "tool-old", plugins.AnswerReset, "", "", ""},
+		{"vendor key set with tool key", "", "tool-new", "vendor-new", "tool-new", "vendor-new"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv(toolKey, tc.initial)
+			t.Setenv(vendorKey, "")
+			db := fsdb.NewDb(t.TempDir())
+			registry, err := NewPluginRegistry(db)
+			if err != nil {
+				t.Fatalf("NewPluginRegistry() error = %v", err)
+			}
+
+			setups := []plugins.Plugin{registry.Perplexity}
+			input := tc.toolAnswer + "\n"
+			if tc.vendorAnswer != "" {
+				setups = append(setups, registry.VendorsAll.FindByName("Perplexity"))
+				input += tc.vendorAnswer + "\n\n"
+			}
+			stdin := os.Stdin
+			r, w, _ := os.Pipe()
+			_, _ = w.WriteString(input)
+			_ = w.Close()
+			os.Stdin = r
+			t.Cleanup(func() { os.Stdin = stdin })
+			for _, plugin := range setups {
+				if err = plugin.Setup(); err != nil {
+					t.Fatalf("Setup() error = %v", err)
+				}
+				registry.registerVendor(plugin)
+				if err = registry.SaveEnvFile(); err != nil {
+					t.Fatalf("SaveEnvFile() error = %v", err)
+				}
+			}
+
+			stored, err := db.ReadEnvFile()
+			if err != nil {
+				t.Fatalf("ReadEnvFile() error = %v", err)
+			}
+			if stored[toolKey] != tc.wantTool || stored[vendorKey] != tc.wantVendor {
+				t.Fatalf("stored %s=%q %s=%q, want %q %q", toolKey, stored[toolKey], vendorKey, stored[vendorKey], tc.wantTool, tc.wantVendor)
+			}
+
+			_ = os.Unsetenv(toolKey)
+			_ = os.Unsetenv(vendorKey)
+			if err = db.LoadEnvFile(); err != nil {
+				t.Fatalf("LoadEnvFile() error = %v", err)
+			}
+			reloaded, err := NewPluginRegistry(db)
+			if err != nil {
+				t.Fatalf("NewPluginRegistry() error = %v", err)
+			}
+			if got := reloaded.Perplexity.ApiKey.Value; got != tc.wantTool {
+				t.Fatalf("reloaded tool key = %q, want %q", got, tc.wantTool)
+			}
+			if got := os.Getenv(vendorKey); got != tc.wantVendor {
+				t.Fatalf("reloaded vendor key = %q, want %q", got, tc.wantVendor)
+			}
+		})
+	}
+}
+
 func newInactiveVendorRegistry(t *testing.T, defaultVendor, defaultModel string, vendor *testVendor) *PluginRegistry {
 	t.Helper()
 	db := fsdb.NewDb(t.TempDir())
@@ -372,5 +441,26 @@ func TestConfigureReadsTinyFishAPIKey(t *testing.T) {
 	}
 	if !registry.TinyFish.IsConfigured() {
 		t.Fatal("TinyFish is not configured with TINYFISH_API_KEY set")
+	}
+}
+
+func TestConfigureReadsPerplexitySearchAPIKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PERPLEXITY_SEARCH_API_KEY", "")
+
+	registry, err := NewPluginRegistry(fsdb.NewDb(t.TempDir()))
+	if err != nil {
+		t.Fatalf("NewPluginRegistry() error = %v", err)
+	}
+	if registry.Perplexity.IsConfigured() {
+		t.Fatal("Perplexity is configured without an API key")
+	}
+
+	t.Setenv("PERPLEXITY_SEARCH_API_KEY", "k")
+	if err := registry.Configure(); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if !registry.Perplexity.IsConfigured() {
+		t.Fatal("Perplexity is not configured with PERPLEXITY_SEARCH_API_KEY set")
 	}
 }

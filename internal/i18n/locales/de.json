@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 Datei mit eindeutigen Patterns mit %d Einträgen erstellt\\n",
   "patterns_warning_custom_directory": "Warnung: Benutzerdefiniertes Pattern-Verzeichnis %s konnte nicht gelesen werden: %v\\n",
   "patterns_warning_remove_test_folder": "Warnung: Der temporäre Testordner '%s' konnte nicht entfernt werden: %v\\n",
+  "perplexity_search_help": "Websuche mit Perplexity, die Ergebnisse werden an den Chat gesendet",
+  "perplexity_setup_description": "Perplexity-Websuche (API-Schlüssel erforderlich)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "%v %v aktivieren (true/false)",
   "plugin_enter_value": "Geben Sie Ihren %v %v ein",

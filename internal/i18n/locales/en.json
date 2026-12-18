@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 Created unique patterns file with %d patterns\n",
   "patterns_warning_custom_directory": "Warning: Could not read custom patterns directory %s: %v\n",
   "patterns_warning_remove_test_folder": "Warning: failed to remove test temporary folder '%s': %v\n",
+  "perplexity_search_help": "Search the web using Perplexity and send the results to chat",
+  "perplexity_setup_description": "Perplexity web search (API key required)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "Enable %v %v (true/false)",
   "plugin_enter_value": "Enter your %v %v",

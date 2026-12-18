@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 فایل الگوهای یکتا با %d الگو ایجاد شد\\n",
   "patterns_warning_custom_directory": "هشدار: پوشه الگوی سفارشی %s قابل خواندن نیست: %v\\n",
   "patterns_warning_remove_test_folder": "هشدار: پوشه موقت آزمایشی '%s' حذف نشد: %v\\n",
+  "perplexity_search_help": "جستجو در وب با استفاده از Perplexity و ارسال نتایج به گفتگو",
+  "perplexity_setup_description": "جستجوی وب Perplexity (نیازمند کلید API)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "%v %v را فعال کنید (true/false)",
   "plugin_enter_value": "مقدار %v %v خود را وارد کنید",

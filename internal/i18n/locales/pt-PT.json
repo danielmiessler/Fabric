@@ -486,6 +486,8 @@
   "patterns_unique_file_created": "📝 Ficheiro de padrões únicos criado com %d padrões\\n",
   "patterns_warning_custom_directory": "Aviso: não foi possível ler o directório de padrões personalizado %s: %v\\n",
   "patterns_warning_remove_test_folder": "Aviso: não foi possível remover a pasta temporária de teste '%s': %v\\n",
+  "perplexity_search_help": "Pesquisar na web usando Perplexity e enviar os resultados ao chat",
+  "perplexity_setup_description": "Pesquisa na Web do Perplexity (chave de API necessária)",
   "plugin_configured": " ✓",
   "plugin_enable_bool_question": "Ativar %v %v (true/false)",
   "plugin_enter_value": "Indique o seu %v %v",

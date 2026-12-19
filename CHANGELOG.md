@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.619 (2026-12-19)
+
+### PR [#2427](https://github.com/danielmiessler/Fabric/pull/2427) by [agent-n41](https://github.com/agent-n41): Add DarkAPI to the OpenAI-compatible provider list
+
+- Feat: add DarkAPI to the OpenAI-compatible provider list
+
 ## v1.4.618 (2026-12-19)
 
 ### PR [#2425](https://github.com/danielmiessler/Fabric/pull/2425) by [pcaarvalho](https://github.com/pcaarvalho): feat(providers): add Scrokroad as an OpenAI-compatible provider

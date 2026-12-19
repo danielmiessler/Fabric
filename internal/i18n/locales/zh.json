@@ -534,6 +534,7 @@
   "serply_search_help": "使用 Serply 搜索 Google 并将结果发送到聊天",
   "serply_setup_description": "Serply - 搜索 Google 并将结果发送到聊天",
   "serve_fabric_api_ollama_endpoints": "提供带有 ollama 端点的 Fabric REST API 服务",
+  "open_terminal_ui": "打开交互式终端界面",
   "serve_fabric_rest_api": "提供 Fabric REST API 服务",
   "server_api_key_arg_warning": "警告：其他本地用户可以在进程列表中看到该密钥。请使用 FABRIC_API_KEY 环境变量或 .env 文件",
   "server_api_key_required": "拒绝在非回环地址 %s 上提供服务（未配置 API 密钥）：请设置 --api-key 或 FABRIC_API_KEY，或绑定回环地址（如 127.0.0.1:8080）",

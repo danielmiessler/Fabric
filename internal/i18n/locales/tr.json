@@ -534,6 +534,7 @@
   "serply_search_help": "Serply kullanarak Google'da ara ve sonuçları sohbete gönder",
   "serply_setup_description": "Serply - Google'da arama yapıp sonuçları sohbete göndermek için",
   "serve_fabric_api_ollama_endpoints": "Fabric REST API'sini Ollama uç noktalarıyla sun",
+  "open_terminal_ui": "Etkileşimli terminal arayüzünü aç",
   "serve_fabric_rest_api": "Fabric REST API'sini sun",
   "server_api_key_arg_warning": "uyarı: Diğer yerel kullanıcılar anahtarı işlem listesinde görebilir. FABRIC_API_KEY ortam değişkenini veya .env dosyasını kullanın",
   "server_api_key_required": "bir API anahtarı olmadan döngüsel olmayan bir adres olan %s üzerinde hizmet vermeyi reddediyor: --api-key veya FABRIC_API_KEY ayarlayın ya da 127.0.0.1:8080 gibi bir döngüsel adres bağlayın",

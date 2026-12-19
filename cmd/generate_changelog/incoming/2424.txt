@@ -1,3 +1,0 @@
-### PR [#2424](https://github.com/danielmiessler/Fabric/pull/2424) by [founden-bot](https://github.com/founden-bot): feat(providers): add GenMagic as an OpenAI-compatible provider
-
-- Feat(providers): add GenMagic as an OpenAI-compatible provider

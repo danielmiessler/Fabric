@@ -1,3 +1,0 @@
-### PR [#2425](https://github.com/danielmiessler/Fabric/pull/2425) by [pcaarvalho](https://github.com/pcaarvalho): feat(providers): add Scrokroad as an OpenAI-compatible provider
-
-- Added Scrokroad as a new OpenAI-compatible provider.

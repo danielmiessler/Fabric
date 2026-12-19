@@ -412,6 +412,7 @@ Fabric 支持广泛的 AI 供应商：
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
 - SiliconCloud
 - Straitly
 - Synap

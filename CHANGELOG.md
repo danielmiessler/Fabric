@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.618 (2026-12-19)
+
+### PR [#2425](https://github.com/danielmiessler/Fabric/pull/2425) by [pcaarvalho](https://github.com/pcaarvalho): feat(providers): add Scrokroad as an OpenAI-compatible provider
+
+- Added Scrokroad as a new OpenAI-compatible provider.
+
 ## v1.4.617 (2026-12-18)
 
 ### PR [#2424](https://github.com/danielmiessler/Fabric/pull/2424) by [founden-bot](https://github.com/founden-bot): feat(providers): add GenMagic as an OpenAI-compatible provider

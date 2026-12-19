@@ -346,6 +346,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
 - SiliconCloud
 - Straitly
 - Synap

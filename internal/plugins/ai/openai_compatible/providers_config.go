@@ -44,18 +44,23 @@ type ProviderConfig struct {
 	// ApiKeyOptional makes the API key not required at setup. Local servers
 	// such as Apple's fm serve accept requests without a key.
 	ApiKeyOptional bool
+	// KeyScopedModels disables fallback to the URL-based model cache.
+	// An empty list is authoritative for these providers.
+	KeyScopedModels bool
 }
 
 // Client is the common structure for all OpenAI-compatible providers
 type Client struct {
 	*openai.Client
-	modelsURL string // endpoint URL or a "static:" key
+	keyScopedModels bool
+	modelsURL       string // endpoint URL or a "static:" key
 }
 
 // NewClient creates a new OpenAI-compatible client for the specified provider
 func NewClient(providerConfig ProviderConfig) *Client {
 	client := &Client{
-		modelsURL: providerConfig.ModelsURL,
+		modelsURL:       providerConfig.ModelsURL,
+		keyScopedModels: providerConfig.KeyScopedModels,
 	}
 	client.Client = openai.NewClientCompatibleWithResponses(
 		providerConfig.Name,
@@ -86,6 +91,24 @@ func (c *Client) IsConfigured() bool {
 func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	if c.GetName() == "Kunavo" {
 		return c.kunavoChatModels(ctx)
+	}
+	if c.keyScopedModels {
+		if c.ApiClient == nil {
+			return nil, fmt.Errorf("%s client is not configured", c.GetName())
+		}
+		// The shared direct-fetch fallback caches by vendor and URL. A
+		// different key at the same URL must not recover the old group.
+		page, err := c.ApiClient.Models.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]string, 0, len(page.Data))
+		for _, model := range page.Data {
+			if model.ID != "" {
+				ids = append(ids, model.ID)
+			}
+		}
+		return ids, nil
 	}
 	if c.modelsURL != "" {
 		if c.modelsURL == "static:abacus" {
@@ -680,6 +703,14 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "WorldRouter",
 		BaseURL:             "https://inference-api.worldrouter.ai/v1",
 		ImplementsResponses: false,
+	},
+	// Xindu lists models for the supplied key group. Leave ModelsURL empty
+	// so discovery uses the same authenticated client as Responses.
+	"Xindu": {
+		Name:                "Xindu",
+		BaseURL:             "https://xindu.xyz/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: true,
 	},
 	"Y-API": {
 		Name:                "Y-API",

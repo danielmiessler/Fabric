@@ -362,6 +362,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Vuto
 - Wiro
 - WorldRouter
+- Xindu (واجهة Responses، اختر نموذجًا متاحًا لمجموعة مفتاحك)
 - Y-API
 - Z AI
 

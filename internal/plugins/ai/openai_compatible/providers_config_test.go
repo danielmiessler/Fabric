@@ -2,13 +2,19 @@ package openai_compatible
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/danielmiessler/fabric/internal/chat"
+	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/stretchr/testify/assert"
 )
@@ -348,6 +354,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Xindu",
+			provider: "Xindu",
+			exists:   true,
+		},
+		{
 			name:     "Non-existent provider",
 			provider: "NonExistent",
 			exists:   false,
@@ -377,6 +388,222 @@ func TestOpenCodeProvidersConfigureSessionRouting(t *testing.T) {
 		assert.Equal(t, "x-opencode-session", provider.SessionHeader, "provider %s session header", name)
 		assert.NotEmpty(t, provider.UserAgent, "provider %s user agent", name)
 	}
+}
+
+func TestXinduUsesKeyGroupForDiscoveryAndResponses(t *testing.T) {
+	conf, ok := GetProviderByName("Xindu")
+	if !ok {
+		t.Fatal("missing Xindu provider")
+	}
+	assert.Equal(t, "https://xindu.xyz/v1", conf.BaseURL)
+	t.Setenv("OPENAI_API_KEY", "unrelated")
+	t.Setenv("XINDU_API_KEY", "")
+	unconfigured := NewClient(conf)
+	assert.False(t, unconfigured.IsConfigured())
+	assert.True(t, unconfigured.ApiKey.Required)
+	models, err := unconfigured.ListModels(t.Context())
+	assert.Error(t, err)
+	assert.Empty(t, models)
+
+	// The same endpoint can expose a different set of models to each key.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		model, ok := map[string]string{"Bearer test-a": "group/a", "Bearer test-b": "group/b"}[r.Header.Get("Authorization")]
+		if !ok {
+			t.Error("expected the selected Xindu key")
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v1/models":
+			fmt.Fprintf(w, `{"object":"list","data":[{"id":%q,"object":"model"}]}`, model)
+		case "POST /v1/responses":
+			var req struct {
+				Model string `json:"model"`
+			}
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			assert.Equal(t, model, req.Model)
+			fmt.Fprint(w, `{"object":"response","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`)
+		default:
+			t.Errorf("unexpected route: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("XINDU_API_BASE_URL", srv.URL+"/v1")
+	for _, group := range []string{"a", "b"} {
+		t.Setenv("XINDU_API_KEY", "test-"+group)
+		client := NewClient(conf)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		if client.ApiBaseURL.Value != srv.URL+"/v1" {
+			t.Fatal("base URL override missing")
+		}
+		models, err := client.ListModels(t.Context())
+		if !assert.NoError(t, err) || !assert.Equal(t, []string{"group/" + group}, models) {
+			continue
+		}
+		reply, err := client.Send(t.Context(), []*chat.ChatCompletionMessage{{Role: "user", Content: "ping"}}, &domain.ChatOptions{Model: models[0]})
+		assert.NoError(t, err)
+		assert.Equal(t, "ok", reply)
+	}
+}
+
+func TestXinduNeverFallsBackToSharedModels(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusUnauthorized} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(status)
+				if status == http.StatusOK {
+					fmt.Fprint(w, `{"data":[],"object":"list"}`)
+				} else {
+					fmt.Fprint(w, `{"error":{"message":"invalid group key"}}`)
+				}
+			}))
+			defer srv.Close()
+
+			// Pre-populate the shared URL-keyed disk cache under HOME so we verify
+			// KeyScopedModels bypasses pre-existing cached models on empty/401 responses.
+			tempHome := t.TempDir()
+			t.Setenv("HOME", tempHome)
+			t.Setenv("USERPROFILE", tempHome)
+			fullModelsURL := srv.URL + "/v1/models"
+			cacheDir := tempHome + "/.config/fabric/cache/models"
+			assert.NoError(t, os.MkdirAll(cacheDir, 0o755))
+			// Write a valid modelsCacheEntry matching models_cache.go's exact hash & JSON layout.
+			sum := sha256.Sum256([]byte(fullModelsURL))
+			cacheFile := fmt.Sprintf("%s/Xindu-%x.json", cacheDir, sum[:6])
+			cachePayload, err := json.Marshal(map[string]any{
+				"url":        fullModelsURL,
+				"fetched_at": time.Now().UTC().Format(time.RFC3339Nano),
+				"models":     []string{"stale-cached-model"},
+			})
+			assert.NoError(t, err)
+			assert.NoError(t, os.WriteFile(cacheFile, cachePayload, 0o600))
+
+			t.Setenv("XINDU_API_KEY", "test")
+			t.Setenv("XINDU_API_BASE_URL", srv.URL+"/v1")
+			client, ok := CreateClient("Xindu")
+			if !ok || client.Configure() != nil || client.ApiBaseURL.Value != srv.URL+"/v1" {
+				t.Fatal("could not configure test endpoint")
+			}
+			models, err := client.ListModels(t.Context())
+			assert.Equal(t, status != http.StatusOK, err != nil)
+			assert.Empty(t, models)
+			assert.NotContains(t, models, "stale-cached-model")
+			assert.Equal(t, int32(1), requests.Load())
+		})
+	}
+}
+
+func TestXinduSendStreamResponsesSSE(t *testing.T) {
+	t.Run("CompletedStream", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "POST", r.Method)
+			assert.Equal(t, "/v1/responses", r.URL.Path)
+			assert.Equal(t, "Bearer stream-key", r.Header.Get("Authorization"))
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprint(w, "event: response.output_text.delta\n")
+			fmt.Fprint(w, `data: {"type":"response.output_text.delta","sequence_number":1,"item_id":"msg_1","output_index":0,"content_index":0,"delta":"Hello ","logprobs":[]}`+"\n\n")
+			fmt.Fprint(w, "event: response.output_text.delta\n")
+			fmt.Fprint(w, `data: {"type":"response.output_text.delta","sequence_number":2,"item_id":"msg_1","output_index":0,"content_index":0,"delta":"Xindu","logprobs":[]}`+"\n\n")
+			fmt.Fprint(w, "event: response.completed\n")
+			fmt.Fprint(w, `data: {"type":"response.completed","sequence_number":3,"response":{"id":"resp_1","object":"response","created_at":0,"status":"completed","model":"gpt-6-astra","output":[],"parallel_tool_calls":false,"tool_choice":"auto","tools":[],"usage":{"input_tokens":8,"output_tokens":4,"total_tokens":12,"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":0}}}}`+"\n\n")
+		}))
+		defer srv.Close()
+
+		t.Setenv("XINDU_API_KEY", "stream-key")
+		t.Setenv("XINDU_API_BASE_URL", srv.URL+"/v1")
+		client, ok := CreateClient("Xindu")
+		if !ok || client.Configure() != nil {
+			t.Fatal("failed to configure Xindu client")
+		}
+
+		ch := make(chan domain.StreamUpdate, 16)
+		err := client.SendStream(
+			t.Context(),
+			[]*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}},
+			&domain.ChatOptions{Model: "gpt-6-astra"},
+			ch,
+		)
+		assert.NoError(t, err)
+
+		var text strings.Builder
+		var usage *domain.UsageMetadata
+		for upd := range ch {
+			switch upd.Type {
+			case domain.StreamTypeContent:
+				text.WriteString(upd.Content)
+			case domain.StreamTypeUsage:
+				usage = upd.Usage
+			}
+		}
+		assert.Equal(t, "Hello Xindu\n", text.String())
+		if assert.NotNil(t, usage) {
+			assert.Equal(t, domain.UsageMetadata{InputTokens: 8, OutputTokens: 4, TotalTokens: 12}, *usage)
+		}
+	})
+
+	t.Run("FailedStream", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprint(w, "event: response.output_text.delta\n")
+			fmt.Fprint(w, `data: {"type":"response.output_text.delta","sequence_number":1,"item_id":"msg_1","output_index":0,"content_index":0,"delta":"partial","logprobs":[]}`+"\n\n")
+			fmt.Fprint(w, "event: response.failed\n")
+			fmt.Fprint(w, `data: {"type":"response.failed","sequence_number":2,"response":{"id":"resp_2","object":"response","created_at":0,"status":"failed","model":"gpt-6-astra","output":[],"error":{"code":"INSUFFICIENT_BALANCE","message":"Group balance exhausted"},"parallel_tool_calls":false,"tool_choice":"auto","tools":[]}}`+"\n\n")
+		}))
+		defer srv.Close()
+
+		t.Setenv("XINDU_API_KEY", "stream-key")
+		t.Setenv("XINDU_API_BASE_URL", srv.URL+"/v1")
+		client, ok := CreateClient("Xindu")
+		if !ok || client.Configure() != nil {
+			t.Fatal("failed to configure Xindu client")
+		}
+
+		ch := make(chan domain.StreamUpdate, 16)
+		err := client.SendStream(
+			t.Context(),
+			[]*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}},
+			&domain.ChatOptions{Model: "gpt-6-astra"},
+			ch,
+		)
+		for range ch {
+		}
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "Group balance exhausted")
+	})
+}
+
+func TestXinduRefusesRedirectsWithCredentials(t *testing.T) {
+	var trapHits atomic.Int32
+	trap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		trapHits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"list","data":[{"id":"leaked-model","object":"model"}]}`)
+	}))
+	defer trap.Close()
+
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, trap.URL+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer gateway.Close()
+
+	t.Setenv("XINDU_API_KEY", "redirect-test-key")
+	t.Setenv("XINDU_API_BASE_URL", gateway.URL+"/v1")
+	client, ok := CreateClient("Xindu")
+	if !ok || client.Configure() != nil {
+		t.Fatal("failed to configure Xindu client")
+	}
+
+	models, err := client.ListModels(t.Context())
+	assert.Error(t, err)
+	assert.Empty(t, models)
+	assert.Equal(t, int32(0), trapHits.Load(), "SDK client must not follow 307 redirects with Bearer credentials")
 }
 
 func TestIsConfiguredOptionalKey(t *testing.T) {

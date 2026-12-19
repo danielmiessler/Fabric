@@ -61,6 +61,9 @@ func FetchModelsDirectly(ctx context.Context, baseURL, apiKey, providerName stri
 	if client == nil {
 		client = &http.Client{
 			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		}
 	}
 	resp, err := client.Do(req)

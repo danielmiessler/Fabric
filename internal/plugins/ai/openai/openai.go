@@ -146,7 +146,14 @@ func (o *Client) configure() (ret error) {
 	if ret = plugins.RequireSecureBaseURL(cmp.Or(o.ApiBaseURL.Value, os.Getenv("OPENAI_BASE_URL"))); ret != nil {
 		return
 	}
-	opts := []option.RequestOption{option.WithAPIKey(o.ApiKey.Value)}
+	// Never replay Bearer API keys or prompt payloads across HTTP redirects.
+	noRedirect := func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	opts := []option.RequestOption{
+		option.WithAPIKey(o.ApiKey.Value),
+		option.WithHTTPClient(&http.Client{CheckRedirect: noRedirect}),
+	}
 	if o.ApiBaseURL.Value != "" {
 		opts = append(opts, option.WithBaseURL(o.ApiBaseURL.Value))
 	}
@@ -155,7 +162,8 @@ func (o *Client) configure() (ret error) {
 
 	// httpClient serves the direct /models fetch, which bypasses the SDK.
 	o.httpClient = &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:       10 * time.Second,
+		CheckRedirect: noRedirect,
 	}
 	return
 }

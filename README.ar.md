@@ -310,6 +310,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean

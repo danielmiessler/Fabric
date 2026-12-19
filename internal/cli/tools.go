@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/i18n"
@@ -10,8 +11,8 @@ import (
 )
 
 // handleToolProcessing runs the YouTube, web scrape, search, and Spotify tools and collects their output.
-// When the run is not a chat request, it also prints the output.
-func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (messageTools string, err error) {
+// When the run is not a chat request, it writes the tool output and reports handled=true.
+func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (messageTools string, handled bool, err error) {
 	if currentFlags.YouTube != "" {
 		if !registry.YouTube.IsConfigured() {
 			err = errors.New(i18n.T("youtube_not_configured"))
@@ -25,16 +26,37 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 		} else if (videoId == "" || currentFlags.YouTubePlaylist) && playlistId != "" {
 			if currentFlags.Output != "" && !currentFlags.IsChatRequest() {
 				err = registry.YouTube.FetchAndSavePlaylist(playlistId, currentFlags.Output)
+				handled = true
 			} else {
+				if currentFlags.Output != "" {
+					if _, statErr := os.Lstat(currentFlags.Output); statErr == nil {
+						err = fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), currentFlags.Output)
+						return
+					} else if !errors.Is(statErr, os.ErrNotExist) {
+						err = statErr
+						return
+					}
+				}
+
 				var videos []*youtube.VideoMeta
 				if videos, err = registry.YouTube.FetchPlaylistVideos(playlistId); err != nil {
-					err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("error_fetching_playlist_videos"), err))
+					err = fmt.Errorf(i18n.T("error_fetching_playlist_videos"), err)
+					return
+				}
+
+				if len(videos) == 0 {
+					if currentFlags.IsChatRequest() {
+						err = fmt.Errorf("playlist %s contains no videos", playlistId)
+						return
+					}
+					handled = true
 					return
 				}
 
 				for _, video := range videos {
 					var message string
 					if message, err = processYoutubeVideo(currentFlags, registry, video.Id); err != nil {
+						err = fmt.Errorf("video %s (%s): %w", video.Id, video.Title, err)
 						return
 					}
 
@@ -43,8 +65,14 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 							return
 						}
 					} else {
+						if video.Title != "" {
+							message = fmt.Sprintf("# %s\n\n%s", video.Title, message)
+						}
 						messageTools = AppendMessage(messageTools, message)
 					}
+				}
+				if !currentFlags.IsChatRequest() {
+					handled = true
 				}
 			}
 			return
@@ -55,6 +83,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 		}
 		if !currentFlags.IsChatRequest() {
 			err = currentFlags.WriteOutput(messageTools)
+			handled = true
 			return
 		}
 	}
@@ -83,6 +112,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 
 		if !currentFlags.IsChatRequest() {
 			err = currentFlags.WriteOutput(messageTools)
+			handled = true
 			return
 		}
 	}
@@ -122,6 +152,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 
 		if !currentFlags.IsChatRequest() {
 			err = currentFlags.WriteOutput(messageTools)
+			handled = true
 			return
 		}
 	}
@@ -142,6 +173,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 
 		if !currentFlags.IsChatRequest() {
 			err = currentFlags.WriteOutput(messageTools)
+			handled = true
 			return
 		}
 	}

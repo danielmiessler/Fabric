@@ -96,13 +96,8 @@ func Cli(version string) (err error) {
 	}
 
 	var messageTools string
-	if messageTools, err = handleToolProcessing(currentFlags, registry); err != nil {
+	if messageTools, handled, err = handleToolProcessing(currentFlags, registry); err != nil || handled {
 		return
-	}
-
-	// handleToolProcessing already printed the tool output.
-	if messageTools != "" && !currentFlags.IsChatRequest() {
-		return nil
 	}
 
 	if handled, err = handlePromptExport(currentFlags, registry, messageTools); err != nil || handled {

@@ -17,14 +17,15 @@ func TestSearchToolPrecedenceAndOptIn(t *testing.T) {
 
 	// Explicit provider errors take precedence: Serply and Firecrawl configured checks run first.
 	for _, flags := range []*Flags{{SerplySearch: "query", ParallelSearch: "query"}, {FirecrawlSearch: "query", ParallelSearch: "query"}} {
-		_, err := handleToolProcessing(flags, registry)
+		_, _, err := handleToolProcessing(flags, registry)
 		require.ErrorContains(t, err, "not configured")
 	}
 
 	// No opt-in (no ParallelSearch flag) makes no search requests.
 	for _, flags := range []*Flags{{}, {Search: true}, {DryRun: true}} {
-		_, err := handleToolProcessing(flags, registry)
+		_, handled, err := handleToolProcessing(flags, registry)
 		require.NoError(t, err)
+		require.False(t, handled)
 	}
 }
 
@@ -46,7 +47,7 @@ func TestSearchOnlyRunStartsWithoutEnvFile(t *testing.T) {
 func TestTinyFishSearchRequiresApiKey(t *testing.T) {
 	registry := &core.PluginRegistry{TinyFish: tinyfish.NewClient()}
 
-	_, err := handleToolProcessing(&Flags{TinyFishSearch: "query"}, registry)
+	_, _, err := handleToolProcessing(&Flags{TinyFishSearch: "query"}, registry)
 	require.ErrorContains(t, err, "TinyFish is not configured")
 	require.True(t, (&Flags{TinyFishSearch: "query"}).isSearchOnly())
 }

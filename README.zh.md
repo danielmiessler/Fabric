@@ -426,6 +426,7 @@ Fabric 支持广泛的 AI 供应商：
 - Vuto
 - Wiro
 - WorldRouter
+- 星渡 Xindu（Responses API，请选择当前密钥分组可用的模型）
 - Y-API
 - Z AI
 

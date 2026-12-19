@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -16,6 +19,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/plugins/ai/codex"
+	"github.com/danielmiessler/fabric/internal/plugins/ai/openai_compatible"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 	"github.com/danielmiessler/fabric/internal/tools"
 	"github.com/joho/godotenv"
@@ -372,5 +376,57 @@ func TestConfigureReadsTinyFishAPIKey(t *testing.T) {
 	}
 	if !registry.TinyFish.IsConfigured() {
 		t.Fatal("TinyFish is not configured with TINYFISH_API_KEY set")
+	}
+}
+
+func TestGetChatter_XinduKeyScopedModelValidation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer key-group-a":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"group-a/gpt-6-astra","object":"model"}]}`)
+		case "Bearer key-group-b":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"group-b/gpt-6-sol","object":"model"}]}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer srv.Close()
+
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XINDU_API_BASE_URL", srv.URL+"/v1")
+	t.Setenv("XINDU_API_KEY", "key-group-a")
+
+	xinduClient, ok := openai_compatible.CreateClient("Xindu")
+	if !ok {
+		t.Fatal("missing Xindu provider")
+	}
+	if err := xinduClient.Configure(); err != nil {
+		t.Fatalf("Xindu Configure() error = %v", err)
+	}
+
+	db := fsdb.NewDb(t.TempDir())
+	vm := ai.NewVendorsManager()
+	vm.AddVendors(xinduClient)
+	defaults := &tools.Defaults{
+		PluginBase:         &plugins.PluginBase{},
+		Vendor:             &plugins.Setting{Value: "Xindu"},
+		Model:              &plugins.SetupQuestion{Setting: &plugins.Setting{Value: "group-a/gpt-6-astra"}},
+		ModelContextLength: &plugins.SetupQuestion{Setting: &plugins.Setting{Value: "0"}},
+	}
+	registry := &PluginRegistry{
+		Db:            db,
+		VendorManager: vm,
+		VendorsAll:    vm,
+		Defaults:      defaults,
+	}
+
+	chatter, err := registry.GetChatter("group-a/gpt-6-astra", 0, "Xindu", false, false)
+	if err != nil || chatter == nil {
+		t.Fatalf("GetChatter() for active key group failed: %v", err)
+	}
+
+	if _, err := registry.GetChatter("group-b/gpt-6-sol", 0, "Xindu", false, false); err == nil {
+		t.Fatal("expected GetChatter() to reject model outside active Xindu key group")
 	}
 }

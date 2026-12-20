@@ -1,0 +1,3 @@
+### PR [#2432](https://github.com/danielmiessler/Fabric/pull/2432) by [skssingh-source](https://github.com/skssingh-source): fix: pass the user input to template plugins that use {{input}}
+
+- Fix: pass the user input to template plugins such as `{{plugin:text:lower:{{input}}}}` instead of an internal placeholder

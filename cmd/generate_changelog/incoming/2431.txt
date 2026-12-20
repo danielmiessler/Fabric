@@ -1,0 +1,4 @@
+### PR [#2431](https://github.com/danielmiessler/Fabric/pull/2431) by [vermakhushboo](https://github.com/vermakhushboo): feat: add Exa web search via --exa_search flag
+
+- Added `--exa_search` to retrieve relevant passages and source URLs from Exa. Use it on its own or combine it with a pattern such as `-p summarize`.
+- Configure Exa through `fabric --setup` or set `EXA_API_KEY` in your environment.

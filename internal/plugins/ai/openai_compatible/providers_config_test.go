@@ -68,6 +68,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - DarkAPI",
+			provider: "DarkAPI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Atlara",
 			provider: "Atlara",
 			exists:   true,
@@ -75,6 +80,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - AtlasCloud",
 			provider: "AtlasCloud",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Hopscotch",
+			provider: "Hopscotch",
 			exists:   true,
 		},
 		{
@@ -115,6 +125,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - Nodecode",
 			provider: "Nodecode",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - NotHoly",
+			provider: "NotHoly",
 			exists:   true,
 		},
 		{
@@ -170,6 +185,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - OpenCode Zen",
 			provider: "OpenCode Zen",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - OpenLux",
+			provider: "OpenLux",
 			exists:   true,
 		},
 		{
@@ -313,8 +333,18 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - GenMagic",
+			provider: "GenMagic",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - GMI Cloud",
 			provider: "GMI Cloud",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Scrokroad",
+			provider: "Scrokroad",
 			exists:   true,
 		},
 		{

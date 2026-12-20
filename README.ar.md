@@ -310,14 +310,17 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
 - Eden AI
 - Fluence
+- GenMagic
 - GMI Cloud
 - GrokAI
 - Groq
+- Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
@@ -333,9 +336,11 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Mistral
 - Morse
 - Nodecode
+- NotHoly
 - Novita AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter
@@ -343,6 +348,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
 - SiliconCloud
 - Straitly
 - Synap

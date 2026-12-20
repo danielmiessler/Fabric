@@ -1,5 +1,95 @@
 # Changelog
 
+## v1.4.619 (2026-12-19)
+
+### PR [#2427](https://github.com/danielmiessler/Fabric/pull/2427) by [agent-n41](https://github.com/agent-n41): Add DarkAPI to the OpenAI-compatible provider list
+
+- Feat: add DarkAPI to the OpenAI-compatible provider list
+
+## v1.4.618 (2026-12-19)
+
+### PR [#2425](https://github.com/danielmiessler/Fabric/pull/2425) by [pcaarvalho](https://github.com/pcaarvalho): feat(providers): add Scrokroad as an OpenAI-compatible provider
+
+- Added Scrokroad as a new OpenAI-compatible provider.
+
+## v1.4.617 (2026-12-18)
+
+### PR [#2424](https://github.com/danielmiessler/Fabric/pull/2424) by [founden-bot](https://github.com/founden-bot): feat(providers): add GenMagic as an OpenAI-compatible provider
+
+- Feat(providers): add GenMagic as an OpenAI-compatible provider
+
+## v1.4.616 (2026-12-18)
+
+### PR [#2423](https://github.com/danielmiessler/Fabric/pull/2423) by [DesolateYH](https://github.com/DesolateYH) and  [ksylvan](https://github.com/ksylvan): fix(util): resolve ~user paths instead of expanding under current home
+
+- Fixed `GetAbsolutePath` so that `~user` and `~user/...` paths resolve through `os/user.Lookup` instead of being silently expanded under the current user's home directory (for example, `~alice/file.txt` no longer becomes `$HOME/alice/file.txt`).
+- Limited current-home expansion to bare `~` and `~/...` paths, plus `~\...` on Windows.
+- Added explicit errors when a named user cannot be found or has no home directory.
+- Added user-specific home directory error translations across fourteen locales.
+- Added unit tests covering current-home expansion, `~user` resolution, unknown users, plain paths, localized lookup errors, and symlink resolution fallbacks.
+
+## v1.4.615 (2026-12-01)
+
+### PR [#2374](https://github.com/danielmiessler/Fabric/pull/2374) by [adityajai119](https://github.com/adityajai119): fix(template): return Saturday for datetime endofweek
+
+- Fix(template): return Saturday for datetime endofweek
+
+## v1.4.614 (2026-12-15)
+
+### PR [#2418](https://github.com/danielmiessler/Fabric/pull/2418) by [robpalumbowow](https://github.com/robpalumbowow): feat(providers): add Hopscotch as an OpenAI-compatible provider
+
+- Added Hopscotch as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.hopscotchlabs.ai/v1` and authentication via the `HOPSCOTCH_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Hopscotch provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Hopscotch.
+
+## v1.4.613 (2026-12-15)
+
+### PR [#2416](https://github.com/danielmiessler/Fabric/pull/2416) by [mathkartel](https://github.com/mathkartel): feat(providers): add NotHoly as an OpenAI-compatible provider
+
+- Added NotHoly as a new OpenAI-compatible provider.
+
+## v1.4.612 (2026-12-17)
+
+### PR [#2373](https://github.com/danielmiessler/Fabric/pull/2373) by [adityajai119](https://github.com/adityajai119): fix(youtube): keep numeric caption lines in VTT transcripts
+
+- Fix(youtube): keep numeric caption lines in VTT transcripts
+
+## v1.4.611 (2026-12-17)
+
+### PR [#2417](https://github.com/danielmiessler/Fabric/pull/2417) by [Totara-thib](https://github.com/Totara-thib) and [ksylvan](https://github.com/ksylvan): chore(ci): lock GoReleaser and the Nix installer by commit, keep tokens out of .git/config
+
+- Disabled credential persistence in checkouts that never push, so the job token is no longer written to `.git/config` for the test, patterns artifact, and release build jobs.
+- Added `.github/workflows/actions.lock` to pin every workflow action to an exact commit, protecting the jobs that push to `main` and publish releases from moved tags.
+- Added lockfile verification to the Go Build workflow on pull requests, with the verification action itself pinned in the lockfile.
+- Scoped the patterns workflow to `contents: read` permissions instead of relying on the repository default, and removed a redundant Git fetch step.
+- Documented how contributors should refresh and verify the lockfile after changing any `uses:` line.
+
+## v1.4.610 (2026-12-16)
+
+### PR [#2386](https://github.com/danielmiessler/Fabric/pull/2386) by [bibbycodes](https://github.com/bibbycodes) and and [ksylvan](https://github.com/ksylvan): feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists
+
+- Added an opt-in Tapline source for YouTube transcripts, comments, metadata, and playlists.
+- Hardened playlist handling: subtitles are written to a fixed file name, entries with invalid 11-character video IDs are skipped, and the walk stops on a repeated cursor, an empty page, the depth limit, or 200 pages.
+- Improved language handling: a message is printed when Tapline serves another language, fallback languages are sent as a single comma-joined parameter, and language codes are truncated at the first hyphen or underscore.
+- Strengthened HTTP safety and error reporting: redirects are never followed, response bodies are bounded, error bodies are quoted, and errors are prefixed with "Tapline: ".
+- Refined results validation: both errors are returned when Tapline and yt-dlp fail, metadata without a video ID or title is rejected, and empty comments are skipped.
+
+## v1.4.609 (2026-12-16)
+
+### PR [#2419](https://github.com/danielmiessler/Fabric/pull/2419) by [a37836323](https://github.com/a37836323): feat(providers): add OpenLux as an OpenAI-compatible provider
+
+- Added OpenLux as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.openlux.ai/v1` and authentication via the `OPENLUX_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new OpenLux provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document OpenLux.
+
+## v1.4.608 (2026-12-16)
+
+### PR [#2412](https://github.com/danielmiessler/Fabric/pull/2412) by [KeithZhai](https://github.com/KeithZhai): feat: add TinyFish web search via --tinyfish_search flag
+
+- Added a `--tinyfish_search` flag that searches the web with TinyFish and sends the top results to chat.
+- New `internal/tools/tinyfish` client: key sent only in `X-API-Key`, redirects never followed, bounded response reads and error diagnostics, result and field caps.
+- Wired into the plugin registry, optional setup group, search-only runs, README flag list and shell completions, with help and setup strings in all 14 locales.
+
 ## v1.4.607 (2026-12-14)
 
 ### PR [#2324](https://github.com/danielmiessler/Fabric/pull/2324) by [tanishqbaweja](https://github.com/tanishqbaweja) and [ksylvan](https://github.com/ksylvan): fix(cli): apply --extract to --workflow output and print it with --stream

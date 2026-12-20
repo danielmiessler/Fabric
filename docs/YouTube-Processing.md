@@ -20,6 +20,21 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
   fabric --setup
   ```
 
+- **Tapline API Key** (optional): Gets transcripts, comments, metadata and playlists over HTTPS, with no yt-dlp and no YouTube API key. Get a key at [tapline.sh](https://tapline.sh), then set it in `fabric --setup` (Tapline) or as `TAPLINE_API_KEY`. With the key set:
+  - Transcripts come from Tapline first. If Tapline fails, Fabric prints the error and uses yt-dlp as before.
+  - Comments, metadata and playlists come from Tapline first. If Tapline fails and a YouTube API key is set, Fabric uses the YouTube API.
+  - Each call spends credits. The [endpoint reference](https://api.tapline.sh/openapi.json) lists the cost of each call. The balance check (`/v1/account/credits`) is free.
+
+  When Tapline answers, these results differ from yt-dlp and the YouTube API:
+  - `--yt-dlp-args` has no effect on the transcript.
+  - The transcript can be in a different language from `-g` when the video has no track in that language. Fabric prints a message when this happens.
+  - `--comments` gives about 20 top-level comments, without replies.
+  - `--metadata` has an empty `categoryId`, and `publishedAt` is a date without a time when Tapline has no upload time for the video.
+
+  On a `fabric --serve` server with a Tapline key, every REST client can spend Tapline credits. Set a server API key with `--api-key`.
+
+  Remove the key to turn Tapline off.
+
 ## Basic Usage
 
 ### Extract Transcript

@@ -123,7 +123,7 @@ func (c *Client) kunavoChatModels(ctx context.Context) ([]string, error) {
 			Endpoint string `json:"endpoint"`
 		}
 		raw := model.JSON.ExtraFields["kunavo"].Raw()
-		if model.ID != "" && json.Unmarshal([]byte(raw), &meta) == nil && meta.Endpoint == "chat" {
+		if json.Unmarshal([]byte(raw), &meta) == nil && meta.Endpoint == "chat" {
 			ids = append(ids, model.ID)
 		}
 	}

@@ -84,6 +84,9 @@ func (c *Client) IsConfigured() bool {
 
 // ListModels overrides the default ListModels to handle different response formats
 func (c *Client) ListModels(ctx context.Context) ([]string, error) {
+	if c.GetName() == "Kunavo" {
+		return c.kunavoChatModels(ctx)
+	}
 	if c.modelsURL != "" {
 		if c.modelsURL == "static:abacus" {
 			models, err := c.fetchAbacusModels(ctx)
@@ -105,6 +108,26 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	}
 
 	return c.DirectlyGetModels(ctx)
+}
+
+// Kunavo lists chat and media models together. Filter before the shared
+// OpenAI client reduces the catalog to IDs and loses the endpoint metadata.
+func (c *Client) kunavoChatModels(ctx context.Context) ([]string, error) {
+	page, err := c.ApiClient.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		var meta struct {
+			Endpoint string `json:"endpoint"`
+		}
+		raw := model.JSON.ExtraFields["kunavo"].Raw()
+		if json.Unmarshal([]byte(raw), &meta) == nil && meta.Endpoint == "chat" {
+			ids = append(ids, model.ID)
+		}
+	}
+	return ids, nil
 }
 
 func (c *Client) fetchAbacusModels(ctx context.Context) ([]string, error) {
@@ -420,6 +443,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"Groq": {
 		Name:                "Groq",
 		BaseURL:             "https://api.groq.com/openai/v1",
+		ImplementsResponses: false,
+	},
+	"Kunavo": {
+		Name:                "Kunavo",
+		BaseURL:             "https://api.kunavo.com/v1",
 		ImplementsResponses: false,
 	},
 	"Langdock": {

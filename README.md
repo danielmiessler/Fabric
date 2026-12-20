@@ -783,6 +783,7 @@ Application Options:
       --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
       --contextdev_search=          Search the web using Context.dev and return relevant passages
       --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
+      --exa_search=                 Search the web using Exa (requires EXA_API_KEY) and return relevant passages
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context
@@ -861,6 +862,19 @@ Parallel account and its billing. You can also set it via `fabric --setup`.
 Authentication and rate-limit errors are returned directly, without switching
 providers or retrying anonymously. Fabric exposes only the MCP search tool,
 not fetch, research, or other server tools.
+
+### Optional Exa web search
+
+Get an [Exa API key](https://dashboard.exa.ai/api-keys) and set `EXA_API_KEY` in
+your environment or configure Exa with `fabric --setup`.
+
+```bash
+# Print source URLs and relevant passages without a model
+fabric --exa_search "Recent advances in AI agents"
+
+# Summarize the results with your configured model
+fabric --exa_search "Recent advances in AI agents" -p summarize
+```
 
 ### Dry Run Mode
 

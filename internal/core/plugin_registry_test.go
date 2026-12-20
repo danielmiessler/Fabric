@@ -374,3 +374,24 @@ func TestConfigureReadsTinyFishAPIKey(t *testing.T) {
 		t.Fatal("TinyFish is not configured with TINYFISH_API_KEY set")
 	}
 }
+
+func TestConfigureReadsExaAPIKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("EXA_API_KEY", "")
+
+	registry, err := NewPluginRegistry(fsdb.NewDb(t.TempDir()))
+	if err != nil {
+		t.Fatalf("NewPluginRegistry() error = %v", err)
+	}
+	if registry.Exa.IsConfigured() {
+		t.Fatal("Exa is configured without an API key")
+	}
+
+	t.Setenv("EXA_API_KEY", "k")
+	if err := registry.Configure(); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if !registry.Exa.IsConfigured() {
+		t.Fatal("Exa is not configured with EXA_API_KEY set")
+	}
+}

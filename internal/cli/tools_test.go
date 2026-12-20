@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"io"
+	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/core"
+	"github.com/danielmiessler/fabric/internal/tools/exa"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
@@ -49,4 +54,38 @@ func TestTinyFishSearchRequiresApiKey(t *testing.T) {
 	_, err := handleToolProcessing(&Flags{TinyFishSearch: "query"}, registry)
 	require.ErrorContains(t, err, "TinyFish is not configured")
 	require.True(t, (&Flags{TinyFishSearch: "query"}).isSearchOnly())
+}
+
+func TestExaSearchRequiresApiKey(t *testing.T) {
+	registry := &core.PluginRegistry{Exa: exa.NewClient()}
+
+	_, err := handleToolProcessing(&Flags{ExaSearch: "query"}, registry)
+	require.ErrorContains(t, err, "Exa is not configured")
+	require.True(t, (&Flags{ExaSearch: "query"}).isSearchOnly())
+}
+
+type emptyExaTransport struct{ called bool }
+
+func (tr *emptyExaTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	tr.called = true
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(`{"results":[]}`)),
+	}, nil
+}
+
+func TestEmptyExaSearchDoesNotRequireModel(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("EXA_API_KEY", "test")
+
+	oldArgs, oldTransport := os.Args, http.DefaultTransport
+	t.Cleanup(func() { os.Args, http.DefaultTransport = oldArgs, oldTransport })
+	os.Args = []string{"fabric", "--exa_search", "query"}
+	transport := &emptyExaTransport{}
+	http.DefaultTransport = transport
+
+	require.NoError(t, Cli("test"))
+	require.True(t, transport.called)
 }

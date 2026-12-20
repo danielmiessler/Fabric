@@ -100,8 +100,8 @@ func Cli(version string) (err error) {
 		return
 	}
 
-	// handleToolProcessing already printed the tool output.
-	if messageTools != "" && !currentFlags.IsChatRequest() {
+	// A standalone search is complete even when it returned no results.
+	if currentFlags.isSearchOnly() || (messageTools != "" && !currentFlags.IsChatRequest()) {
 		return nil
 	}
 

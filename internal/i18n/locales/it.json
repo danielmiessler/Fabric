@@ -193,6 +193,8 @@
   "error_reading_piped_message": "errore nella lettura del messaggio reindirizzato da stdin: %w",
   "error_writing_audio_data": "errore nella scrittura dei dati audio nel file: %v",
   "error_writing_to_file": "errore nella scrittura del file: %v",
+  "exa_search_help": "Cerca sul web con Exa e restituisci i passaggi pertinenti",
+  "exa_setup_description": "Ricerca web Exa (chiave API richiesta)",
   "extension_cmd_template_required": "il modello di comando è obbligatorio per l'operazione %s",
   "extension_command_template_label": "      Modello di comando: %s\n",
   "extension_config_hash_mismatch": "discrepanza hash del file di configurazione per %s",

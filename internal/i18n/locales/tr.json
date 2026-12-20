@@ -193,6 +193,8 @@
   "error_reading_piped_message": "stdin'den yönlendirilen mesaj okunurken hata oluştu: %w",
   "error_writing_audio_data": "ses verileri dosyaya yazılırken hata oluştu: %v",
   "error_writing_to_file": "dosyaya yazılırken hata oluştu: %v",
+  "exa_search_help": "Exa ile web’de arama yapın ve ilgili bölümleri döndürün",
+  "exa_setup_description": "Exa web araması (API anahtarı gereklidir)",
   "extension_cmd_template_required": "işlem %s için komut şablonu gereklidir",
   "extension_command_template_label": "      Komut Şablonu: %s\n",
   "extension_config_hash_mismatch": "%s için yapılandırma dosyası hash uyuşmazlığı",

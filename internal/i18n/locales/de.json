@@ -193,6 +193,8 @@
   "error_reading_piped_message": "Fehler beim Lesen der weitergeleiteten Nachricht von stdin: %w",
   "error_writing_audio_data": "Fehler beim Schreiben von Audio-Daten in die Datei: %v",
   "error_writing_to_file": "Fehler beim Schreiben in die Datei: %v",
+  "exa_search_help": "Das Web mit Exa durchsuchen und relevante Textstellen zurückgeben",
+  "exa_setup_description": "Exa-Websuche (API-Schlüssel erforderlich)",
   "extension_cmd_template_required": "Befehlsvorlage ist für Operation %s erforderlich",
   "extension_command_template_label": "      Befehlsvorlage: %s\n",
   "extension_config_hash_mismatch": "Hash-Abweichung der Konfigurationsdatei für %s",

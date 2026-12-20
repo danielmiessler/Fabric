@@ -193,6 +193,8 @@
   "error_reading_piped_message": "خطا در خواندن پیام هدایت شده از stdin: %w",
   "error_writing_audio_data": "خطا در نوشتن داده‌های صوتی به فایل: %v",
   "error_writing_to_file": "خطا در نوشتن به فایل: %v",
+  "exa_search_help": "جستجوی وب با Exa و دریافت بخش‌های مرتبط",
+  "exa_setup_description": "جستجوی وب Exa (نیازمند کلید API)",
   "extension_cmd_template_required": "الگوی دستور برای عملیات %s الزامی است",
   "extension_command_template_label": "      الگوی دستور: %s\n",
   "extension_config_hash_mismatch": "عدم تطابق هش فایل پیکربندی برای %s",

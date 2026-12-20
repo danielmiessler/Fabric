@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.620 (2026-12-20)
+
+### PR [#2415](https://github.com/danielmiessler/Fabric/pull/2415) by [cooldk](https://github.com/cooldk) and [ksylvan](https://github.com/ksylvan): feat: add Kunavo with chat-only model discovery
+
+- Added Kunavo chat model discovery to the OpenAI-compatible providers.
+- Simplified Kunavo chat model filtering logic and its associated tests.
+- Removed the non-empty model ID requirement for chat models.
+- Streamlined test coverage by removing configuration, authentication, and context cancellation assertions.
+- Added a changelog entry for this release.
+
 ## v1.4.619 (2026-12-19)
 
 ### PR [#2427](https://github.com/danielmiessler/Fabric/pull/2427) by [agent-n41](https://github.com/agent-n41): Add DarkAPI to the OpenAI-compatible provider list

@@ -204,6 +204,10 @@ func resolveToken(body, src string, variables map[string]string, input string, m
 			if mode == noSystemPlugins && namespace != "text" && namespace != "datetime" {
 				return "", fmt.Errorf(i18n.T("template_plugin_not_permitted"), "plugin:"+namespace)
 			}
+			if strings.Contains(value, InputSentinel) {
+				value = strings.ReplaceAll(value, InputSentinel, input)
+				debugf("Replaced sentinel in plugin value with input\n")
+			}
 			debugf("Plugin input: %d bytes\n", len(value))
 			var (
 				result string

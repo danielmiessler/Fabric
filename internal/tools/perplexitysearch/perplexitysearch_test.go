@@ -140,12 +140,8 @@ func TestSearchRejectsRedirects(t *testing.T) {
 		for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
 			t.Run(fmt.Sprintf("cross-host/key=%t/%d", key != "", code), func(t *testing.T) {
 				var hits atomic.Int32
-				var leakedAuth, leakedBody atomic.Value
-				other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					hits.Add(1)
-					body, _ := io.ReadAll(r.Body)
-					leakedAuth.Store(r.Header.Get("Authorization"))
-					leakedBody.Store(string(body))
 					_, _ = w.Write([]byte(`{"results":[]}`))
 				}))
 				t.Cleanup(other.Close)
@@ -156,8 +152,6 @@ func TestSearchRejectsRedirects(t *testing.T) {
 				_, err := newClient(key).Search("private query")
 				require.ErrorIs(t, err, errRedirectRejected)
 				require.Zero(t, hits.Load(), "redirect destination must not be contacted")
-				require.Nil(t, leakedAuth.Load(), "Authorization header must not reach redirect target")
-				require.Nil(t, leakedBody.Load(), "POST body must not reach redirect target")
 			})
 		}
 	}
@@ -165,13 +159,9 @@ func TestSearchRejectsRedirects(t *testing.T) {
 	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
 		t.Run(fmt.Sprintf("same-host/%d", code), func(t *testing.T) {
 			var targetHits atomic.Int32
-			var leakedAuth, leakedBody atomic.Value
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/search" {
 					targetHits.Add(1)
-					body, _ := io.ReadAll(r.Body)
-					leakedAuth.Store(r.Header.Get("Authorization"))
-					leakedBody.Store(string(body))
 					_, _ = w.Write([]byte(`{"results":[]}`))
 					return
 				}
@@ -184,8 +174,6 @@ func TestSearchRejectsRedirects(t *testing.T) {
 			_, err := newClient("secret").Search("private query")
 			require.ErrorIs(t, err, errRedirectRejected)
 			require.Zero(t, targetHits.Load(), "same-host redirect target must not be contacted")
-			require.Nil(t, leakedAuth.Load())
-			require.Nil(t, leakedBody.Load())
 		})
 	}
 }
@@ -194,12 +182,8 @@ func TestSearchRejectsHTTPSToHTTPDowngrade(t *testing.T) {
 	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			var hits atomic.Int32
-			var leakedAuth, leakedBody atomic.Value
-			plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			plain := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				hits.Add(1)
-				body, _ := io.ReadAll(r.Body)
-				leakedAuth.Store(r.Header.Get("Authorization"))
-				leakedBody.Store(string(body))
 			}))
 			t.Cleanup(plain.Close)
 			tlsServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -215,8 +199,6 @@ func TestSearchRejectsHTTPSToHTTPDowngrade(t *testing.T) {
 			_, err := newClient("secret").Search("private query")
 			require.ErrorIs(t, err, errRedirectRejected)
 			require.Zero(t, hits.Load())
-			require.Nil(t, leakedAuth.Load())
-			require.Nil(t, leakedBody.Load())
 		})
 	}
 }

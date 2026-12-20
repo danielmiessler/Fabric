@@ -865,7 +865,7 @@ not fetch, research, or other server tools.
 
 ### Optional Exa web search
 
-Get an [Exa API key](https://dashboard.exa.ai/api-keys) and set `EXA_API_KEY` in
+Get an [Exa API key](https://dashboard.exa.ai/api-keys?utm_source=fabric&utm_medium=github&utm_campaign=oss_integrations) and set `EXA_API_KEY` in
 your environment or configure Exa with `fabric --setup`.
 
 ```bash

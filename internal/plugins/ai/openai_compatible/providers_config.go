@@ -331,6 +331,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://brocod.ing/v1",
 		ImplementsResponses: false,
 	},
+	"BullModel": {
+		Name:                "BullModel",
+		BaseURL:             "https://api.bullmodel.com/v1",
+		ImplementsResponses: false,
+	},
 	"Cerebras": {
 		Name:                "Cerebras",
 		BaseURL:             "https://api.cerebras.ai/v1",

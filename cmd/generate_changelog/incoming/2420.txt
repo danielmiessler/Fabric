@@ -1,4 +1,4 @@
-### PR [#2420](https://github.com/danielmiessler/Fabric/pull/2420) by [SMAbbasHussain](https://github.com/SMAbbasHussain): fix(youtube): address playlist follow-up fixes (#2410)
+### PR [#2420](https://github.com/danielmiessler/Fabric/pull/2420) by [SMAbbasHussain](https://github.com/SMAbbasHussain) and [ksylvan](https://github.com/ksylvan): fix(youtube): address playlist follow-up fixes (#2410)
 
 - Fixed YouTube playlist follow-up issues reported in #2410.
 - Simplified YouTube playlist processing by using direct boolean assignment for tool handling and removing redundant delay checks during pagination.

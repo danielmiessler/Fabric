@@ -1,3 +1,0 @@
-### PR [#2436](https://github.com/danielmiessler/Fabric/pull/2436) by [BullModel](https://github.com/BullModel): feat(providers): add BullModel as an OpenAI-compatible provider
-
-- Feat(providers): add BullModel OpenAI-compatible provider

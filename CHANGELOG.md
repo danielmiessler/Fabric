@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.623 (2026-12-21)
+
+### PR [#2436](https://github.com/danielmiessler/Fabric/pull/2436) by [BullModel](https://github.com/BullModel): feat(providers): add BullModel as an OpenAI-compatible provider
+
+- Feat(providers): add BullModel OpenAI-compatible provider
+
 ## v1.4.622 (2026-12-20)
 
 ### PR [#2433](https://github.com/danielmiessler/Fabric/pull/2433) by [skssingh-source](https://github.com/skssingh-source): fix: return valid JSON from the Ollama /api/version endpoint

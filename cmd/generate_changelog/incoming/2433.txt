@@ -1,3 +1,0 @@
-### PR [#2433](https://github.com/danielmiessler/Fabric/pull/2433) by [skssingh-source](https://github.com/skssingh-source): fix: return valid JSON from the Ollama /api/version endpoint
-
-- Fix: return valid JSON from the Ollama-compatible `/api/version` endpoint and correct the start command in the README

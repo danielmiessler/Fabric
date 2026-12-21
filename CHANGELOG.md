@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.622 (2026-12-20)
+
+### PR [#2433](https://github.com/danielmiessler/Fabric/pull/2433) by [skssingh-source](https://github.com/skssingh-source): fix: return valid JSON from the Ollama /api/version endpoint
+
+- Fix: return valid JSON from the Ollama-compatible `/api/version` endpoint and correct the start command in the README
+
 ## v1.4.621 (2026-12-21)
 
 ### PR [#2420](https://github.com/danielmiessler/Fabric/pull/2420) by [SMAbbasHussain](https://github.com/SMAbbasHussain) and [ksylvan](https://github.com/ksylvan): fix(youtube): address playlist follow-up fixes (#2410)

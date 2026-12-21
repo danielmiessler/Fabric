@@ -264,7 +264,7 @@ The REST API server (`fabric --serve`) also uses this value for the `/youtube/tr
 Set up your YouTube API key:
 
 ```bash
-export FABRIC_YOUTUBE_API_KEY="your_api_key_here"
+export YOUTUBE_API_KEY="your_api_key_here"
 ```
 
 ## Tips and Best Practices

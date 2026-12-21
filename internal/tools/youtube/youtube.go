@@ -50,6 +50,7 @@ var playlistPatternRegex *regexp.Regexp
 var vttTagRegex *regexp.Regexp
 var durationRegex *regexp.Regexp
 var ffmpegPtsTimeRegex *regexp.Regexp
+var playlistPageDelay = time.Second
 
 const TimeGapForRepeats = 10 // seconds
 
@@ -673,6 +674,9 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 		}
 
 		for _, item := range response.Items {
+			if item == nil || item.Snippet == nil || item.Snippet.ResourceId == nil || item.Snippet.ResourceId.VideoId == "" {
+				continue
+			}
 			videoID := item.Snippet.ResourceId.VideoId
 			title := item.Snippet.Title
 			ret = append(ret, &VideoMeta{videoID, title, o.normalizeFileName(title)})
@@ -683,45 +687,68 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 			break
 		}
 
-		time.Sleep(1 * time.Second) // Pause to respect API rate limit
+		time.Sleep(playlistPageDelay) // Pause to respect API rate limit
 	}
 	return
 }
 
-// SaveVideosToCSV saves the list of videos to a CSV file.
-func (o *YouTube) SaveVideosToCSV(filename string, videos []*VideoMeta) (err error) {
-	var file *os.File
-	if file, err = os.Create(filename); err != nil {
-		return
+func sanitizeCSVTitle(title string) string {
+	trimmed := strings.TrimLeft(title, " \t\r\n")
+	if strings.HasPrefix(title, "\t") || strings.HasPrefix(title, "\r") || (trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0]))) {
+		return "'" + title
 	}
-	defer file.Close()
+	return title
+}
+
+// SaveVideosToCSV saves the list of videos to a CSV file without overwriting an existing file.
+func (o *YouTube) SaveVideosToCSV(filename string, videos []*VideoMeta) (err error) {
+	file, err := os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if os.IsExist(err) {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), filename)
+	}
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	}()
 
 	writer := csv.NewWriter(file)
-	defer writer.Flush()
-
 	if err = writer.Write([]string{"VideoID", "Title"}); err != nil {
 		return
 	}
 
 	for _, record := range videos {
-		if err = writer.Write([]string{record.Id, record.Title}); err != nil {
+		if record == nil {
+			continue
+		}
+		if err = writer.Write([]string{record.Id, sanitizeCSVTitle(record.Title)}); err != nil {
 			return
 		}
 	}
 
-	return
+	writer.Flush()
+	return writer.Error()
 }
 
 // FetchAndSavePlaylist fetches all videos in a playlist and saves them to a CSV file.
 func (o *YouTube) FetchAndSavePlaylist(playlistID, filename string) (err error) {
+	if _, statErr := os.Lstat(filename); statErr == nil {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), filename)
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return fmt.Errorf(i18n.T("youtube_error_saving_csv"), statErr)
+	}
+
 	var videos []*VideoMeta
 	if videos, err = o.FetchPlaylistVideos(playlistID); err != nil {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("error_fetching_playlist_videos"), err))
+		err = fmt.Errorf(i18n.T("error_fetching_playlist_videos"), err)
 		return
 	}
 
 	if err = o.SaveVideosToCSV(filename, videos); err != nil {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_error_saving_csv"), err))
+		err = fmt.Errorf(i18n.T("youtube_error_saving_csv"), err)
 		return
 	}
 
@@ -732,7 +759,7 @@ func (o *YouTube) FetchAndSavePlaylist(playlistID, filename string) (err error) 
 func (o *YouTube) FetchAndPrintPlaylist(playlistID string) (err error) {
 	var videos []*VideoMeta
 	if videos, err = o.FetchPlaylistVideos(playlistID); err != nil {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("error_fetching_playlist_videos"), err))
+		err = fmt.Errorf(i18n.T("error_fetching_playlist_videos"), err)
 		return
 	}
 
@@ -857,20 +884,21 @@ func (o *YouTube) GrabMetadata(videoId string) (metadata *VideoMetadata, err err
 	}
 
 	video := response.Items[0]
-	viewCount := video.Statistics.ViewCount
-	likeCount := video.Statistics.LikeCount
-
 	metadata = &VideoMetadata{
-		Id:           video.Id,
-		Title:        video.Snippet.Title,
-		Description:  video.Snippet.Description,
-		PublishedAt:  video.Snippet.PublishedAt,
-		ChannelId:    video.Snippet.ChannelId,
-		ChannelTitle: video.Snippet.ChannelTitle,
-		CategoryId:   video.Snippet.CategoryId,
-		Tags:         video.Snippet.Tags,
-		ViewCount:    viewCount,
-		LikeCount:    likeCount,
+		Id: video.Id,
+	}
+	if video.Snippet != nil {
+		metadata.Title = video.Snippet.Title
+		metadata.Description = video.Snippet.Description
+		metadata.PublishedAt = video.Snippet.PublishedAt
+		metadata.ChannelId = video.Snippet.ChannelId
+		metadata.ChannelTitle = video.Snippet.ChannelTitle
+		metadata.CategoryId = video.Snippet.CategoryId
+		metadata.Tags = video.Snippet.Tags
+	}
+	if video.Statistics != nil {
+		metadata.ViewCount = video.Statistics.ViewCount
+		metadata.LikeCount = video.Statistics.LikeCount
 	}
 	return
 }

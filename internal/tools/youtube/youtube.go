@@ -656,26 +656,15 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 			break
 		}
 
-		if playlistPageDelay > 0 {
-			time.Sleep(playlistPageDelay) // Pause to respect API rate limit
-		}
+		time.Sleep(playlistPageDelay) // Pause to respect API rate limit
 	}
 	return
 }
 
 func sanitizeCSVTitle(title string) string {
-	if title == "" {
-		return title
-	}
-	if title[0] == '\t' || title[0] == '\r' {
-		return "'" + title
-	}
 	trimmed := strings.TrimLeft(title, " \t\r\n")
-	if trimmed != "" {
-		switch trimmed[0] {
-		case '=', '+', '-', '@':
-			return "'" + title
-		}
+	if strings.HasPrefix(title, "\t") || strings.HasPrefix(title, "\r") || (trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0]))) {
+		return "'" + title
 	}
 	return title
 }
@@ -710,11 +699,7 @@ func (o *YouTube) SaveVideosToCSV(filename string, videos []*VideoMeta) (err err
 	}
 
 	writer.Flush()
-	if err = writer.Error(); err != nil {
-		return
-	}
-
-	return
+	return writer.Error()
 }
 
 // FetchAndSavePlaylist fetches all videos in a playlist and saves them to a CSV file.

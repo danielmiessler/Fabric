@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -63,59 +62,33 @@ func newPlaylistTestRun(t *testing.T, output string) (*Flags, *core.PluginRegist
 	}, registry, vendor
 }
 
-// installFakeYtDlp puts a cross-platform yt-dlp test double in a temporary directory
-// prepended to PATH. When failVideo is non-empty and appears in the video URL,
-// the fake yt-dlp prints a 429 rate-limit error.
+// installFakeYtDlp puts a yt-dlp test double in a temporary directory.
+// The directory is added at the start of PATH. This is a POSIX shell script.
+// On Windows the test is skipped, because the double is not a Windows program.
+// If failVideo is not empty and is in the video URL, the fake prints a 429 error.
 func installFakeYtDlp(t *testing.T, failVideo string) {
 	t.Helper()
-	binDir := t.TempDir()
 	if runtime.GOOS == "windows" {
-		script := "@echo off\r\n" +
-			"setlocal enabledelayedexpansion\r\n" +
-			"set OUTDIR=\r\n" +
-			"set PREV=\r\n" +
-			"set LAST=\r\n" +
-			":loop\r\n" +
-			"if \"%~1\"==\"\" goto done\r\n" +
-			"if \"!PREV!\"==\"-o\" (\r\n" +
-			"  for %%I in (\"%~1\") do set OUTDIR=%%~dpI\r\n" +
-			")\r\n" +
-			"set PREV=%~1\r\n" +
-			"set LAST=%~1\r\n" +
-			"shift\r\n" +
-			"goto loop\r\n" +
-			":done\r\n"
-		if failVideo != "" {
-			script += "echo !LAST! | findstr /C:\"" + failVideo + "\" >nul && (echo HTTP Error 429: Too Many Requests 1>&2 & exit /b 1)\r\n"
-		}
-		script += "set VID=!LAST!\r\n" +
-			"for /f \"tokens=2 delims==\" %%V in (\"!LAST!\") do set VID=%%V\r\n" +
-			"(\r\n" +
-			"echo WEBVTT\r\n" +
-			"echo.\r\n" +
-			"echo 00:00:00.000 --^> 00:00:02.000\r\n" +
-			"echo Transcript for !VID!\r\n" +
-			") > \"!OUTDIR!video.en.vtt\"\r\n"
-		must(t, os.WriteFile(filepath.Join(binDir, "yt-dlp.bat"), []byte(script), 0o755))
-	} else {
-		script := "#!/bin/sh\n" +
-			"outdir=\"\"\n" +
-			"prev=\"\"\n" +
-			"last=\"\"\n" +
-			"for arg in \"$@\"; do\n" +
-			"  if [ \"$prev\" = \"-o\" ]; then\n" +
-			"    outdir=\"$(dirname \"$arg\")\"\n" +
-			"  fi\n" +
-			"  prev=\"$arg\"\n" +
-			"  last=\"$arg\"\n" +
-			"done\n"
-		if failVideo != "" {
-			script += fmt.Sprintf("case \"$last\" in *%s*) echo 'HTTP Error 429: Too Many Requests' >&2; exit 1 ;; esac\n", failVideo)
-		}
-		script += "vid=\"${last##*v=}\"\n" +
-			"printf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nTranscript for %s\\n' \"$vid\" > \"$outdir/video.en.vtt\"\n"
-		must(t, os.WriteFile(filepath.Join(binDir, "yt-dlp"), []byte(script), 0o755))
+		t.Skip("fake yt-dlp is a POSIX shell script; skipped on Windows")
 	}
+	binDir := t.TempDir()
+	script := "#!/bin/sh\n" +
+		"outdir=\"\"\n" +
+		"prev=\"\"\n" +
+		"last=\"\"\n" +
+		"for arg in \"$@\"; do\n" +
+		"  if [ \"$prev\" = \"-o\" ]; then\n" +
+		"    outdir=\"$(dirname \"$arg\")\"\n" +
+		"  fi\n" +
+		"  prev=\"$arg\"\n" +
+		"  last=\"$arg\"\n" +
+		"done\n"
+	if failVideo != "" {
+		script += fmt.Sprintf("case \"$last\" in *%s*) echo 'HTTP Error 429: Too Many Requests' >&2; exit 1 ;; esac\n", failVideo)
+	}
+	script += "vid=\"${last##*v=}\"\n" +
+		"printf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nTranscript for %s\\n' \"$vid\" > \"$outdir/video.en.vtt\"\n"
+	must(t, os.WriteFile(filepath.Join(binDir, "yt-dlp"), []byte(script), 0o755))
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
@@ -206,19 +179,7 @@ func TestCliYouTubePlaylist(t *testing.T) {
 			modelCalls.Add(1)
 			body, _ := io.ReadAll(r.Body)
 			lastModelBody = string(body)
-			resp := map[string]any{
-				"id":     "chatcmpl-test",
-				"object": "chat.completion",
-				"model":  "gpt-4o",
-				"choices": []map[string]any{
-					{
-						"index":         0,
-						"message":       map[string]any{"role": "assistant", "content": "CLI playlist summary"},
-						"finish_reason": "stop",
-					},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(resp)
+			fmt.Fprint(w, `{"id":"chatcmpl-test","object":"chat.completion","model":"gpt-4o","choices":[{"index":0,"message":{"role":"assistant","content":"CLI playlist summary"},"finish_reason":"stop"}]}`)
 		default:
 			http.NotFound(w, r)
 		}

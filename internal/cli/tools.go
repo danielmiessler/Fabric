@@ -71,9 +71,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 						messageTools = AppendMessage(messageTools, message)
 					}
 				}
-				if !currentFlags.IsChatRequest() {
-					handled = true
-				}
+				handled = !currentFlags.IsChatRequest()
 			}
 			return
 		}

@@ -316,6 +316,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://atmorouter.dev/v1",
 		ImplementsResponses: false,
 	},
+	"BeatAPI": {
+		Name:                "BeatAPI",
+		BaseURL:             "https://api.beatapi.io/v1",
+		ImplementsResponses: false,
+	},
 	"ByteDance Ark": {
 		Name:                "ByteDance Ark",
 		BaseURL:             "https://ark.cn-beijing.volces.com/api/v3",

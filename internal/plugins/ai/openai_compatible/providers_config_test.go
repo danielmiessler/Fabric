@@ -153,6 +153,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - BeatAPI",
+			provider: "BeatAPI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - BF16",
 			provider: "BF16",
 			exists:   true,

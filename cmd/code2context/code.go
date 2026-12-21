@@ -48,17 +48,18 @@ func ScanDirectory(rootDir string, maxDepth int, instructions string, ignoreList
 			return err
 		}
 
-		// Skip every path that contains ".git". This also matches .gitignore and .github.
-		if strings.Contains(path, ".git") {
+		relPath, err := filepath.Rel(rootDir, path)
+		if err != nil {
+			return err
+		}
+
+		// Skip every path in the project that contains ".git". This also matches
+		// .gitignore and .github. The path of rootDir itself does not count.
+		if strings.Contains(relPath, ".git") {
 			if info.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
-		}
-
-		relPath, err := filepath.Rel(rootDir, path)
-		if err != nil {
-			return err
 		}
 
 		for _, pattern := range ignoreList {

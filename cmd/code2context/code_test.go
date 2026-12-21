@@ -109,3 +109,47 @@ func TestScanDirectory_SkipsSymlinks(t *testing.T) {
 	assert.NotContains(t, string(out), "OUTSIDE-FILE-TEXT", "symlink target is in the output")
 	assert.Contains(t, string(out), "package main")
 }
+
+// TestScanDirectory_GitInRootPath checks that ".git" in the name of the project
+// folder or of a parent folder does not hide the files of the project.
+func TestScanDirectory_GitInRootPath(t *testing.T) {
+	tests := []struct {
+		name string
+		root string
+	}{
+		{"no match in root path", "mysite"},
+		{"project folder", "mysite.github.io"},
+		{"parent folder", filepath.Join("my.gitlab-projects", "app")},
+		{"worktree in a bare repository folder", filepath.Join("app.git", "main")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), tt.root)
+			for _, name := range []string{
+				"main.go",
+				"docs/guide.md",
+				".git/config",
+				".github/workflows/ci.yml",
+				".gitignore",
+				"docs/.gitkeep",
+			} {
+				path := filepath.Join(root, filepath.FromSlash(name))
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+				require.NoError(t, os.WriteFile(path, []byte("text of "+name), 0o600))
+			}
+
+			out, err := ScanDirectory(root, 3, "", nil)
+			require.NoError(t, err)
+
+			assert.Contains(t, string(out), "text of main.go")
+			assert.Contains(t, string(out), "text of docs/guide.md")
+			assert.NotContains(t, string(out), "text of .git")
+			assert.NotContains(t, string(out), "text of docs/.gitkeep")
+
+			var result []map[string]any
+			require.NoError(t, json.Unmarshal(out, &result))
+			assert.Equal(t, float64(2), result[1]["files"])
+		})
+	}
+}

@@ -374,6 +374,7 @@ Fabric supports a wide range of AI providers:
 - AtmoRouter
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference

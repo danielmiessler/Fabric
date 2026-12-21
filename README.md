@@ -372,6 +372,7 @@ Fabric supports a wide range of AI providers:
 - Atlara
 - AtlasCloud
 - AtmoRouter
+- BeatAPI
 - BF16
 - Brocoding
 - BullModel

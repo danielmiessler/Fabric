@@ -606,6 +606,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.scrokroad.com/v1",
 		ImplementsResponses: false,
 	},
+	"Sidehop": {
+		Name:                "Sidehop",
+		BaseURL:             "https://api.sidehop.com/v1",
+		ImplementsResponses: false,
+	},
 	"SiliconCloud": {
 		Name:                "SiliconCloud",
 		BaseURL:             "https://api.siliconflow.cn/v1",

@@ -1,0 +1,8 @@
+### PR [#2442](https://github.com/danielmiessler/Fabric/pull/2442) by [pcaarvalho](https://github.com/pcaarvalho): fix(core): report an empty streamed reply as an error
+
+- Fix(core): report an empty streamed reply as an error
+Without --stream, a reply with no text fails with "empty response". With
+--stream, most vendors send a final newline, so the reply was "\n", the
+check did not match, and Fabric printed a blank line and exited with 0.
+A named session also kept the blank reply.
+Ignore surrounding whitespace in the check, so both modes fail the same way.

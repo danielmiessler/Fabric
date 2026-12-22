@@ -116,6 +116,11 @@ func (o *Db) SaveEnv(content string) error {
 		if err != nil {
 			return fmt.Errorf(i18n.T("db_error_loading_env_file"), err)
 		}
+		// A stray quote in a value would make the file unreadable, also for the
+		// next save.
+		if _, err := godotenv.Unmarshal(merged); err != nil {
+			return fmt.Errorf(i18n.T("db_error_updating_env_file"), err)
+		}
 		if err := writeFileAtomic(o.EnvFilePath, []byte(merged), 0600); err != nil {
 			return fmt.Errorf(i18n.T("db_error_updating_env_file"), err)
 		}

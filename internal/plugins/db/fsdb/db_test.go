@@ -126,6 +126,29 @@ func TestDb_SaveEnv_CorruptFile(t *testing.T) {
 	}
 }
 
+// A pasted value with a stray quote must not make the file unreadable.
+func TestDb_SaveEnv_InvalidValue(t *testing.T) {
+	db := NewDb(t.TempDir())
+	before := "FABRIC_API_KEY=server\nOPENAI_API_KEY=old\n"
+	if err := os.WriteFile(db.EnvFilePath, []byte(before), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.SaveEnv("OPENAI_API_KEY=\"sk-new\",\n"); err == nil {
+		t.Error("SaveEnv() error = nil, want an error for the value")
+	}
+	if after, err := os.ReadFile(db.EnvFilePath); err != nil || string(after) != before {
+		t.Fatalf("file = %q, error %v, want no change", after, err)
+	}
+
+	if err := db.SaveEnv("OPENAI_API_KEY=sk-new\n"); err != nil {
+		t.Fatalf("SaveEnv() error = %v", err)
+	}
+	if after, err := os.ReadFile(db.EnvFilePath); err != nil || string(after) != "FABRIC_API_KEY=server\nOPENAI_API_KEY=sk-new\n" {
+		t.Errorf("file = %q, error %v", after, err)
+	}
+}
+
 func TestDb_UpdateEnvVars(t *testing.T) {
 	dir := t.TempDir()
 	db := NewDb(dir)

@@ -35,7 +35,9 @@ func (o *Language) configure() error {
 		if err == nil {
 			o.DefaultLanguage.Value = langTag.String()
 		} else {
-			o.DefaultLanguage.Value = ""
+			// OnAnswer also empties the env var, which tells SaveEnv to
+			// remove the language from the .env file.
+			_ = o.DefaultLanguage.OnAnswer("")
 		}
 	}
 

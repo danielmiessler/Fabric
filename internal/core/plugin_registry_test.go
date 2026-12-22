@@ -374,3 +374,24 @@ func TestConfigureReadsTinyFishAPIKey(t *testing.T) {
 		t.Fatal("TinyFish is not configured with TINYFISH_API_KEY set")
 	}
 }
+
+func TestConfigureReadsOlostepAPIKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("OLOSTEP_API_KEY", "")
+
+	registry, err := NewPluginRegistry(fsdb.NewDb(t.TempDir()))
+	if err != nil {
+		t.Fatalf("NewPluginRegistry() error = %v", err)
+	}
+	if registry.Olostep.IsConfigured() {
+		t.Fatal("Olostep is configured without an API key")
+	}
+
+	t.Setenv("OLOSTEP_API_KEY", "k")
+	if err := registry.Configure(); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if !registry.Olostep.IsConfigured() {
+		t.Fatal("Olostep is not configured with OLOSTEP_API_KEY set")
+	}
+}

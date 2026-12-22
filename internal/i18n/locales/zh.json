@@ -402,6 +402,8 @@
   "ollama_upstream_returned_status": "上游 Fabric 服务器返回状态 %d",
   "ollama_warning_no_content": "警告：未从上游 Fabric 服务器收到内容",
   "ollama_warning_parse_variables": "警告：无法将 options.variables 解析为 JSON：%v",
+  "olostep_search_help": "使用 Olostep 搜索网络并将排名靠前的页面以 Markdown 格式发送到聊天",
+  "olostep_setup_description": "Olostep - 搜索网络并将完整页面发送到聊天（在 https://www.olostep.com/dashboard/api-keys 获取密钥）",
   "openai_api_base_url_not_configured": "未为供应商 %s 配置 API 基础 URL",
   "openai_audio_ffmpeg_failed": "ffmpeg 失败：%v：%s",
   "openai_audio_ffmpeg_not_found_install": "未找到 ffmpeg：请安装",

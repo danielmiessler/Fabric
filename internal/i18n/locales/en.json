@@ -402,6 +402,8 @@
   "ollama_upstream_returned_status": "upstream Fabric server returned status %d",
   "ollama_warning_no_content": "Warning: no content received from upstream Fabric server",
   "ollama_warning_parse_variables": "Warning: failed to parse options.variables as JSON: %v",
+  "olostep_search_help": "Search the web using Olostep and send the top pages to chat as Markdown",
+  "olostep_setup_description": "Olostep - to search the web and send the full pages to chat (get a key at https://www.olostep.com/dashboard/api-keys)",
   "openai_api_base_url_not_configured": "API base URL not configured for provider %s",
   "openai_audio_ffmpeg_failed": "ffmpeg failed: %v: %s",
   "openai_audio_ffmpeg_not_found_install": "ffmpeg not found: please install",

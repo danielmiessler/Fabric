@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
+	"github.com/danielmiessler/fabric/internal/tools/olostep"
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
 	"github.com/danielmiessler/fabric/internal/tools/tinyfish"
@@ -50,4 +51,12 @@ func TestTinyFishSearchRequiresApiKey(t *testing.T) {
 	_, _, err := handleToolProcessing(&Flags{TinyFishSearch: "query"}, registry)
 	require.ErrorContains(t, err, "TinyFish is not configured")
 	require.True(t, (&Flags{TinyFishSearch: "query"}).isSearchOnly())
+}
+
+func TestOlostepSearchRequiresApiKey(t *testing.T) {
+	registry := &core.PluginRegistry{Olostep: olostep.NewClient()}
+
+	_, _, err := handleToolProcessing(&Flags{OlostepSearch: "query"}, registry)
+	require.ErrorContains(t, err, "Olostep is not configured")
+	require.True(t, (&Flags{OlostepSearch: "query"}).isSearchOnly())
 }

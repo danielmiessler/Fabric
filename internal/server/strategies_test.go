@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -31,12 +30,8 @@ func TestStrategiesHandler_UsesUserHomeDir(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if runtime.GOOS == "windows" {
-			t.Setenv("HOME", "")
-			t.Setenv("USERPROFILE", home)
-		} else {
-			t.Setenv("HOME", home)
-		}
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/strategies", nil)
@@ -69,12 +64,8 @@ func TestStrategiesHandler_UsesUserHomeDir(t *testing.T) {
 		}
 		t.Chdir(cwd)
 
-		if runtime.GOOS == "windows" {
-			t.Setenv("HOME", "")
-			t.Setenv("USERPROFILE", "")
-		} else {
-			t.Setenv("HOME", "")
-		}
+		t.Setenv("HOME", "")
+		t.Setenv("USERPROFILE", "")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/strategies", nil)

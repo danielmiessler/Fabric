@@ -1,0 +1,4 @@
+### PR [#2443](https://github.com/danielmiessler/Fabric/pull/2443) by [tanmaythanvi](https://github.com/tanmaythanvi): fix(fsdb): keep FABRIC_API_KEY and other .env entries when saving settings
+
+- Fix `fabric -U`, `--changeDefaultModel` and `--setup` deleting the lines of `~/.config/fabric/.env` that are not settings of a configured vendor, for example `FABRIC_API_KEY`, `FABRIC_CORS_ORIGINS` and comments.
+- Keep the settings of a vendor that cannot be configured at the moment, for example the Codex login after a failed token refresh.

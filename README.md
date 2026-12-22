@@ -374,9 +374,11 @@ Fabric supports a wide range of AI providers:
 - AtmoRouter
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
@@ -391,6 +393,7 @@ Fabric supports a wide range of AI providers:
 - Impact Relay
 - Infer
 - Inference.net
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz
@@ -415,6 +418,7 @@ Fabric supports a wide range of AI providers:
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
 - SiliconCloud
 - StandardCompute
 - Straitly
@@ -922,7 +926,7 @@ For complete endpoint documentation, authentication setup, and usage examples, s
 Fabric can serve as a drop-in replacement for Ollama by exposing Ollama-compatible API endpoints. Start the server with:
 
 ```bash
-fabric --serve --serveOllama
+fabric --serveOllama
 ```
 
 This enables the following Ollama-compatible endpoints:

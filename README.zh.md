@@ -373,9 +373,11 @@ Fabric 支持广泛的 AI 供应商：
 - AtlasCloud
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- DarkAPI
 - DeepSeek
 - DigitalOcean
 - Eden AI
@@ -389,6 +391,7 @@ Fabric 支持广泛的 AI 供应商：
 - Impact Relay
 - Infer
 - Inference.net
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz
@@ -411,6 +414,7 @@ Fabric 支持广泛的 AI 供应商：
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
 - SiliconCloud
 - Straitly
 - Synap
@@ -690,7 +694,7 @@ fabric --serve
 Fabric 可以通过暴露 Ollama 兼容的 API 端点，作为 Ollama 的直接替代品：
 
 ```bash
-fabric --serve --serveOllama
+fabric --serveOllama
 ```
 
 这将启用以下 Ollama 兼容端点：

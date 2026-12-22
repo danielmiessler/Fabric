@@ -307,9 +307,11 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - AtlasCloud
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
@@ -324,6 +326,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Impact Relay
 - Infer
 - Inference.net
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz
@@ -346,6 +349,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
 - SiliconCloud
 - Straitly
 - Synap

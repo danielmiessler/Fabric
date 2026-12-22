@@ -534,6 +534,7 @@
   "serply_search_help": "جستجو در Google با استفاده از Serply و ارسال نتایج به گفتگو",
   "serply_setup_description": "Serply - برای جستجو در Google و ارسال نتایج به گفتگو",
   "serve_fabric_api_ollama_endpoints": "سرویس API REST Fabric با نقاط پایانی ollama",
+  "open_terminal_ui": "باز کردن رابط کاربری تعاملی ترمینال",
   "serve_fabric_rest_api": "سرویس API REST Fabric",
   "server_api_key_arg_warning": "هشدار: سایر کاربران محلی می‌توانند کلید را در فهرست فرآیندها ببینند. از متغیر محیطی FABRIC_API_KEY یا فایل .env استفاده کنید",
   "server_api_key_required": "سرویس‌دهی روی آدرس غیر loopback ‏%s بدون کلید API رد شد: ‏--api-key یا FABRIC_API_KEY را تنظیم کنید، یا به یک آدرس loopback مانند 127.0.0.1:8080 متصل شوید",

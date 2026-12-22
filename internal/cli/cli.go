@@ -72,6 +72,10 @@ func Cli(version string) (err error) {
 		return
 	}
 
+	if handled, err = handleTUI(currentFlags, registry); err != nil || handled {
+		return
+	}
+
 	// Validate prompt-export-only combinations before any expensive preprocessing.
 	if currentFlags.PrintPrompt {
 		if err = validatePromptExportFlags(currentFlags); err != nil {

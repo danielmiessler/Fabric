@@ -534,6 +534,7 @@
   "serply_search_help": "Serply を使用して Google を検索し、結果をチャットに送信",
   "serply_setup_description": "Serply - Google を検索して結果をチャットに送信",
   "serve_fabric_api_ollama_endpoints": "ollamaエンドポイント付きのFabric REST APIを提供",
+  "open_terminal_ui": "対話型のターミナル UI を開く",
   "serve_fabric_rest_api": "Fabric REST APIを提供",
   "server_api_key_arg_warning": "警告: 他のローカルユーザーがプロセス一覧でキーを見ることができます。環境変数 FABRIC_API_KEY または .env ファイルを使用してください",
   "server_api_key_required": "APIキーなしで非ループバックアドレス %s での提供を拒否しました。--api-key または FABRIC_API_KEY を設定するか、127.0.0.1:8080 のようなループバックアドレスにバインドしてください",

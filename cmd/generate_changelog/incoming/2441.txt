@@ -1,0 +1,5 @@
+### PR [#2441](https://github.com/danielmiessler/Fabric/pull/2441) by [Olostep-devs](https://github.com/Olostep-devs): feat: add Olostep web search via --olostep_search flag
+
+- Added a `--olostep_search` flag that searches the web with Olostep and sends the top pages to chat as Markdown.
+- New `internal/tools/olostep` client: key sent only in the `Authorization` header, redirects never followed, bounded response reads and error diagnostics, printable output, result and field caps.
+- Wired into the plugin registry, optional setup group, search-only runs, README flag list and shell completions, with help and setup strings in all 14 locales.

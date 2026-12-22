@@ -60,6 +60,72 @@ func TestDb_SaveEnv(t *testing.T) {
 	assertEnvMode(t, db.EnvFilePath)
 }
 
+// SaveEnv changes only the settings with a new value and removes a setting that
+// the user reset. The rest of the file stays as the user wrote it.
+func TestDb_SaveEnv_KeepsOtherLines(t *testing.T) {
+	db := NewDb(t.TempDir())
+	before := `# work account
+OPENAI_API_KEY=old
+OPENAI_API_BASE_URL="https://proxy.example.com/v1" # EU
+# key for fabric --serve
+FABRIC_API_KEY=0123456789
+export FABRIC_MODEL_SUMMARIZE='OpenAI|gpt-4o'
+
+NOTE="two
+lines"
+NO_VALUE=
+OPENAI_API_KEY=duplicate
+YOUTUBE_API_KEY=reset-by-the-user`
+	if err := os.WriteFile(db.EnvFilePath, []byte(before), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NO_VALUE", "")
+	t.Setenv("YOUTUBE_API_KEY", "") // what a reset in the setup does
+
+	settings := "DEFAULT_VENDOR=OpenAI\nOPENAI_API_KEY=new\nOPENAI_API_BASE_URL=https://proxy.example.com/v1\n"
+	want := `DEFAULT_VENDOR=OpenAI
+# work account
+OPENAI_API_KEY=new
+OPENAI_API_BASE_URL="https://proxy.example.com/v1" # EU
+# key for fabric --serve
+FABRIC_API_KEY=0123456789
+export FABRIC_MODEL_SUMMARIZE='OpenAI|gpt-4o'
+
+NOTE="two
+lines"
+NO_VALUE=
+`
+	// The second save must not change the file again.
+	for range 2 {
+		if err := db.SaveEnv(settings); err != nil {
+			t.Fatalf("SaveEnv() error = %v", err)
+		}
+		after, err := os.ReadFile(db.EnvFilePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(after) != want {
+			t.Fatalf("SaveEnv() wrote:\n%s\nwant:\n%s", after, want)
+		}
+	}
+	assertEnvMode(t, db.EnvFilePath)
+}
+
+func TestDb_SaveEnv_CorruptFile(t *testing.T) {
+	db := NewDb(t.TempDir())
+	before := "FABRIC_API_KEY=\"no closing quote\n"
+	if err := os.WriteFile(db.EnvFilePath, []byte(before), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.SaveEnv("OPENAI_API_KEY=new\n"); err == nil {
+		t.Error("SaveEnv() error = nil, want corrupt-file error")
+	}
+	if after, err := os.ReadFile(db.EnvFilePath); err != nil || string(after) != before {
+		t.Errorf("file = %q, error %v, want no change", after, err)
+	}
+}
+
 func TestDb_UpdateEnvVars(t *testing.T) {
 	dir := t.TempDir()
 	db := NewDb(dir)

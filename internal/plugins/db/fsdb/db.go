@@ -103,13 +103,73 @@ func (o *Db) IsEnvFileExists() (ret bool) {
 	return
 }
 
+// SaveEnv writes the settings in content, one NAME=value line for each, to the
+// .env file. The other entries and the comments in the file stay as they are,
+// for example FABRIC_API_KEY or the key of a vendor that is not configured now.
 func (o *Db) SaveEnv(content string) error {
 	return o.WithEnvLock(func() error {
-		if err := writeFileAtomic(o.EnvFilePath, []byte(content), 0600); err != nil {
+		current, err := os.ReadFile(o.EnvFilePath)
+		if err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf(i18n.T("db_error_loading_env_file"), err)
+		}
+		merged, err := mergeEnv(string(current), content)
+		if err != nil {
+			return fmt.Errorf(i18n.T("db_error_loading_env_file"), err)
+		}
+		if err := writeFileAtomic(o.EnvFilePath, []byte(merged), 0600); err != nil {
 			return fmt.Errorf(i18n.T("db_error_updating_env_file"), err)
 		}
 		return nil
 	})
+}
+
+// mergeEnv returns current, the text of an .env file, with the settings in
+// content. Only the entry of a setting with a new value changes. A setting that
+// current does not have goes to the top. A variable that is empty in the
+// environment goes away, because a reset in the setup leaves it empty there.
+func mergeEnv(current, content string) (string, error) {
+	values, err := godotenv.Unmarshal(current)
+	if err != nil {
+		return "", err
+	}
+
+	changed := make(map[string]string) // The new line of a variable, or "" to remove it.
+	for name, value := range values {
+		if env, found := os.LookupEnv(name); found && env == "" && value != "" {
+			changed[name] = ""
+		}
+	}
+	var merged strings.Builder
+	for line := range strings.Lines(content) {
+		name, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		old, found := values[name]
+		switch {
+		case !found:
+			merged.WriteString(line)
+		case old != value:
+			changed[name] = line
+		default:
+			delete(changed, name)
+		}
+	}
+
+	entry := ""
+	for line := range strings.Lines(current) {
+		entry += line
+		variables, err := godotenv.Unmarshal(entry)
+		if err != nil {
+			continue // A quoted value can continue on the next line.
+		}
+		for name := range variables {
+			if newLine, found := changed[name]; found {
+				entry = newLine
+				changed[name] = "" // Remove a second entry for the same variable.
+			}
+		}
+		merged.WriteString(entry)
+		entry = ""
+	}
+	return merged.String(), nil
 }
 
 func (o *Db) ReadEnvFile() (map[string]string, error) {

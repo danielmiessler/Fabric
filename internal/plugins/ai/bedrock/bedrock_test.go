@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -420,6 +421,28 @@ func TestFetchBedrockRegions_ResultsSorted(t *testing.T) {
 		assert.Equal(t, "eu-central-1", regions[1])
 		assert.Equal(t, "us-west-2", regions[2])
 	})
+}
+
+// SaveEnv removes the region from the .env file only when its variable is empty
+// in the environment.
+func TestSetup_EmptyRegionClearsEnvVariable(t *testing.T) {
+	stdin, w, err := os.Pipe()
+	require.NoError(t, err)
+	_, _ = w.WriteString("1\n") // API key authentication. The other answers are empty.
+	_ = w.Close()
+	oldStdin := os.Stdin
+	os.Stdin = stdin
+	t.Cleanup(func() { os.Stdin = oldStdin; _ = stdin.Close() })
+
+	client := NewClient()
+	client.bedrockRegion.Value = "us-east-1"
+	t.Setenv(client.bedrockRegion.EnvVariable, "us-east-1")
+	t.Setenv(client.bedrockAPIKey.EnvVariable, "")
+
+	withMockEndpointsURL("http://127.0.0.1:1", func() {
+		assert.Error(t, client.Setup(), "the region is required")
+	})
+	assert.Empty(t, os.Getenv(client.bedrockRegion.EnvVariable))
 }
 
 func TestFallbackRegions_NotEmpty(t *testing.T) {

@@ -298,9 +298,8 @@ func (c *BedrockClient) Setup() (err error) {
 	}
 
 	// OnAnswer sets the env var, which a later Settings.Configure reads back.
-	if c.bedrockRegion.Value != "" {
-		_ = c.bedrockRegion.OnAnswer(c.bedrockRegion.Value)
-	}
+	// An empty env var tells SaveEnv to remove the region from the .env file.
+	_ = c.bedrockRegion.OnAnswer(c.bedrockRegion.Value)
 
 	fmt.Println()
 	fmt.Println(i18n.T("bedrock_setup_choose_model"))

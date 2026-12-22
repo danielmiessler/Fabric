@@ -22,7 +22,7 @@ import (
 )
 
 func TestSaveEnvFile(t *testing.T) {
-	db := fsdb.NewDb(os.TempDir())
+	db := fsdb.NewDb(t.TempDir())
 	registry, err := NewPluginRegistry(db)
 	if err != nil {
 		t.Fatalf("NewPluginRegistry() error = %v", err)

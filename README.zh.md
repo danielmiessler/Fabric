@@ -386,6 +386,7 @@ Fabric 支持广泛的 AI 供应商：
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay

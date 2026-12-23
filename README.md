@@ -980,7 +980,7 @@ Now let's look at some things you can do with Fabric.
     pbpaste | fabric --stream --pattern analyze_claims
     ```
 
-3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      Youtube video (much like in the original introduction video).
+3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      YouTube video (much like in the original introduction video).
 
     ```bash
     fabric -y "https://youtube.com/watch?v=uXs-zPc63kM" --stream --pattern extract_wisdom

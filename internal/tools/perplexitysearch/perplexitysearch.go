@@ -7,47 +7,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
-	"time"
-	"unicode"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/searchutil"
 )
 
 var baseURL = "https://api.perplexity.ai"
 
 const (
-	maxResults = 10
-	// maxResponseBytes bounds a successful response before it is decoded.
-	maxResponseBytes = 1 << 20
-	// maxErrorBodyBytes bounds how much of an error response is read for diagnostics.
-	maxErrorBodyBytes = 2 << 10
-	titleMaxChars     = 300
-	urlMaxChars       = 2048
-	snippetMaxChars   = 1000
+	maxResults      = 10
+	titleMaxChars   = 300
+	urlMaxChars     = 2048
+	snippetMaxChars = 1000
 )
 
-var (
-	errRedirectRejected = errors.New("redirects are not followed")
-	errResponseTooLarge = fmt.Errorf("response body exceeds %d bytes", maxResponseBytes)
-)
-
-// newHTTPClient never follows redirects: the API does not need them, and
-// following one could send the Authorization header or the query body to another host or over HTTP.
-func newHTTPClient(transport http.RoundTripper) *http.Client {
-	return &http.Client{
-		Timeout:   30 * time.Second,
-		Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errRedirectRejected
-		},
-	}
-}
-
-var httpClient = newHTTPClient(nil)
+var httpClient = searchutil.NewHTTPClient(nil)
 
 type Client struct {
 	*plugins.PluginBase
@@ -88,8 +65,8 @@ type searchResponse struct {
 	} `json:"results"`
 }
 
-// Search queries POST https://api.perplexity.ai/search and returns up to maxResults
-// results as Markdown sections, or "No search results." when none are usable.
+// Search returns up to ten results as Markdown.
+// Check IsConfigured and supply a nonblank query before calling Search.
 func (c *Client) Search(query string) (ret string, err error) {
 	var payload []byte
 	if payload, err = json.Marshal(searchRequest{
@@ -109,96 +86,43 @@ func (c *Client) Search(query string) (ret string, err error) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Pplx-Integration", "fabric")
 
-	var resp *http.Response
-	if resp, err = httpClient.Do(req); err != nil {
-		err = fmt.Errorf(i18n.T("search_failed_execute_request"), err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		err = fmt.Errorf(i18n.T("search_api_request_failed"), resp.StatusCode, readDiagnostic(resp.Body))
+	body, err := searchutil.Do(httpClient, req)
+	if err != nil {
 		return
 	}
 
-	var body []byte
-	if body, err = readLimited(resp.Body, maxResponseBytes); err != nil {
+	var result *searchResponse
+	if err = json.Unmarshal(body, &result); err == nil && result == nil {
+		err = errors.New("expected a search response, got null")
+	}
+	if err != nil {
 		err = fmt.Errorf(i18n.T("search_failed_decode_response"), err)
 		return
 	}
 
-	var result searchResponse
-	if err = json.Unmarshal(body, &result); err != nil {
-		err = fmt.Errorf(i18n.T("search_failed_decode_response"), err)
-		return
-	}
+	return result.markdown(), nil
+}
 
+func (result *searchResponse) markdown() string {
 	sections := make([]string, 0, min(len(result.Results), maxResults))
 	for _, r := range result.Results {
 		if len(sections) == maxResults {
 			break
 		}
-		link := sanitize(r.URL)
-		if strings.TrimSpace(link) == "" {
+		link := strings.TrimSpace(searchutil.Sanitize(r.URL))
+		if link == "" {
 			continue
 		}
-		title := strings.TrimSpace(sanitize(r.Title))
+		title := strings.TrimSpace(searchutil.Sanitize(r.Title))
 		if title == "" {
-			title = strings.TrimSpace(link)
+			title = link
 		}
-		snippet := strings.TrimSpace(sanitize(r.Snippet))
+		snippet := strings.TrimSpace(searchutil.Sanitize(r.Snippet))
 		sections = append(sections, fmt.Sprintf("## %s\n%s\n\n%s",
-			truncate(title, titleMaxChars), truncate(link, urlMaxChars), truncate(snippet, snippetMaxChars)))
+			searchutil.Truncate(title, titleMaxChars), searchutil.Truncate(link, urlMaxChars), searchutil.Truncate(snippet, snippetMaxChars)))
 	}
 	if len(sections) == 0 {
 		sections = append(sections, "No search results.")
 	}
-	ret = strings.Join(sections, "\n\n---\n\n")
-	return
-}
-
-// readLimited reads at most limit bytes and reports errResponseTooLarge when the
-// body is longer, even if the first limit bytes are valid JSON.
-func readLimited(r io.Reader, limit int64) ([]byte, error) {
-	body, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
-		return nil, fmt.Errorf("reading response body: %w", err)
-	}
-	if int64(len(body)) > limit {
-		return nil, errResponseTooLarge
-	}
-	return body, nil
-}
-
-// readDiagnostic returns a bounded, printable excerpt of an error response.
-func readDiagnostic(r io.Reader) string {
-	body, err := io.ReadAll(io.LimitReader(r, maxErrorBodyBytes+1))
-	truncated := len(body) > maxErrorBodyBytes
-	if truncated {
-		body = body[:maxErrorBodyBytes]
-	}
-	text := sanitize(string(body))
-	if truncated {
-		text += " …(truncated)"
-	}
-	if err != nil {
-		text += fmt.Sprintf(" (reading response body: %v)", err)
-	}
-	return text
-}
-
-func sanitize(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r == unicode.ReplacementChar || (unicode.IsControl(r) && r != ' ') {
-			return ' '
-		}
-		return r
-	}, strings.ToValidUTF8(s, " "))
-}
-
-func truncate(s string, max int) string {
-	if runes := []rune(s); len(runes) > max {
-		return string(runes[:max]) + "…"
-	}
-	return s
+	return strings.Join(sections, "\n\n---\n\n")
 }

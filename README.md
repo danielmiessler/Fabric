@@ -785,7 +785,7 @@ Application Options:
       --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
       --contextdev_search=          Search the web using Context.dev and return relevant passages
       --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
-      --perplexity_search=          Search the web using Perplexity and send the results to chat
+      --perplexity_search=          Search with Perplexity and print the results or send them to chat
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context
@@ -873,6 +873,13 @@ a configured model.
 
 Set `PERPLEXITY_SEARCH_API_KEY` in the environment, in the Fabric `.env` file, or
 with `fabric --setup`. The Perplexity AI vendor uses `PERPLEXITY_API_KEY`.
+
+Fabric sorts the setup menu, so option numbers can change. Use named environment
+variables in scripts. If you need encrypted storage, load the key from a secret
+manager at runtime.
+
+If you display search results on a web page, sanitize the rendered HTML and
+allow only HTTP and HTTPS links.
 
 ### Dry Run Mode
 

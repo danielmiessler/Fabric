@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/danielmiessler/fabric/internal/tools/searchutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,14 +19,20 @@ type captured struct {
 	body                                                   []byte
 }
 
-// withServer points baseURL at a test server. The handler records the request
-// and writes the response; assertions run in the test goroutine.
-func withServer(t *testing.T, respond func(w http.ResponseWriter, r *http.Request)) <-chan captured {
+func withServer(t *testing.T, respond http.HandlerFunc) {
 	t.Helper()
-	reqs := make(chan captured, 4)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(respond)
+	useURL(t, server.URL)
+	t.Cleanup(server.Close)
+}
+
+func captureRequest(t *testing.T, respond http.HandlerFunc) <-chan captured {
+	t.Helper()
+	reqs := make(chan captured, 1)
+	withServer(t, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		reqs <- captured{
+		select {
+		case reqs <- captured{
 			method:      r.Method,
 			path:        r.URL.Path,
 			rawQuery:    r.URL.RawQuery,
@@ -33,11 +40,12 @@ func withServer(t *testing.T, respond func(w http.ResponseWriter, r *http.Reques
 			contentType: r.Header.Get("Content-Type"),
 			integration: r.Header.Get("X-Pplx-Integration"),
 			body:        body,
+		}:
+		default:
+			t.Error("unexpected extra request")
 		}
 		respond(w, r)
-	}))
-	useURL(t, server.URL)
-	t.Cleanup(server.Close)
+	})
 	return reqs
 }
 
@@ -55,7 +63,7 @@ func newClient(key string) *Client {
 }
 
 func TestSearchSendsRequestAndFormatsResults(t *testing.T) {
-	reqs := withServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	reqs := captureRequest(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"id":"req-1","results":[` +
 			`{"title":"Go generics","url":"https://go.dev/doc/tutorial/generics","snippet":"  This tutorial introduces generics in Go.\n","date":"2026-10-01","last_updated":"2026-11-15"},` +
@@ -74,10 +82,7 @@ func TestSearchSendsRequestAndFormatsResults(t *testing.T) {
 	require.Equal(t, "application/json", r.contentType)
 	require.Equal(t, "fabric", r.integration)
 
-	var body searchRequest
-	require.NoError(t, json.Unmarshal(r.body, &body))
-	require.Equal(t, "golang generics", body.Query)
-	require.Equal(t, 10, body.MaxResults)
+	require.JSONEq(t, `{"query":"golang generics","max_results":10}`, string(r.body))
 
 	require.Equal(t,
 		"## Go generics\nhttps://go.dev/doc/tutorial/generics\n\nThis tutorial introduces generics in Go."+
@@ -90,7 +95,7 @@ func TestSearchSendsRequestAndFormatsResults(t *testing.T) {
 }
 
 func TestSearchTrimsKeyAndKeepsKeyOutOfURL(t *testing.T) {
-	reqs := withServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	reqs := captureRequest(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"results":[]}`))
 	})
 
@@ -125,19 +130,23 @@ func TestSearchReturnsAPIError(t *testing.T) {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			withServer(t, func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(status)
-				_, _ = w.Write([]byte(`{"error":{"message":"Invalid API key"}}`))
+				fmt.Fprintf(w, "private-%d Bearer fake-key private query", status)
 			})
 
-			_, err := newClient("bad").Search("anything")
+			_, err := newClient("fake-key").Search("private query")
 			require.ErrorContains(t, err, fmt.Sprintf("status %d", status))
-			require.ErrorContains(t, err, "Invalid API key")
+			require.NotContains(t, err.Error(), "fake-key")
+			require.NotContains(t, err.Error(), "private query")
+			require.NotContains(t, err.Error(), fmt.Sprintf("private-%d", status))
 		})
 	}
 }
 
+var redirectCodes = []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect}
+
 func TestSearchRejectsRedirects(t *testing.T) {
 	for _, key := range []string{"", "secret"} {
-		for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		for _, code := range redirectCodes {
 			t.Run(fmt.Sprintf("cross-host/key=%t/%d", key != "", code), func(t *testing.T) {
 				var hits atomic.Int32
 				other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -146,17 +155,18 @@ func TestSearchRejectsRedirects(t *testing.T) {
 				}))
 				t.Cleanup(other.Close)
 				withServer(t, func(w http.ResponseWriter, r *http.Request) {
-					http.Redirect(w, r, other.URL+"/steal", code)
+					http.Redirect(w, r, other.URL+"/steal?token=private-token", code)
 				})
 
 				_, err := newClient(key).Search("private query")
-				require.ErrorIs(t, err, errRedirectRejected)
+				require.ErrorIs(t, err, searchutil.ErrRedirectRejected)
+				require.NotContains(t, err.Error(), "private-token")
 				require.Zero(t, hits.Load(), "redirect destination must not be contacted")
 			})
 		}
 	}
 
-	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+	for _, code := range redirectCodes {
 		t.Run(fmt.Sprintf("same-host/%d", code), func(t *testing.T) {
 			var targetHits atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -172,14 +182,14 @@ func TestSearchRejectsRedirects(t *testing.T) {
 			useURL(t, server.URL)
 
 			_, err := newClient("secret").Search("private query")
-			require.ErrorIs(t, err, errRedirectRejected)
+			require.ErrorIs(t, err, searchutil.ErrRedirectRejected)
 			require.Zero(t, targetHits.Load(), "same-host redirect target must not be contacted")
 		})
 	}
 }
 
 func TestSearchRejectsHTTPSToHTTPDowngrade(t *testing.T) {
-	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+	for _, code := range redirectCodes {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			var hits atomic.Int32
 			plain := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
@@ -193,11 +203,12 @@ func TestSearchRejectsHTTPSToHTTPDowngrade(t *testing.T) {
 			t.Cleanup(tlsServer.Close)
 			useURL(t, tlsServer.URL)
 			oldClient := httpClient
-			httpClient = newHTTPClient(tlsServer.Client().Transport)
+			httpClient = searchutil.NewHTTPClient(tlsServer.Client().Transport)
 			t.Cleanup(func() { httpClient = oldClient })
 
 			_, err := newClient("secret").Search("private query")
-			require.ErrorIs(t, err, errRedirectRejected)
+			require.ErrorIs(t, err, searchutil.ErrRedirectRejected)
+			require.NotContains(t, err.Error(), "private-token")
 			require.Zero(t, hits.Load())
 		})
 	}
@@ -215,9 +226,9 @@ func TestSearchResponseSizeBoundary(t *testing.T) {
 		tooBig  bool
 		wantErr bool
 	}{
-		{"at limit", paddedJSON(maxResponseBytes), false, false},
-		{"one byte over", paddedJSON(maxResponseBytes + 1), true, true},
-		{"valid prefix then excess bytes", paddedJSON(maxResponseBytes) + "x", true, true},
+		{"at limit", paddedJSON(searchutil.MaxResponseBytes), false, false},
+		{"one byte over", paddedJSON(searchutil.MaxResponseBytes + 1), true, true},
+		{"valid prefix then excess bytes", paddedJSON(searchutil.MaxResponseBytes) + "x", true, true},
 		{"valid JSON then trailing data", `{"results":[]}garbage`, false, true},
 		{"malformed JSON", `not-json`, false, true},
 	}
@@ -234,112 +245,43 @@ func TestSearchResponseSizeBoundary(t *testing.T) {
 			}
 			require.Error(t, err)
 			if tc.tooBig {
-				require.ErrorIs(t, err, errResponseTooLarge)
+				require.ErrorIs(t, err, searchutil.ErrResponseTooLarge)
 			} else {
-				require.NotErrorIs(t, err, errResponseTooLarge)
+				require.NotErrorIs(t, err, searchutil.ErrResponseTooLarge)
 			}
 		})
 	}
 }
 
-func TestSearchErrorDiagnosticIsBounded(t *testing.T) {
-	for _, size := range []int{maxErrorBodyBytes, maxErrorBodyBytes + 1, 10 * maxResponseBytes} {
-		t.Run(fmt.Sprint(size), func(t *testing.T) {
-			withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusBadGateway)
-				_, _ = io.WriteString(w, strings.Repeat("e", size))
-			})
-			_, err := newClient("secret").Search("q")
-			require.ErrorContains(t, err, "status 502")
-			msg := err.Error()
-			require.Less(t, len(msg), maxErrorBodyBytes+200)
-			require.Equal(t, size > maxErrorBodyBytes, strings.Contains(msg, "(truncated)"))
-		})
-	}
-}
-
-func TestSearchErrorDiagnosticIsPrintable(t *testing.T) {
-	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte("bad\x1b[31m\nrequest\xff"))
-	})
-	_, err := newClient("secret").Search("q")
-	require.ErrorContains(t, err, "status 400")
-	require.NotContains(t, err.Error(), "\x1b")
-	require.NotContains(t, err.Error(), "\n")
-}
-
-func TestSearchPreservesBodyReadFailures(t *testing.T) {
-	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
-		t.Run(fmt.Sprint(status), func(t *testing.T) {
-			withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Length", "1000")
-				w.WriteHeader(status)
-				_, _ = w.Write([]byte(`{"results":`))
-				conn, _, err := http.NewResponseController(w).Hijack()
-				if err == nil {
-					_ = conn.Close()
-				}
-			})
-			_, err := newClient("secret").Search("q")
-			require.ErrorContains(t, err, "reading response body")
-			require.NotErrorIs(t, err, errResponseTooLarge)
-			if status != http.StatusOK {
-				require.ErrorContains(t, err, "status 500")
-			}
-		})
-	}
-}
-
-func TestSearchLimitsResultsAndFields(t *testing.T) {
-	var sb strings.Builder
-	sb.WriteString(`{"results":[`)
-	for i := range maxResults + 1 {
-		if i > 0 {
-			sb.WriteString(",")
+func TestMarkdownLimitsResultsAndFields(t *testing.T) {
+	var result searchResponse
+	var body strings.Builder
+	body.WriteString(`{"results":[{"url":" "}`)
+	var want []string
+	for i := range 11 {
+		prefix := fmt.Sprintf("https://example.com/%d/", i)
+		title, link, snippet := strings.Repeat("T", 300), prefix+strings.Repeat("u", 2048-len(prefix)), strings.Repeat("s", 1000)
+		fmt.Fprintf(&body, `,{"title":"%sx","url":"%sx","snippet":"%sx"}`, title, link, snippet)
+		if i < 10 {
+			want = append(want, "## "+title+"…\n"+link+"…\n\n"+snippet+"…")
 		}
-		urlSuffix := strings.Repeat("u", urlMaxChars+1)
-		fmt.Fprintf(&sb, `{"title":%q,"url":"https://example.com/%d/%s","snippet":%q}`,
-			strings.Repeat("T", titleMaxChars+1), i, urlSuffix, strings.Repeat("s", snippetMaxChars+1))
 	}
-	sb.WriteString(`]}`)
-	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, sb.String())
-	})
-
-	got, err := newClient("secret").Search("q")
-	require.NoError(t, err)
-	require.Equal(t, maxResults, strings.Count(got, "## "))
-	require.NotContains(t, got, strings.Repeat("T", titleMaxChars+1))
-	require.NotContains(t, got, strings.Repeat("u", urlMaxChars+1))
-	require.NotContains(t, got, strings.Repeat("s", snippetMaxChars+1))
+	body.WriteString("]}")
+	require.NoError(t, json.Unmarshal([]byte(body.String()), &result))
+	require.Equal(t, strings.Join(want, "\n\n---\n\n"), result.markdown())
 }
 
-func TestTruncate(t *testing.T) {
-	cases := []struct {
-		name string
-		in   string
-		max  int
-		want string
-	}{
-		{"empty", "", 3, ""},
-		{"under the limit", "ab", 3, "ab"},
-		{"at the limit", "abc", 3, "abc"},
-		{"one over", "abcd", 3, "abc…"},
-		{"multi-byte at the limit", "日本語", 3, "日本語"},
-		{"multi-byte one over", "日本語版", 3, "日本語…"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, truncate(tc.in, tc.max))
-		})
-	}
+func TestSearchInvalidURL(t *testing.T) {
+	useURL(t, "://bad")
+	got, err := newClient("key").Search("q")
+	require.ErrorContains(t, err, "failed to create request")
+	require.Empty(t, got)
 }
 
 func TestSearchUsesURLWhenTitleIsEmpty(t *testing.T) {
 	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"results":[
-			{"url":"https://example.com/missing","snippet":"one"},
+			{"url":"    https://example.com/missing  ","snippet":"one"},
 			{"title":" \u001b\n ","url":"https://example.com/\u001bblank","snippet":"two"},
 			{"title":"","url":"\u001b","snippet":"dropped"}
 		]}`)
@@ -359,21 +301,30 @@ func TestSearchResultsArePrintable(t *testing.T) {
 
 	got, err := newClient("secret").Search("q")
 	require.NoError(t, err)
-	require.Equal(t, "## a ]0;x  b\nhttps://example.com/ \n\ns [2J", got)
+	require.Equal(t, "## a ]0;x  b\nhttps://example.com/\n\ns [2J", got)
 }
 
 func TestSearchReturnsNoResultsMessage(t *testing.T) {
-	for _, body := range []string{
-		`{"id":"x","results":[]}`,
-		`{"id":"x"}`,
-		`{"id":"x","results":[{"title":"Blank URL","url":"\u001b\n ","snippet":"dropped"}]}`,
+	for name, body := range map[string]string{
+		"empty":   `{"id":"x","results":[]}`,
+		"missing": `{"id":"x"}`,
+		"blank":   `{"id":"x","results":[{"title":"Blank URL","url":"\u001b\n ","snippet":"dropped"}]}`,
 	} {
-		withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(body))
-		})
+		t.Run(name, func(t *testing.T) {
+			withServer(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(body))
+			})
 
-		got, err := newClient("secret").Search("no matches")
-		require.NoError(t, err)
-		require.Equal(t, "No search results.", got)
+			got, err := newClient("secret").Search("no matches")
+			require.NoError(t, err)
+			require.Equal(t, "No search results.", got)
+		})
 	}
+}
+
+func TestSearchRejectsNull(t *testing.T) {
+	withServer(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "null") })
+	got, err := newClient("key").Search("query")
+	require.ErrorContains(t, err, "null")
+	require.Empty(t, got)
 }

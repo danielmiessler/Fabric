@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/i18n"
@@ -136,7 +137,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 		{currentFlags.PerplexitySearch, registry.Perplexity},
 		{currentFlags.KeenableSearch, registry.Keenable},
 	} {
-		if tool.query == "" {
+		if strings.TrimSpace(tool.query) == "" {
 			continue
 		}
 		if !tool.plugin.IsConfigured() {

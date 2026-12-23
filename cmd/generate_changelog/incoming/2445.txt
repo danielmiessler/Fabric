@@ -1,0 +1,3 @@
+### PR [#2445](https://github.com/danielmiessler/Fabric/pull/2445) by [tanmaythanvi](https://github.com/tanmaythanvi): fix(bedrock): keep the saved credentials when setup runs again
+
+- Fix `fabric --setup` overwriting a saved Bedrock API key, access key ID or secret access key with its mask when you keep it with Enter and then choose a default model.

@@ -1,10 +1,12 @@
 package bedrock
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -239,24 +241,46 @@ func TestResponseTextFromContent_SkipsReasoning(t *testing.T) {
 	assert.Equal(t, "summary", got)
 }
 
-func TestMaskSecret(t *testing.T) {
+func TestSetup_EnterKeepsSavedCredentials(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name    string
+		answers string // auth method, Enter for each saved credential, region 1, model 1
+		saved   map[string]string
 	}{
-		{"long token", "ABSKabcdefghijklmnopqrstuvwxyz1234", "ABSK...1234"},
-		{"short string", "short", "****"},
-		{"empty", "", "****"},
-		{"exactly 12", "123456789012", "****"},
-		{"13 chars", "1234567890123", "1234...0123"},
+		{"API key", "1\n\n1\n1\n", map[string]string{
+			"BEDROCK_API_KEY": "ABSK-synthetic-key-1234",
+		}},
+		{"access key", "2\n\n\n1\n1\n", map[string]string{
+			"BEDROCK_AWS_ACCESS_KEY_ID":     "AKIA-synthetic-id-1234",
+			"BEDROCK_AWS_SECRET_ACCESS_KEY": "synthetic-secret-1234",
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := maskSecret(tt.input)
-			assert.Equal(t, tt.expected, result)
-			if tt.input != "" && len(tt.input) > 12 {
-				assert.NotContains(t, result, tt.input, "full secret should not appear in masked output")
+			t.Setenv("BEDROCK_AWS_REGION", "us-east-1")
+			for name, value := range tt.saved {
+				t.Setenv(name, value)
+			}
+			client := NewClient()
+			require.NoError(t, client.Configure())
+
+			input, answers, err := os.Pipe()
+			require.NoError(t, err)
+			_, err = answers.WriteString(tt.answers)
+			require.NoError(t, err)
+			require.NoError(t, answers.Close())
+			stdin := os.Stdin
+			os.Stdin = input
+			defer func() { os.Stdin = stdin; _ = input.Close() }()
+			withMockEndpointsURL("http://127.0.0.1:1", func() { err = client.Setup() })
+			require.NoError(t, err)
+
+			// Choosing a default model afterwards reads the settings from the environment again.
+			require.NoError(t, client.Configure())
+			var env bytes.Buffer
+			client.SetupFillEnvFileContent(&env)
+			for name, value := range tt.saved {
+				assert.Contains(t, env.String(), name+"="+value+"\n")
 			}
 		})
 	}

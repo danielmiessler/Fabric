@@ -122,6 +122,7 @@ _fabric() {
     '(--specstream_search)--specstream_search[Search the web using SpecStream]:query:' \
     '(--contextdev_search)--contextdev_search[Search the web using Context.dev]:query:' \
     '(--tinyfish_search)--tinyfish_search[Search the web using TinyFish]:query:' \
+    '(--perplexity_search)--perplexity_search[Search with Perplexity and print the results or send them to chat]:query:' \
     '(--keenable_search)--keenable_search[Search the web using Keenable]:query:' \
     '(-e --seed)'{-e,--seed}'[Seed to be used for LMM generation]:seed:' \
     '(--thinking)--thinking[Set reasoning/thinking level]:level:(off low medium high)' \

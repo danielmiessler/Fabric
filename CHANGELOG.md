@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.625 (2026-12-23)
+
+### PR [#2426](https://github.com/danielmiessler/Fabric/pull/2426) by [andrewmadson-pplx](https://github.com/andrewmadson-pplx) and [ksylvan](https://github.com/ksylvan): feat: add Perplexity web search via --perplexity_search flag
+
+- Added Perplexity web search support through the new `--perplexity_search` flag.
+- Simplified the Perplexity search redirect tests.
+- Added a changelog entry for the incoming changes.
+
 ## v1.4.624 (2026-12-22)
 
 ### PR [#2438](https://github.com/danielmiessler/Fabric/pull/2438) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(server): find the strategies folder on Windows in GET /strategies

@@ -528,3 +528,52 @@ func TestSendClaudeSamplingUsesLegacyVertexVersion(t *testing.T) {
 	assert.NotContains(t, body, "temperature")
 	assert.NotContains(t, body, "top_p")
 }
+
+func TestSendClaudeMessages(t *testing.T) {
+	tests := []struct {
+		name string
+		msgs []*chat.ChatCompletionMessage
+		want string
+	}{
+		{"a session with a different pattern on the second turn",
+			[]*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleSystem, Content: "A"},
+				{Role: chat.ChatMessageRoleUser, Content: "q1"},
+				{Role: chat.ChatMessageRoleAssistant, Content: "r1"},
+				{Role: chat.ChatMessageRoleSystem, Content: "B"},
+				{Role: chat.ChatMessageRoleUser, Content: "q2"},
+			},
+			`[{"role":"user","content":[{"type":"text","text":"A\n\nq1"}]},
+			  {"role":"assistant","content":[{"type":"text","text":"r1"}]},
+			  {"role":"user","content":[{"type":"text","text":"B\n\nq2"}]}]`},
+		{"an attachment",
+			[]*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleUser, MultiContent: []chat.ChatMessagePart{
+					{Type: chat.ChatMessagePartTypeText, Text: "describe"},
+					{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: "data:image/png;base64,SGVsbG8="}},
+				}},
+			},
+			`[{"role":"user","content":[{"type":"text","text":"describe"},
+			  {"type":"image","source":{"type":"base64","media_type":"image/png","data":"SGVsbG8="}}]}]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body struct {
+				Messages json.RawMessage `json:"messages"`
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"msg_1","type":"message","role":"assistant","model":"m","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`))
+			}))
+			t.Cleanup(server.Close)
+
+			anthropicClient := anthropic.NewClient(option.WithBaseURL(server.URL), option.WithAPIKey("test-key"), option.WithMaxRetries(0))
+			client := &Client{client: &anthropicClient}
+
+			_, err := client.sendClaude(context.Background(), tt.msgs, &domain.ChatOptions{Model: "claude-test"})
+			require.NoError(t, err)
+			require.JSONEq(t, tt.want, string(body.Messages))
+		})
+	}
+}

@@ -1,4 +1,4 @@
-### PR [#2426](https://github.com/danielmiessler/Fabric/pull/2426) by [andrewmadson-pplx](https://github.com/andrewmadson-pplx): feat: add Perplexity web search via --perplexity_search flag
+### PR [#2426](https://github.com/danielmiessler/Fabric/pull/2426) by [andrewmadson-pplx](https://github.com/andrewmadson-pplx) and [ksylvan](https://github.com/ksylvan): feat: add Perplexity web search via --perplexity_search flag
 
 - Added Perplexity web search support through the new `--perplexity_search` flag.
 - Simplified the Perplexity search redirect tests.

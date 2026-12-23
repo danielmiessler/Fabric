@@ -424,6 +424,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Flatkey": {
+		Name:                "Flatkey",
+		BaseURL:             "https://router.flatkey.ai/v1",
+		ImplementsResponses: false,
+	},
 	"Fluence": {
 		Name:                "Fluence",
 		BaseURL:             "https://api.fluence.cloud/v1",

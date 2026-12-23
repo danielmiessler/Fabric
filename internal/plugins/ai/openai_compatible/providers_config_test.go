@@ -270,6 +270,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Flatkey",
+			provider: "Flatkey",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Fluence",
 			provider: "Fluence",
 			exists:   true,

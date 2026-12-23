@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.624 (2026-12-22)
+
+### PR [#2438](https://github.com/danielmiessler/Fabric/pull/2438) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(server): find the strategies folder on Windows in GET /strategies
+
+- Fixed the `GET /strategies` endpoint to locate the strategies folder on Windows by using `os.UserHomeDir`.
+- Simplified cross-platform home directory setup in the strategies handler tests.
+- Set `HOME` and `USERPROFILE` consistently across all platforms, and cleared both variables when testing fallback behavior.
+- Removed platform-specific conditionals and the unnecessary `runtime` import.
+- Added the corresponding changelog entry for this change.
+
 ## v1.4.623 (2026-12-21)
 
 ### PR [#2436](https://github.com/danielmiessler/Fabric/pull/2436) by [BullModel](https://github.com/BullModel): feat(providers): add BullModel as an OpenAI-compatible provider

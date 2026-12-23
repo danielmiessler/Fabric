@@ -388,6 +388,7 @@ Fabric supports a wide range of AI providers:
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay

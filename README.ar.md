@@ -321,6 +321,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay

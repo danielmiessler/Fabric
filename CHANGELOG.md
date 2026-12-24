@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.634 (2026-12-24)
+
+### PR [#2459](https://github.com/danielmiessler/Fabric/pull/2459) by [ksylvan](https://github.com/ksylvan): feat(providers): add Flatkey as an OpenAI-compatible provider
+
+- Added Flatkey (<https://router.flatkey.ai/v1>) to the OpenAI-compatible provider map, enabling it as a supported provider.
+- Authenticated Flatkey requests using the `FLATKEY_API_KEY` environment variable.
+- Extended the `TestCreateClient` table test to cover the new Flatkey provider.
+- Updated the three provider lists in the README to document Flatkey support.
+
 ## v1.4.633 (2026-12-24)
 
 ### PR [#2455](https://github.com/danielmiessler/Fabric/pull/2455) by [vermakhushboo](https://github.com/vermakhushboo), [Olostep-devs](https://github.com/Olostep-devs) and [ksylvan](https://github.com/ksylvan): feat: add Exa and Olostep web search (--exa_search, --olostep_search)

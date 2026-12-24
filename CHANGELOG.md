@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.638 (2026-12-24)
+
+### PR [#2462](https://github.com/danielmiessler/Fabric/pull/2462) by [lingozhi](https://github.com/lingozhi) and [ksylvan](https://github.com/ksylvan): feat(providers): add Scenepond OpenAI-compatible provider
+
+- Added Scenepond as an OpenAI-compatible provider at `https://open.scenepond.ai/v1`.
+- Scenepond now lists models with the active API key without reusing cached results from other keys.
+
 ## v1.4.637 (2026-12-24)
 
 ### PR [#2463](https://github.com/danielmiessler/Fabric/pull/2463) by [socaseinpoint](https://github.com/socaseinpoint): fix(youtube): keep non-Latin letters in playlist file names

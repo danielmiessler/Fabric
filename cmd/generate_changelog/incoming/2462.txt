@@ -1,4 +1,0 @@
-### PR [#2462](https://github.com/danielmiessler/Fabric/pull/2462) by [lingozhi](https://github.com/lingozhi) and [ksylvan](https://github.com/ksylvan): feat(providers): add Scenepond OpenAI-compatible provider
-
-- Added Scenepond as an OpenAI-compatible provider at `https://open.scenepond.ai/v1`.
-- Scenepond now lists models with the active API key without reusing cached results from other keys.

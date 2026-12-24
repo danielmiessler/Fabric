@@ -159,6 +159,14 @@ func (c *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 			continue
 		}
 
+		// The server can report a failure inside a stream that has status 200.
+		if failure := result["error"]; failure != nil {
+			if detail, ok := failure.(map[string]any); ok && detail["message"] != nil {
+				failure = detail["message"]
+			}
+			return errors.New(fmt.Sprint(failure))
+		}
+
 		if usage, ok := result["usage"].(map[string]any); ok {
 			var metadata domain.UsageMetadata
 			if val, ok := usage["prompt_tokens"].(float64); ok {

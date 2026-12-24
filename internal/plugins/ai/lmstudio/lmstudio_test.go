@@ -180,3 +180,33 @@ func TestListModelsHonorsContextCancellation(t *testing.T) {
 		t.Fatal("ListModels ignored the cancelled context")
 	}
 }
+
+// LM Studio can answer with status 200 and then report a failure as an event in the stream.
+func TestSendStreamReturnsErrorEvent(t *testing.T) {
+	t.Parallel()
+
+	const failure = "event: error\n" +
+		`data: {"error":{"message":"Input does not fit in context length."}}` + "\n\n"
+
+	for name, body := range map[string]string{
+		"before any content": failure,
+		"after some content": `data: {"error":null,"choices":[{"delta":{"content":"Hel"}}]}` + "\n\n" + failure,
+		"error as a string":  `data: {"error":"Input does not fit in context length."}` + "\n\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = w.Write([]byte(body))
+			}))
+			defer server.Close()
+
+			client := NewClient()
+			client.ApiUrl.Value = server.URL
+			client.HttpClient = server.Client()
+
+			ch := make(chan domain.StreamUpdate, 1)
+			err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}, &domain.ChatOptions{Model: "m"}, ch)
+			require.EqualError(t, err, "Input does not fit in context length.")
+		})
+	}
+}

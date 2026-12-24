@@ -360,6 +360,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Xindu",
+			provider: "Xindu",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Guts Verse",
 			provider: "Guts Verse",
 			exists:   true,
@@ -525,6 +530,61 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 	models, err = list("bad-key")
 	assert.Error(t, err)
 	assert.Empty(t, models, "error must not fall back to the cache")
+}
+
+// Xindu runs Sub2API, where each key group sees its own models. A stale list
+// for another key must not reach Xindu through the shared cache.
+func TestXinduModelsAreKeyScoped(t *testing.T) {
+	cfg, ok := GetProviderByName("Xindu")
+	if !ok {
+		t.Fatal("missing Xindu provider")
+	}
+	assert.True(t, cfg.KeyScopedModels)
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer group-a-key":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"group-a/model"}]}`)
+		case "Bearer group-b-key":
+			fmt.Fprint(w, `{"object":"list","data":[]}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			fmt.Fprint(w, `{"code":"API_KEY_REQUIRED","message":"API key is required"}`)
+		}
+	}))
+	defer server.Close()
+	cfg.BaseURL = server.URL + "/v1"
+
+	// Store a stale list under the same URL, as an unflagged client would.
+	_, err := openai.FetchModelsDirectly(context.Background(), cfg.BaseURL, "group-a-key", cfg.Name, nil)
+	assert.NoError(t, err)
+	stale := filepath.Join(home, ".config", "fabric", "cache", "models")
+	entries, _ := os.ReadDir(stale)
+	assert.NotEmpty(t, entries, "setup: shared cache should hold the group-a list")
+
+	list := func(key string) ([]string, error) {
+		t.Setenv("XINDU_API_KEY", key)
+		client := NewClient(cfg)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		return client.ListModels(context.Background())
+	}
+	models, err := list("group-a-key")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"group-a/model"}, models)
+
+	models, err = list("group-b-key")
+	assert.NoError(t, err)
+	assert.Empty(t, models, "group-b must not receive the cached group-a list")
+
+	models, err = list("revoked-key")
+	assert.Error(t, err)
+	assert.Empty(t, models, "a 401 must not fall back to the cached list")
 }
 
 func TestKunavoChatModels(t *testing.T) {

@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.4.629 (2026-12-24)
+
+### Direct commits
+
+- Fix(setup): keep saved secrets and .env entries across setup
+Bedrock setup masked saved credentials itself, and Enter wrote the mask
+to the environment. A later default-model choice then saved the mask.
+Remove Bedrock's own mask so the shared SetupQuestion prompt, which
+already hides secrets, handles it.
+SaveEnv now merges into the existing .env file instead of overwriting
+it, so entries it does not manage (FABRIC_API_KEY, FABRIC_CORS_ORIGINS,
+FABRIC_MODEL_*) survive fabric -U, --changeDefaultModel and --setup.
+An entry is removed only when its env var is empty, which is what a
+reset leaves behind.
+Default vendor/model and language resets now empty their env var so the
+merge removes the stale setting.
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+
 ## v1.4.628 (2026-12-24)
 
 ### PR [#2446](https://github.com/danielmiessler/Fabric/pull/2446) by [avirenusurya](https://github.com/avirenusurya): fix(domain): keep backslashes intact when parsing file changes

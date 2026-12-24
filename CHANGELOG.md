@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.627 (2026-12-24)
+
+### PR [#2451](https://github.com/danielmiessler/Fabric/pull/2451) by [ksylvan](https://github.com/ksylvan): feat(providers): add Guts Verse, Sidehop, and BeatAPI OpenAI-compatible providers
+
+- Added Guts Verse, Sidehop, and BeatAPI as OpenAI-compatible providers. Credit: [#2447](https://github.com/danielmiessler/Fabric/pull/2447) by [bynguts](https://github.com/bynguts), [#2440](https://github.com/danielmiessler/Fabric/pull/2440) by [hotairbag](https://github.com/hotairbag), and [#2437](https://github.com/danielmiessler/Fabric/pull/2437) by [erickkkyt](https://github.com/erickkkyt).
+- Added Sidehop to the provider lists in the README files.
+
 ## v1.4.626 (2026-12-24)
 
 ### PR [#2450](https://github.com/danielmiessler/Fabric/pull/2450) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): do not report a rate limit when the title or ID contains 429

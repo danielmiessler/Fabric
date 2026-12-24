@@ -424,6 +424,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Flatkey": {
+		Name:                "Flatkey",
+		BaseURL:             "https://router.flatkey.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Fluence": {
 		Name:                "Fluence",
 		BaseURL:             "https://api.fluence.cloud/v1",
@@ -494,6 +500,12 @@ var ProviderMap = map[string]ProviderConfig{
 	"Groq": {
 		Name:                "Groq",
 		BaseURL:             "https://api.groq.com/openai/v1",
+		ImplementsResponses: false,
+	},
+	"Kitool": {
+		Name:                "Kitool",
+		BaseURL:             "https://kitool.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"Kunavo": {
@@ -650,6 +662,12 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Runcrate",
 		BaseURL:             "https://api.runcrate.ai/v1",
 		ImplementsResponses: false,
+	},
+	"Scenepond": {
+		Name:                "Scenepond",
+		BaseURL:             "https://open.scenepond.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"Scrokroad": {
 		Name:                "Scrokroad",

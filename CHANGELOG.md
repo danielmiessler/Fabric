@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.4.638 (2026-12-24)
+
+### PR [#2462](https://github.com/danielmiessler/Fabric/pull/2462) by [lingozhi](https://github.com/lingozhi) and [ksylvan](https://github.com/ksylvan): feat(providers): add Scenepond OpenAI-compatible provider
+
+- Added Scenepond as an OpenAI-compatible provider at `https://open.scenepond.ai/v1`.
+- Scenepond now lists models with the active API key without reusing cached results from other keys.
+
+## v1.4.637 (2026-12-24)
+
+### PR [#2463](https://github.com/danielmiessler/Fabric/pull/2463) by [socaseinpoint](https://github.com/socaseinpoint): fix(youtube): keep non-Latin letters in playlist file names
+
+- Keep letters, marks and numbers of all scripts in the file names that `--playlist` writes, so a playlist with Russian, Chinese or Hindi titles no longer stops at the second video.
+- Cut these file names at 240 bytes.
+
+## v1.4.636 (2026-12-24)
+
+### PR [#2457](https://github.com/danielmiessler/Fabric/pull/2457) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): decode character references in transcripts
+
+- Fix(youtube): decode character references in transcripts
+
+## v1.4.635 (2026-12-24)
+
+### PR [#2458](https://github.com/danielmiessler/Fabric/pull/2458) by [sweetyknight](https://github.com/sweetyknight) and [ksylvan](https://github.com/ksylvan): feat(providers): add Kitool with key-scoped model discovery
+
+- Added the Kitool provider with key-scoped model discovery.
+- Merged the main branch into `codex/kitool-provider` and consolidated shared key-scoped model tests.
+
+## v1.4.634 (2026-12-24)
+
+### PR [#2459](https://github.com/danielmiessler/Fabric/pull/2459) by [ksylvan](https://github.com/ksylvan): feat(providers): add Flatkey as an OpenAI-compatible provider
+
+- Added Flatkey (<https://router.flatkey.ai/v1>) to the OpenAI-compatible provider map, enabling it as a supported provider.
+- Authenticated Flatkey requests using the `FLATKEY_API_KEY` environment variable.
+- Extended the `TestCreateClient` table test to cover the new Flatkey provider.
+- Updated the three provider lists in the README to document Flatkey support.
+
 ## v1.4.633 (2026-12-24)
 
 ### PR [#2455](https://github.com/danielmiessler/Fabric/pull/2455) by [vermakhushboo](https://github.com/vermakhushboo), [Olostep-devs](https://github.com/Olostep-devs) and [ksylvan](https://github.com/ksylvan): feat: add Exa and Olostep web search (--exa_search, --olostep_search)

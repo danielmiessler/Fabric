@@ -317,6 +317,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud
@@ -328,6 +329,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Impact Relay
 - Infer
 - Inference.net
+- Kitool
 - Kunavo
 - Langdock
 - LiteLLM
@@ -351,6 +353,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scenepond
 - Scrokroad
 - Sidehop
 - SiliconCloud

@@ -384,6 +384,7 @@ Fabric supports a wide range of AI providers:
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud
@@ -395,6 +396,7 @@ Fabric supports a wide range of AI providers:
 - Impact Relay
 - Infer
 - Inference.net
+- Kitool
 - Kunavo
 - Langdock
 - LiteLLM
@@ -420,6 +422,7 @@ Fabric supports a wide range of AI providers:
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scenepond
 - Scrokroad
 - Sidehop
 - SiliconCloud

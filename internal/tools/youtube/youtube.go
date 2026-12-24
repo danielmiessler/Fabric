@@ -22,6 +22,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"os"
@@ -87,7 +88,7 @@ func NewYouTube() (ret *YouTube) {
 	ret.ApiKey = ret.AddSetupQuestion("API key", false)
 	ret.Tapline = tapline.NewClient()
 	ret.TranscriptFetch = transcriptfetch.NewClient()
-	ret.normalizeRegex = regexp.MustCompile(`[^a-zA-Z0-9]+`)
+	ret.normalizeRegex = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)
 
 	return
 }
@@ -338,7 +339,7 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 			isCueIdentifier(lines, i) {
 			continue
 		}
-		line = removeVTTTags(line)
+		line = cleanVTTText(line)
 		if line != "" {
 			if _, exists := seenSegments[line]; !exists {
 				textBuilder.WriteString(line)
@@ -392,7 +393,7 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 		}
 
 		if line != "" {
-			cleanText := removeVTTTags(line)
+			cleanText := cleanVTTText(line)
 			if cleanText != "" && currentTimestamp != "" {
 				shouldInclude := true
 				if lastTimestamp, exists := seenSegments[cleanText]; exists {
@@ -434,8 +435,11 @@ func isCueIdentifier(lines []string, i int) bool {
 	return isTimeStamp(strings.TrimSpace(lines[i])) && i+1 < len(lines) && strings.Contains(lines[i+1], "-->")
 }
 
-func removeVTTTags(s string) string {
-	return vttTagRegex.ReplaceAllString(s, "")
+// cleanVTTText removes the tags from a caption line and decodes its character
+// references, such as the "&gt;&gt;" YouTube writes when the speaker changes.
+func cleanVTTText(s string) string {
+	s = html.UnescapeString(vttTagRegex.ReplaceAllString(s, ""))
+	return strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))
 }
 
 // shouldIncludeRepeat reports whether at least TimeGapForRepeats seconds
@@ -783,9 +787,17 @@ func (o *YouTube) FetchAndPrintPlaylist(playlistID string) (err error) {
 	return
 }
 
-func (o *YouTube) normalizeFileName(name string) string {
-	return o.normalizeRegex.ReplaceAllString(name, "_")
+// maxFileNameBytes leaves space for an extension in the 255 bytes that most file systems permit.
+const maxFileNameBytes = 240
 
+// normalizeFileName keeps the letters, marks and numbers of all scripts and replaces other text with "_".
+// It cuts a long name between two characters: a title of 100 Chinese characters has 300 bytes.
+func (o *YouTube) normalizeFileName(name string) string {
+	ret := o.normalizeRegex.ReplaceAllString(name, "_")
+	if len(ret) > maxFileNameBytes {
+		ret = strings.ToValidUTF8(ret[:maxFileNameBytes], "")
+	}
+	return ret
 }
 
 // findVTTFilesWithFallback returns one VTT file from dir. When requestedLanguage

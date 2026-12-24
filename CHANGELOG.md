@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.630 (2026-12-24)
+
+### PR [#2453](https://github.com/danielmiessler/Fabric/pull/2453) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add key-scoped model discovery and refuse redirects on direct /models fetch
+
+- Added an opt-in `KeyScopedModels` flag to `openai_compatible.ProviderConfig`, allowing flagged providers to list models through the SDK client using the active API key.
+- Ensured key-scoped providers bypass the URL-keyed model cache entirely, with no fallback on empty lists or errors.
+- Fixed unconfigured client handling so it returns a descriptive error instead of causing a nil-pointer panic.
+- Enabled key-scoped model discovery for 15 providers, including GrokAI, Mistral, Langdock, LiteLLM, Cheaper Inference, Synthorai, the New API gateways, and the LiteLLM gateways.
+- Hardened security by refusing HTTP redirects in the direct `/models` fetch clients, preventing API keys from being forwarded to another URL, with a new test pinning openai-go's cross-origin refusal behavior.
+
 ## v1.4.629 (2026-12-24)
 
 ### Direct commits

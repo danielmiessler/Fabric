@@ -276,6 +276,35 @@ func TestCliYouTubePlaylist(t *testing.T) {
 	})
 }
 
+// TestYouTubePlaylistWritesOneFilePerVideo checks a --playlist run with no chat flag and no -o.
+// It writes one file for each video, also when the titles have no Latin letters.
+func TestYouTubePlaylistWritesOneFilePerVideo(t *testing.T) {
+	stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/youtube/v3/playlistItems" {
+			fmt.Fprint(w, `{"items":[{"snippet":{"resourceId":{"videoId":"vidA"},"title":"Первый урок"}},{"snippet":{"resourceId":{"videoId":"vidB"},"title":"Второй урок"}}]}`)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	installFakeYtDlp(t, "")
+	flags, registry, _ := newPlaylistTestRun(t, "")
+	flags.YouTubeMetadata = false
+	t.Chdir(t.TempDir())
+
+	_, handled, err := handleToolProcessing(flags, registry)
+	require.NoError(t, err)
+	require.True(t, handled)
+	for name, want := range map[string]string{
+		"Первый_урок.md": "Transcript for vidA\n",
+		"Второй_урок.md": "Transcript for vidB\n",
+	} {
+		got, err := os.ReadFile(name)
+		require.NoError(t, err)
+		assert.Equal(t, want, string(got))
+	}
+}
+
 func TestYouTubePlaylistDefaultTranscript(t *testing.T) {
 	stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

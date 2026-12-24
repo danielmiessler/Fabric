@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.636 (2026-12-24)
+
+### PR [#2457](https://github.com/danielmiessler/Fabric/pull/2457) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): decode character references in transcripts
+
+- Fix(youtube): decode character references in transcripts
+
+## v1.4.635 (2026-12-24)
+
+### PR [#2458](https://github.com/danielmiessler/Fabric/pull/2458) by [sweetyknight](https://github.com/sweetyknight) and [ksylvan](https://github.com/ksylvan): feat(providers): add Kitool with key-scoped model discovery
+
+- Added the Kitool provider with key-scoped model discovery.
+- Merged the main branch into `codex/kitool-provider` and consolidated shared key-scoped model tests.
+
 ## v1.4.634 (2026-12-24)
 
 ### PR [#2459](https://github.com/danielmiessler/Fabric/pull/2459) by [ksylvan](https://github.com/ksylvan): feat(providers): add Flatkey as an OpenAI-compatible provider

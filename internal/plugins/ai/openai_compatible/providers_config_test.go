@@ -256,6 +256,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Scenepond",
+			provider: "Scenepond",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - TrustedRouter",
 			provider: "TrustedRouter",
 			exists:   true,

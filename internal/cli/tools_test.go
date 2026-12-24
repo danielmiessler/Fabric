@@ -13,6 +13,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 	"github.com/danielmiessler/fabric/internal/tools/exa"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
+	"github.com/danielmiessler/fabric/internal/tools/olostep"
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
 	"github.com/danielmiessler/fabric/internal/tools/perplexitysearch"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
@@ -61,9 +62,9 @@ func TestTinyFishSearchRequiresApiKey(t *testing.T) {
 	require.True(t, (&Flags{TinyFishSearch: "query"}).isSearchOnly())
 }
 
-func TestExaSearchRequiresApiKey(t *testing.T) {
-	registry := &core.PluginRegistry{Exa: exa.NewClient()}
-	for name, flags := range map[string]*Flags{"Exa": {ExaSearch: "query"}} {
+func TestExaAndOlostepSearchRequireApiKey(t *testing.T) {
+	registry := &core.PluginRegistry{Exa: exa.NewClient(), Olostep: olostep.NewClient()}
+	for name, flags := range map[string]*Flags{"Exa": {ExaSearch: "query"}, "Olostep": {OlostepSearch: "query"}} {
 		_, _, err := handleToolProcessing(flags, registry)
 		require.ErrorContains(t, err, name+" is not configured")
 		require.True(t, flags.isSearchOnly())
@@ -161,6 +162,7 @@ func TestSearchProviderRouting(t *testing.T) {
 		{"tinyfish", "api.search.tinyfish.ai", r.TinyFish.ApiKey},
 		{"perplexity", "api.perplexity.ai", r.Perplexity.ApiKey},
 		{"exa", "api.exa.ai", r.Exa.ApiKey},
+		{"olostep", "api.olostep.com", r.Olostep.ApiKey},
 		{"keenable", "api.keenable.ai", r.Keenable.ApiKey},
 	} {
 		t.Run(tc.option, func(t *testing.T) {

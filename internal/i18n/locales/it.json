@@ -404,6 +404,8 @@
   "ollama_upstream_returned_status": "il server Fabric upstream ha restituito stato %d",
   "ollama_warning_no_content": "Avviso: nessun contenuto ricevuto dal server Fabric upstream",
   "ollama_warning_parse_variables": "Avviso: impossibile analizzare options.variables come JSON: %v",
+  "olostep_search_help": "Cerca sul web usando Olostep e invia le pagine principali alla chat in Markdown",
+  "olostep_setup_description": "Olostep - per cercare sul web e inviare le pagine complete alla chat (ottieni una chiave su https://www.olostep.com/dashboard/api-keys)",
   "openai_api_base_url_not_configured": "URL base API non configurato per il provider %s",
   "openai_audio_ffmpeg_failed": "ffmpeg fallito: %v: %s",
   "openai_audio_ffmpeg_not_found_install": "ffmpeg non trovato: si prega di installarlo",

@@ -404,6 +404,8 @@
   "ollama_upstream_returned_status": "سرور Fabric بالادستی وضعیت %d را برگرداند",
   "ollama_warning_no_content": "هشدار: هیچ محتوایی از سرور Fabric بالادستی دریافت نشد",
   "ollama_warning_parse_variables": "هشدار: شکست در تجزیه options.variables به عنوان JSON: %v",
+  "olostep_search_help": "جستجو در وب با استفاده از Olostep و ارسال صفحات برتر به گفتگو به صورت Markdown",
+  "olostep_setup_description": "Olostep - برای جستجو در وب و ارسال کامل صفحات به گفتگو (دریافت کلید از https://www.olostep.com/dashboard/api-keys)",
   "openai_api_base_url_not_configured": "URL پایه API برای ارائه‌دهنده %s پیکربندی نشده است",
   "openai_audio_ffmpeg_failed": "ffmpeg ناموفق بود: %v: %s",
   "openai_audio_ffmpeg_not_found_install": "ffmpeg یافت نشد: لطفاً نصب کنید",

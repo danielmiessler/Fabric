@@ -404,6 +404,8 @@
   "ollama_upstream_returned_status": "أعاد خادم Fabric الرئيسي الحالة %d",
   "ollama_warning_no_content": "تحذير: لم يُستلم أي محتوى من خادم Fabric الرئيسي",
   "ollama_warning_parse_variables": "تحذير: فشل تحليل options.variables بصيغة JSON: %v",
+  "olostep_search_help": "البحث في الويب باستخدام Olostep وإرسال أفضل الصفحات إلى المحادثة بتنسيق Markdown",
+  "olostep_setup_description": "Olostep - للبحث في الويب وإرسال الصفحات كاملة إلى المحادثة (احصل على مفتاح من https://www.olostep.com/dashboard/api-keys)",
   "openai_api_base_url_not_configured": "لم يتم تكوين عنوان URL الأساسي لـ API للمزوّد %s",
   "openai_audio_ffmpeg_failed": "فشل ffmpeg: %v: %s",
   "openai_audio_ffmpeg_not_found_install": "لم يتم العثور على ffmpeg: يرجى تثبيته",

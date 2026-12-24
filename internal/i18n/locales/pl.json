@@ -404,6 +404,8 @@
   "ollama_upstream_returned_status": "upstream serwer fabric zwrócił status %d",
   "ollama_warning_no_content": "Ostrzeżenie: nie odebrano zawartości z upstream serwera fabric",
   "ollama_warning_parse_variables": "Ostrzeżenie: nie udało się przetworzyć options.variables jako JSON: %v",
+  "olostep_search_help": "Wyszukaj w sieci przy użyciu Olostep i wyślij najlepsze strony do czatu jako Markdown",
+  "olostep_setup_description": "Olostep - do wyszukiwania w sieci i wysyłania pełnych stron do czatu (klucz: https://www.olostep.com/dashboard/api-keys)",
   "openai_api_base_url_not_configured": "bazowy URL API nie jest skonfigurowany dla dostawcy %s",
   "openai_audio_ffmpeg_failed": "ffmpeg nie powiodło się: %v: %s",
   "openai_audio_ffmpeg_not_found_install": "nie znaleziono ffmpeg: zainstaluj je",

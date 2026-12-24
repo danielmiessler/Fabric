@@ -404,6 +404,8 @@
   "ollama_upstream_returned_status": "yukarı akış Fabric sunucusu %d durum kodunu döndürdü",
   "ollama_warning_no_content": "Uyarı: yukarı akış Fabric sunucusundan içerik alınamadı",
   "ollama_warning_parse_variables": "Uyarı: options.variables JSON olarak ayrıştırılamadı: %v",
+  "olostep_search_help": "Olostep kullanarak web'de ara ve en iyi sayfaları Markdown olarak sohbete gönder",
+  "olostep_setup_description": "Olostep - web'de arama yapıp sayfaların tamamını sohbete göndermek için (anahtar: https://www.olostep.com/dashboard/api-keys)",
   "openai_api_base_url_not_configured": "API temel URL'si %s sağlayıcısı için yapılandırılmamış",
   "openai_audio_ffmpeg_failed": "ffmpeg başarısız oldu: %v: %s",
   "openai_audio_ffmpeg_not_found_install": "ffmpeg bulunamadı: lütfen yükleyin",

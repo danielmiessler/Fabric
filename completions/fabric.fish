@@ -119,6 +119,8 @@ function __fabric_register_completions
         complete -c $cmd -l contextdev_search -x -d "Search the web using Context.dev and return relevant passages"
         complete -c $cmd -l tinyfish_search -x -d "Search the web using TinyFish and send the top results to chat"
         complete -c $cmd -l perplexity_search -x -d "Search with Perplexity and print the results or send them to chat"
+        complete -c $cmd -l exa_search -x -d "Search the web using Exa and return relevant passages"
+        complete -c $cmd -l olostep_search -x -d "Search the web using Olostep and send the top pages to chat as Markdown"
         complete -c $cmd -l keenable_search -x -d "Search the web using Keenable (no API key required) and send the results to chat"
         complete -c $cmd -s e -l seed -x -d "Seed to be used for LMM generation"
         complete -c $cmd -l address -x -d "The address to bind the REST API (default: :8080)"

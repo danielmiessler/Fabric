@@ -67,6 +67,8 @@ var flagDescriptionMap = map[string]string{
 	"contextdev_search":          "contextdev_search_help",
 	"tinyfish_search":            "tinyfish_search_help",
 	"perplexity_search":          "perplexity_search_help",
+	"exa_search":                 "exa_search_help",
+	"olostep_search":             "olostep_search_help",
 	"keenable_search":            "keenable_search_help",
 	"seed":                       "seed_for_lmm_generation",
 	"wipecontext":                "wipe_context",

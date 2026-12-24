@@ -80,6 +80,8 @@ type Flags struct {
 	ContextDevSearch                string               `long:"contextdev_search" description:"Search the web using Context.dev and return relevant passages"`
 	TinyFishSearch                  string               `long:"tinyfish_search" description:"Search the web using TinyFish and send the top results to chat"`
 	PerplexitySearch                string               `long:"perplexity_search" description:"Search with Perplexity and print the results or send them to chat"`
+	ExaSearch                       string               `long:"exa_search" description:"Search the web using Exa and return relevant passages"`
+	OlostepSearch                   string               `long:"olostep_search" description:"Search the web using Olostep and send the top pages to chat as Markdown"`
 	KeenableSearch                  string               `long:"keenable_search" description:"Search the web using Keenable (no API key required) and send the results to chat"`
 	Seed                            int                  `short:"e" long:"seed" yaml:"seed" description:"Seed to be used for LMM generation"`
 	WipeContext                     string               `short:"w" long:"wipecontext" description:"Wipe context"`
@@ -531,7 +533,7 @@ func (o *Flags) IsChatRequest() (ret bool) {
 // isSearchOnly reports whether the run only prints the results of a search tool.
 func (o *Flags) isSearchOnly() bool {
 	return !o.IsChatRequest() && strings.TrimSpace(o.SerplySearch+o.FirecrawlSearch+o.ParallelSearch+o.SearchApiSearch+
-		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch+o.TinyFishSearch+o.PerplexitySearch) != ""
+		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch+o.TinyFishSearch+o.PerplexitySearch+o.ExaSearch+o.OlostepSearch) != ""
 }
 
 func (o *Flags) WriteOutput(message string) (err error) {

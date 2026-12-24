@@ -197,7 +197,10 @@ func TestConvertMessagesRoles(t *testing.T) {
 		{Role: chat.ChatMessageRoleSystem, Content: "system"},
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(context.Background(), msgs)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	expected := []string{"user", "model", "user"}
 

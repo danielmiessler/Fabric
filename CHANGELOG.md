@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.632 (2026-12-22)
+
+### PR [#2442](https://github.com/danielmiessler/Fabric/pull/2442) by [pcaarvalho](https://github.com/pcaarvalho): fix(core): report an empty streamed reply as an error
+
+- Fix(core): report an empty streamed reply as an error
+Without --stream, a reply with no text fails with "empty response". With
+--stream, most vendors send a final newline, so the reply was "\n", the
+check did not match, and Fabric printed a blank line and exited with 0.
+A named session also kept the blank reply.
+Ignore surrounding whitespace in the check, so both modes fail the same way.
+
 ## v1.4.631 (2026-12-24)
 
 ### PR [#2454](https://github.com/danielmiessler/Fabric/pull/2454) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add Xindu provider

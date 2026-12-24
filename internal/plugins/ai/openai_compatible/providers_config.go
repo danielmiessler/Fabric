@@ -428,6 +428,7 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Flatkey",
 		BaseURL:             "https://router.flatkey.ai/v1",
 		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"Fluence": {
 		Name:                "Fluence",

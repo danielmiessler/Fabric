@@ -371,6 +371,7 @@ Fabric 支持广泛的 AI 供应商：
 - Apple Foundation Models（本地，macOS 27 或更高版本：运行一次 `sudo fm license`，然后运行 `fm serve --port 1976`；无需 API 密钥；在 `fabric -S` 中选择一次即可启用）
 - Atlara
 - AtlasCloud
+- BeatAPI
 - BF16
 - Brocoding
 - BullModel
@@ -386,6 +387,7 @@ Fabric 支持广泛的 AI 供应商：
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay
@@ -415,6 +417,7 @@ Fabric 支持广泛的 AI 供应商：
 - Requesty
 - RuAPI
 - Scrokroad
+- Sidehop
 - SiliconCloud
 - Straitly
 - Synap

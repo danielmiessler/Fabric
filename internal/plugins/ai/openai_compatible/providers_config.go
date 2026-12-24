@@ -316,6 +316,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://atmorouter.dev/v1",
 		ImplementsResponses: false,
 	},
+	"BeatAPI": {
+		Name:                "BeatAPI",
+		BaseURL:             "https://api.beatapi.io/v1",
+		ImplementsResponses: false,
+	},
 	"ByteDance Ark": {
 		Name:                "ByteDance Ark",
 		BaseURL:             "https://ark.cn-beijing.volces.com/api/v3",
@@ -404,6 +409,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"GMI Cloud": {
 		Name:                "GMI Cloud",
 		BaseURL:             "https://api.gmi-serving.com/v1",
+		ImplementsResponses: false,
+	},
+	"Guts Verse": {
+		Name:                "Guts Verse",
+		BaseURL:             "https://api.gutsverse.com/v1",
 		ImplementsResponses: false,
 	},
 	"Hopscotch": {
@@ -604,6 +614,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"Scrokroad": {
 		Name:                "Scrokroad",
 		BaseURL:             "https://api.scrokroad.com/v1",
+		ImplementsResponses: false,
+	},
+	"Sidehop": {
+		Name:                "Sidehop",
+		BaseURL:             "https://api.sidehop.com/v1",
 		ImplementsResponses: false,
 	},
 	"SiliconCloud": {

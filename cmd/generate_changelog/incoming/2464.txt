@@ -1,0 +1,4 @@
+### PR [#2464](https://github.com/danielmiessler/Fabric/pull/2464) by [socaseinpoint](https://github.com/socaseinpoint): fix(gemini): send attachments to the model
+
+- Send attachments (`-a`) to Gemini models on the `Gemini` and `VertexAI` vendors, with and without `--stream`; before, they were dropped without an error.
+- Stop with an error when an attachment cannot be read.

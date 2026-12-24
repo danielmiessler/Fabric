@@ -352,6 +352,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Requesty
 - RuAPI
 - Scrokroad
+- Sidehop
 - SiliconCloud
 - Straitly
 - Synap

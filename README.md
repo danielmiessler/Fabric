@@ -421,6 +421,7 @@ Fabric supports a wide range of AI providers:
 - Requesty
 - RuAPI
 - Scrokroad
+- Sidehop
 - SiliconCloud
 - StandardCompute
 - Straitly

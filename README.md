@@ -790,6 +790,7 @@ Application Options:
       --contextdev_search=          Search the web using Context.dev and return relevant passages
       --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
       --perplexity_search=          Search with Perplexity and print the results or send them to chat
+      --exa_search=                 Search the web using Exa (requires EXA_API_KEY) and return relevant passages
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context
@@ -894,6 +895,19 @@ for details.
 
 Set `TINYFISH_API_KEY` in the environment, in the Fabric `.env` file, or
 with `fabric --setup`. You can get a key at [TinyFish](https://www.tinyfish.ai).
+
+### Optional Exa web search
+
+Get an [Exa API key](https://dashboard.exa.ai/api-keys?utm_source=fabric&utm_medium=github&utm_campaign=oss_integrations) and set `EXA_API_KEY` in
+your environment or configure Exa with `fabric --setup`.
+
+```bash
+# Print source URLs and relevant passages without a model
+fabric --exa_search "Recent advances in AI agents"
+
+# Summarize the results with your configured model
+fabric --exa_search "Recent advances in AI agents" -p summarize
+```
 
 ### Dry Run Mode
 

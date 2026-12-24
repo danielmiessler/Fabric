@@ -484,3 +484,15 @@ func TestInteractivePerplexitySearchSetup(t *testing.T) {
 	require.Equal(t, "search-key", reloaded.Perplexity.ApiKey.Value)
 	require.Equal(t, "chat-key", os.Getenv("PERPLEXITY_API_KEY"))
 }
+
+func TestConfigureReadsExaAPIKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("EXA_API_KEY", "")
+	registry, err := NewPluginRegistry(fsdb.NewDb(t.TempDir()))
+	require.NoError(t, err)
+	require.False(t, registry.Exa.IsConfigured())
+
+	t.Setenv("EXA_API_KEY", "k")
+	require.NoError(t, registry.Configure())
+	require.True(t, registry.Exa.IsConfigured())
+}

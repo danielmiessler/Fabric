@@ -135,6 +135,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 		{currentFlags.ContextDevSearch, registry.ContextDev},
 		{currentFlags.TinyFishSearch, registry.TinyFish},
 		{currentFlags.PerplexitySearch, registry.Perplexity},
+		{currentFlags.ExaSearch, registry.Exa},
 		{currentFlags.KeenableSearch, registry.Keenable},
 	} {
 		if strings.TrimSpace(tool.query) == "" {

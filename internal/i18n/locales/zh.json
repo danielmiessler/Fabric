@@ -193,6 +193,8 @@
   "error_reading_piped_message": "从 stdin 读取管道消息时出错：%w",
   "error_writing_audio_data": "写入音频数据到文件时出错：%v",
   "error_writing_to_file": "写入文件时出错：%v",
+  "exa_search_help": "使用 Exa 搜索网页并返回相关段落",
+  "exa_setup_description": "Exa 网页搜索（在 https://dashboard.exa.ai/api-keys?utm_source=fabric&utm_medium=cli&utm_campaign=oss_integrations 获取密钥）",
   "extension_cmd_template_required": "操作 %s 需要命令模板",
   "extension_command_template_label": "      命令模板：%s\n",
   "extension_config_hash_mismatch": "%s 的配置文件哈希不匹配",

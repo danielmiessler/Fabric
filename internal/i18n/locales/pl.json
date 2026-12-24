@@ -193,6 +193,8 @@
   "error_reading_piped_message": "błąd podczas odczytu wiadomości przesyłanej potokiem ze stdin: %w",
   "error_writing_audio_data": "błąd podczas zapisywania danych audio do pliku: %v",
   "error_writing_to_file": "błąd podczas zapisywania do pliku: %v",
+  "exa_search_help": "Wyszukaj w sieci za pomocą Exa i zwróć odpowiednie fragmenty",
+  "exa_setup_description": "Wyszukiwanie w sieci Exa (klucz: https://dashboard.exa.ai/api-keys?utm_source=fabric&utm_medium=cli&utm_campaign=oss_integrations)",
   "extension_cmd_template_required": "szablon polecenia jest wymagany dla operacji %s",
   "extension_command_template_label": "      Szablon polecenia: %s\n",
   "extension_config_hash_mismatch": "niezgodność sumy kontrolnej pliku konfiguracyjnego dla %s",

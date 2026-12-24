@@ -1,4 +1,0 @@
-### PR [#2446](https://github.com/danielmiessler/Fabric/pull/2446) by [avirenusurya](https://github.com/avirenusurya): fix(domain): keep backslashes intact when parsing file changes
-
-- Fixed `create_coding_feature` writing no files, or files with an extra backslash, when the content has backslashes such as PHP namespaces or Windows paths.
-- `ParseFileChanges` now parses valid JSON as received, and the repair step for invalid JSON keeps `\\` pairs intact.

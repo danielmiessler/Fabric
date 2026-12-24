@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.628 (2026-12-24)
+
+### PR [#2446](https://github.com/danielmiessler/Fabric/pull/2446) by [avirenusurya](https://github.com/avirenusurya): fix(domain): keep backslashes intact when parsing file changes
+
+- Fixed `create_coding_feature` writing no files, or files with an extra backslash, when the content has backslashes such as PHP namespaces or Windows paths.
+- `ParseFileChanges` now parses valid JSON as received, and the repair step for invalid JSON keeps `\\` pairs intact.
+
+### PR [#2449](https://github.com/danielmiessler/Fabric/pull/2449) by [homer-fish](https://github.com/homer-fish): docs: add Optional TinyFish web search section to README
+
+- Docs: add Optional TinyFish web search section to README
+
 ## v1.4.627 (2026-12-24)
 
 ### PR [#2451](https://github.com/danielmiessler/Fabric/pull/2451) by [ksylvan](https://github.com/ksylvan): feat(providers): add Guts Verse, Sidehop, and BeatAPI OpenAI-compatible providers

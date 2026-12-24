@@ -1,3 +1,0 @@
-### PR [#2449](https://github.com/danielmiessler/Fabric/pull/2449) by [homer-fish](https://github.com/homer-fish): docs: add Optional TinyFish web search section to README
-
-- Docs: add Optional TinyFish web search section to README

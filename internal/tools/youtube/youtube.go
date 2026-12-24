@@ -197,13 +197,19 @@ func (o *YouTube) GrabTranscriptWithTimestampsWithArgs(videoId string, language 
 	})
 }
 
+// detectError looks for a rate limit or a login request in the yt-dlp output.
+// Progress lines start with a "[youtube]" or "[download]" tag and can contain
+// the video ID, the title or a file size, so it does not search them.
 func detectError(ytOutput io.Reader) error {
 	scanner := bufio.NewScanner(ytOutput)
 	for scanner.Scan() {
 		curLine := scanner.Text()
 		debuglog.Debug(debuglog.Trace, "%s\n", curLine)
+		if strings.HasPrefix(strings.TrimSpace(curLine), "[") {
+			continue
+		}
 		errorMessages := map[string]string{
-			"429":                                 i18n.T("youtube_rate_limit_exceeded"),
+			"HTTP Error 429":                      i18n.T("youtube_rate_limit_exceeded"),
 			"Too Many Requests":                   i18n.T("youtube_rate_limit_exceeded"),
 			"Sign in to confirm you're not a bot": i18n.T("youtube_auth_required_bot_detection"),
 			"Use --cookies-from-browser":          i18n.T("youtube_auth_required_bot_detection"),

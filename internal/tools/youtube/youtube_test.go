@@ -3,6 +3,8 @@ package youtube
 import (
 	"strings"
 	"testing"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
 func TestParseSeconds(t *testing.T) {
@@ -183,6 +185,36 @@ func TestYtDlpLangArgs(t *testing.T) {
 			got := ytDlpLangArgs(tt.language, tt.userArgs)
 			if strings.Join(got, " ") != strings.Join(tt.want, " ") {
 				t.Errorf("ytDlpLangArgs(%q, %v) = %v, want %v", tt.language, tt.userArgs, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDetectError(t *testing.T) {
+	rateLimit := i18n.T("youtube_rate_limit_exceeded")
+	botDetection := i18n.T("youtube_auth_required_bot_detection")
+
+	tests := []struct {
+		name   string
+		output string
+		want   string
+	}{
+		{"video ID with 429", "[youtube] a429bcdefgh: Downloading webpage", ""},
+		{"video ID with 429 in a warning", "WARNING: [youtube] a429bcdefgh: Some formats may be missing", ""},
+		{"title with the error text", "[info] Writing video subtitles to: /tmp/HTTP Error 429 Too Many Requests.en.vtt", ""},
+		{"file size with 429", "\r[download]  429.00KiB at    2.71MiB/s (00:00:00)", ""},
+		{"rate limit", "[youtube] abcdefghijk: Downloading webpage\nERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests", rateLimit},
+		{"bot detection", "ERROR: [youtube] abcdefghijk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.", botDetection},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ""
+			if err := detectError(strings.NewReader(tt.output)); err != nil {
+				got = err.Error()
+			}
+			if got != tt.want {
+				t.Errorf("detectError() = %q, want %q", got, tt.want)
 			}
 		})
 	}

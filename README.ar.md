@@ -317,6 +317,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud

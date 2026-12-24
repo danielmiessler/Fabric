@@ -884,6 +884,16 @@ manager at runtime.
 If you display search results on a web page, sanitize the rendered HTML and
 allow only HTTP and HTTPS links.
 
+### Optional TinyFish web search
+
+Use `fabric --tinyfish_search "golang generics tutorial"` to print the top
+search results without an inference provider. Add `-p summarize` to send the
+results to a configured model. See the [TinyFish API docs](https://docs.tinyfish.ai)
+for details.
+
+Set `TINYFISH_API_KEY` in the environment, in the Fabric `.env` file, or
+with `fabric --setup`. You can get a key at [TinyFish](https://www.tinyfish.ai).
+
 ### Dry Run Mode
 
 Use `--dry-run` to preview what would be sent to the AI model without making an API call:

@@ -665,8 +665,9 @@ var ProviderMap = map[string]ProviderConfig{
 	},
 	"Scenepond": {
 		Name:                "Scenepond",
-		BaseURL:             "https://api.scenepond.ai/v1",
+		BaseURL:             "https://open.scenepond.ai/v1",
 		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"Scrokroad": {
 		Name:                "Scrokroad",

@@ -663,6 +663,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.runcrate.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Scenepond": {
+		Name:                "Scenepond",
+		BaseURL:             "https://open.scenepond.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Scrokroad": {
 		Name:                "Scrokroad",
 		BaseURL:             "https://api.scrokroad.com/v1",

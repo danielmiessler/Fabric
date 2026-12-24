@@ -15,6 +15,7 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins/ai/dryrun"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 )
@@ -509,6 +510,58 @@ func TestChatter_Send_StreamingSuccessfulAggregation(t *testing.T) {
 
 	if assistantMessage.Content != expectedMessage {
 		t.Errorf("Expected aggregated message %q, got %q", expectedMessage, assistantMessage.Content)
+	}
+}
+
+// TestChatter_Send_EmptyReplyIsAnError checks that a reply with no text fails in both modes.
+// Most vendors end a stream with a newline, so the empty reply of a stream is not "".
+func TestChatter_Send_EmptyReplyIsAnError(t *testing.T) {
+	newline := domain.StreamUpdate{Type: domain.StreamTypeContent, Content: "\n"}
+	usage := domain.StreamUpdate{Type: domain.StreamTypeUsage, Usage: &domain.UsageMetadata{InputTokens: 11, TotalTokens: 11}}
+	tests := []struct {
+		name   string
+		stream bool
+		chunks []domain.StreamUpdate
+	}{
+		{name: "no stream", stream: false},
+		{name: "stream without content", stream: true, chunks: []domain.StreamUpdate{usage}},
+		{name: "stream with only the final newline", stream: true, chunks: []domain.StreamUpdate{usage, newline}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := fsdb.NewDb(t.TempDir())
+			if err := db.Sessions.Configure(); err != nil {
+				t.Fatalf("configure: %v", err)
+			}
+			chatter := &Chatter{
+				db:     db,
+				Stream: tt.stream,
+				model:  "test-model",
+				vendor: &mockVendor{
+					streamChunks: tt.chunks,
+					sendFunc: func(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+						return "", nil
+					},
+				},
+			}
+			request := &domain.ChatRequest{
+				SessionName: "empty",
+				Message:     &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "test message"},
+			}
+
+			session, err := chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model", Quiet: true})
+
+			if err == nil || err.Error() != i18n.T("chatter_error_empty_response") {
+				t.Errorf("Expected the empty response error, got: %v", err)
+			}
+			if session != nil {
+				t.Errorf("Expected no session, got %v", session)
+			}
+			if db.Sessions.Exists("empty") {
+				t.Error("Expected the session with an empty reply not to be saved")
+			}
+		})
 	}
 }
 

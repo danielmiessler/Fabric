@@ -1,0 +1,7 @@
+### PR [#2460](https://github.com/danielmiessler/Fabric/pull/2460) by [Neaj-Morshad-101](https://github.com/Neaj-Morshad-101): fix(lmstudio): return errors sent inside the response stream
+
+- Fix(lmstudio): return errors sent inside the response stream
+LM Studio can answer a streaming request with status 200 and then report
+a failure, such as a prompt that does not fit the context length, in an
+"error" event. SendStream skipped that line, so Fabric printed "empty
+response", or exited with 0 and kept a truncated reply as complete.

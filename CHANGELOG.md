@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.633 (2026-12-24)
+
+### PR [#2455](https://github.com/danielmiessler/Fabric/pull/2455) by [vermakhushboo](https://github.com/vermakhushboo), [Olostep-devs](https://github.com/Olostep-devs) and [ksylvan](https://github.com/ksylvan): feat: add Exa and Olostep web search (--exa_search, --olostep_search)
+
+- Added `--exa_search` (Exa, `EXA_API_KEY`) to search the web and return relevant passages from each page.
+- Added `--olostep_search` (Olostep, `OLOSTEP_API_KEY`) to search the web and return the full Markdown of the top pages.
+- Added `searchutil.DoLimit` and `searchutil.Section`, so both tools share the redirect-blocking client, bounded reads and result formatting.
+
 ## v1.4.632 (2026-12-22)
 
 ### PR [#2442](https://github.com/danielmiessler/Fabric/pull/2442) by [pcaarvalho](https://github.com/pcaarvalho): fix(core): report an empty streamed reply as an error

@@ -743,6 +743,14 @@ var ProviderMap = map[string]ProviderConfig{
 		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
+	// Xindu lists only the models of the active key's group. KeyScopedModels
+	// keeps that list out of the URL-keyed model cache.
+	"Xindu": {
+		Name:                "Xindu",
+		BaseURL:             "https://xindu.xyz/v1",
+		ImplementsResponses: true,
+		KeyScopedModels:     true,
+	},
 	"Y-API": {
 		Name:                "Y-API",
 		BaseURL:             "https://api.y-api.bestvirtualgoods.com/v1",

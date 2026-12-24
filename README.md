@@ -436,6 +436,7 @@ Fabric supports a wide range of AI providers:
 - Vuto
 - Wiro
 - WorldRouter
+- Xindu (Responses API, select a model available to your key group)
 - Y-API
 - Z AI
 

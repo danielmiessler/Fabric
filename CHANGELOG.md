@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.631 (2026-12-24)
+
+### PR [#2454](https://github.com/danielmiessler/Fabric/pull/2454) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add Xindu provider
+
+- Added the Xindu provider (`https://xindu.xyz/v1`, `XINDU_API_KEY`) as an opt-in Responses API provider.
+- Listed the new Xindu provider in the project READMEs.
+- Opted Xindu into key-scoped model discovery, so each key group sees only its own models.
+
 ## v1.4.630 (2026-12-24)
 
 ### PR [#2453](https://github.com/danielmiessler/Fabric/pull/2453) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add key-scoped model discovery and refuse redirects on direct /models fetch

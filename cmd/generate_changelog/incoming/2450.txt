@@ -1,3 +1,0 @@
-### PR [#2450](https://github.com/danielmiessler/Fabric/pull/2450) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): do not report a rate limit when the title or ID contains 429
-
-- Fix(youtube): do not report a rate limit when the title or ID contains 429

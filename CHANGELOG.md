@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.626 (2026-12-24)
+
+### PR [#2450](https://github.com/danielmiessler/Fabric/pull/2450) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): do not report a rate limit when the title or ID contains 429
+
+- Fix(youtube): do not report a rate limit when the title or ID contains 429
+
 ## v1.4.625 (2026-12-23)
 
 ### PR [#2426](https://github.com/danielmiessler/Fabric/pull/2426) by [andrewmadson-pplx](https://github.com/andrewmadson-pplx) and [ksylvan](https://github.com/ksylvan): feat: add Perplexity web search via --perplexity_search flag

@@ -84,7 +84,7 @@ func NewYouTube() (ret *YouTube) {
 
 	ret.ApiKey = ret.AddSetupQuestion("API key", false)
 	ret.Tapline = tapline.NewClient()
-	ret.normalizeRegex = regexp.MustCompile(`[^a-zA-Z0-9]+`)
+	ret.normalizeRegex = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)
 
 	return
 }
@@ -781,9 +781,17 @@ func (o *YouTube) FetchAndPrintPlaylist(playlistID string) (err error) {
 	return
 }
 
-func (o *YouTube) normalizeFileName(name string) string {
-	return o.normalizeRegex.ReplaceAllString(name, "_")
+// maxFileNameBytes leaves space for an extension in the 255 bytes that most file systems permit.
+const maxFileNameBytes = 240
 
+// normalizeFileName keeps the letters, marks and numbers of all scripts and replaces other text with "_".
+// It cuts a long name between two characters: a title of 100 Chinese characters has 300 bytes.
+func (o *YouTube) normalizeFileName(name string) string {
+	ret := o.normalizeRegex.ReplaceAllString(name, "_")
+	if len(ret) > maxFileNameBytes {
+		ret = strings.ToValidUTF8(ret[:maxFileNameBytes], "")
+	}
+	return ret
 }
 
 // findVTTFilesWithFallback returns one VTT file from dir. When requestedLanguage

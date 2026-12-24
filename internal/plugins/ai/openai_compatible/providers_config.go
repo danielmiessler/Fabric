@@ -496,6 +496,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.groq.com/openai/v1",
 		ImplementsResponses: false,
 	},
+	"Kitool": {
+		Name:                "Kitool",
+		BaseURL:             "https://kitool.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
 	"Kunavo": {
 		Name:                "Kunavo",
 		BaseURL:             "https://api.kunavo.com/v1",

@@ -587,6 +587,41 @@ func TestXinduModelsAreKeyScoped(t *testing.T) {
 	assert.Empty(t, models, "a 401 must not fall back to the cached list")
 }
 
+func TestKitoolUsesActiveKeyForModelDiscovery(t *testing.T) {
+	cfg, ok := GetProviderByName("Kitool")
+	if !ok {
+		t.Fatal("missing Kitool provider")
+	}
+	assert.Equal(t, "https://kitool.ai/v1", cfg.BaseURL)
+	assert.False(t, cfg.ImplementsResponses)
+	assert.True(t, cfg.KeyScopedModels)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer key-a":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-a"}]}`)
+		case "Bearer key-b":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-b"}]}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer server.Close()
+	t.Setenv("KITOOL_API_BASE_URL", server.URL+"/v1")
+	for _, suffix := range []string{"a", "b"} {
+		t.Setenv("KITOOL_API_KEY", "key-"+suffix)
+		client := NewClient(cfg)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		ids, err := client.ListModels(context.Background())
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"model-" + suffix}, ids)
+	}
+}
+
 func TestKunavoChatModels(t *testing.T) {
 	cfg, ok := GetProviderByName("Kunavo")
 	if !ok {

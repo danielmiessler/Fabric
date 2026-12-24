@@ -366,6 +366,8 @@ func TestSetupQuestion_Ask_MasksSensitiveValue(t *testing.T) {
 	assert.NotContains(t, out, "sk-synthetic-secret-1234")
 	assert.Contains(t, out, MaskedValue)
 	assert.Equal(t, "sk-synthetic-secret-1234", setting.Value)
+	// A later Configure reads the env var, so it must hold the saved key, not the mask.
+	assert.Equal(t, "sk-synthetic-secret-1234", os.Getenv(setting.EnvVariable))
 }
 
 func TestSetting_Print_MasksSensitiveValue(t *testing.T) {

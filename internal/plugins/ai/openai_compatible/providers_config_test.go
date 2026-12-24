@@ -491,13 +491,22 @@ func TestListModelsWithModelsURLHonorsContextCancellation(t *testing.T) {
 // Two keys at the same URL can see different models. A key-scoped provider
 // must not read or write the shared model cache, which uses only the URL.
 func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
-	for _, name := range []string{"Flatkey", "Xindu"} {
-		t.Run(name, func(t *testing.T) {
-			cfg, ok := GetProviderByName(name)
+	for _, tc := range []struct {
+		name, baseURL string
+		responses     bool
+	}{
+		{"Flatkey", "https://router.flatkey.ai/v1", false},
+		{"Kitool", "https://kitool.ai/v1", false},
+		{"Xindu", "https://xindu.xyz/v1", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, ok := GetProviderByName(tc.name)
 			if !ok || !cfg.KeyScopedModels {
-				t.Fatalf("expected a key-scoped provider: %s", name)
+				t.Fatalf("expected a key-scoped provider: %s", tc.name)
 			}
-			checkKeyScopedModels(t, cfg, strings.ToUpper(name))
+			assert.Equal(t, tc.baseURL, cfg.BaseURL)
+			assert.Equal(t, tc.responses, cfg.ImplementsResponses)
+			checkKeyScopedModels(t, cfg, strings.ToUpper(tc.name))
 		})
 	}
 }
@@ -507,12 +516,15 @@ func checkKeyScopedModels(t *testing.T, cfg ProviderConfig, prefix string) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Header.Get("Authorization") {
 		case "Bearer key-a":
 			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-a"}]}`)
 		case "Bearer key-b":
 			fmt.Fprint(w, `{"object":"list","data":[]}`)
+		case "Bearer key-c":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-c"}]}`)
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
 			fmt.Fprint(w, `{"error":{"message":"invalid key"}}`)
@@ -548,6 +560,9 @@ func checkKeyScopedModels(t *testing.T, cfg ProviderConfig, prefix string) {
 	assert.NoError(t, err)
 	assert.NotEmpty(t, cached, "setup: shared cache should hold the key-a list")
 
+	models, err = list("key-c")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"model-c"}, models, "other key must not get the cached list")
 	models, err = list("key-b")
 	assert.NoError(t, err)
 	assert.Empty(t, models, "empty list must not fall back to the cache")

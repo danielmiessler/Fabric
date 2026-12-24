@@ -20,6 +20,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"os"
@@ -332,7 +333,7 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 			isCueIdentifier(lines, i) {
 			continue
 		}
-		line = removeVTTTags(line)
+		line = cleanVTTText(line)
 		if line != "" {
 			if _, exists := seenSegments[line]; !exists {
 				textBuilder.WriteString(line)
@@ -386,7 +387,7 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 		}
 
 		if line != "" {
-			cleanText := removeVTTTags(line)
+			cleanText := cleanVTTText(line)
 			if cleanText != "" && currentTimestamp != "" {
 				shouldInclude := true
 				if lastTimestamp, exists := seenSegments[cleanText]; exists {
@@ -428,8 +429,11 @@ func isCueIdentifier(lines []string, i int) bool {
 	return isTimeStamp(strings.TrimSpace(lines[i])) && i+1 < len(lines) && strings.Contains(lines[i+1], "-->")
 }
 
-func removeVTTTags(s string) string {
-	return vttTagRegex.ReplaceAllString(s, "")
+// cleanVTTText removes the tags from a caption line and decodes its character
+// references, such as the "&gt;&gt;" YouTube writes when the speaker changes.
+func cleanVTTText(s string) string {
+	s = html.UnescapeString(vttTagRegex.ReplaceAllString(s, ""))
+	return strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))
 }
 
 // shouldIncludeRepeat reports whether at least TimeGapForRepeats seconds

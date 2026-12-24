@@ -384,6 +384,7 @@ Fabric supports a wide range of AI providers:
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud

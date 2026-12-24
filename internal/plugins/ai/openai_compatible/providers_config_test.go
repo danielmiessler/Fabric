@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -270,6 +271,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Flatkey",
+			provider: "Flatkey",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Fluence",
 			provider: "Fluence",
 			exists:   true,
@@ -485,16 +491,40 @@ func TestListModelsWithModelsURLHonorsContextCancellation(t *testing.T) {
 // Two keys at the same URL can see different models. A key-scoped provider
 // must not read or write the shared model cache, which uses only the URL.
 func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
+	for _, tc := range []struct {
+		name, baseURL string
+		responses     bool
+	}{
+		{"Flatkey", "https://router.flatkey.ai/v1", false},
+		{"Kitool", "https://kitool.ai/v1", false},
+		{"Xindu", "https://xindu.xyz/v1", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, ok := GetProviderByName(tc.name)
+			if !ok || !cfg.KeyScopedModels {
+				t.Fatalf("expected a key-scoped provider: %s", tc.name)
+			}
+			assert.Equal(t, tc.baseURL, cfg.BaseURL)
+			assert.Equal(t, tc.responses, cfg.ImplementsResponses)
+			checkKeyScopedModels(t, cfg, strings.ToUpper(tc.name))
+		})
+	}
+}
+
+func checkKeyScopedModels(t *testing.T, cfg ProviderConfig, prefix string) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Header.Get("Authorization") {
 		case "Bearer key-a":
 			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-a"}]}`)
 		case "Bearer key-b":
 			fmt.Fprint(w, `{"object":"list","data":[]}`)
+		case "Bearer key-c":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-c"}]}`)
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
 			fmt.Fprint(w, `{"error":{"message":"invalid key"}}`)
@@ -502,12 +532,13 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := ProviderConfig{Name: "KeyScoped", BaseURL: server.URL + "/v1", KeyScopedModels: true}
+	cfg.BaseURL = server.URL + "/v1"
+	t.Setenv(prefix+"_API_BASE_URL", cfg.BaseURL)
 	_, err := NewClient(cfg).ListModels(context.Background())
 	assert.Error(t, err, "client without Configure")
 
 	list := func(key string) ([]string, error) {
-		t.Setenv("KEYSCOPED_API_KEY", key)
+		t.Setenv(prefix+"_API_KEY", key)
 		client := NewClient(cfg)
 		if err := client.Configure(); err != nil {
 			t.Fatal(err)
@@ -517,109 +548,27 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 	models, err := list("key-a")
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"model-a"}, models)
-	cached, _ := os.ReadDir(filepath.Join(home, ".config", "fabric", "cache", "models"))
+	cacheDir := filepath.Join(home, ".config", "fabric", "cache", "models")
+	cached, _ := os.ReadDir(cacheDir)
 	assert.Empty(t, cached, "key-scoped list written to the shared cache")
 
 	// Put the key-a list in the shared cache, as a provider without the flag does.
 	_, err = openai.FetchModelsDirectly(context.Background(), cfg.BaseURL, "key-a", cfg.Name, nil)
 	assert.NoError(t, err)
 
+	cached, err = os.ReadDir(cacheDir)
+	assert.NoError(t, err)
+	assert.NotEmpty(t, cached, "setup: shared cache should hold the key-a list")
+
+	models, err = list("key-c")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"model-c"}, models, "other key must not get the cached list")
 	models, err = list("key-b")
 	assert.NoError(t, err)
 	assert.Empty(t, models, "empty list must not fall back to the cache")
 	models, err = list("bad-key")
 	assert.Error(t, err)
 	assert.Empty(t, models, "error must not fall back to the cache")
-}
-
-// Xindu runs Sub2API, where each key group sees its own models. A stale list
-// for another key must not reach Xindu through the shared cache.
-func TestXinduModelsAreKeyScoped(t *testing.T) {
-	cfg, ok := GetProviderByName("Xindu")
-	if !ok {
-		t.Fatal("missing Xindu provider")
-	}
-	assert.True(t, cfg.KeyScopedModels)
-
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.Header.Get("Authorization") {
-		case "Bearer group-a-key":
-			fmt.Fprint(w, `{"object":"list","data":[{"id":"group-a/model"}]}`)
-		case "Bearer group-b-key":
-			fmt.Fprint(w, `{"object":"list","data":[]}`)
-		default:
-			w.WriteHeader(http.StatusUnauthorized)
-			fmt.Fprint(w, `{"code":"API_KEY_REQUIRED","message":"API key is required"}`)
-		}
-	}))
-	defer server.Close()
-	cfg.BaseURL = server.URL + "/v1"
-
-	// Store a stale list under the same URL, as an unflagged client would.
-	_, err := openai.FetchModelsDirectly(context.Background(), cfg.BaseURL, "group-a-key", cfg.Name, nil)
-	assert.NoError(t, err)
-	stale := filepath.Join(home, ".config", "fabric", "cache", "models")
-	entries, _ := os.ReadDir(stale)
-	assert.NotEmpty(t, entries, "setup: shared cache should hold the group-a list")
-
-	list := func(key string) ([]string, error) {
-		t.Setenv("XINDU_API_KEY", key)
-		client := NewClient(cfg)
-		if err := client.Configure(); err != nil {
-			t.Fatal(err)
-		}
-		return client.ListModels(context.Background())
-	}
-	models, err := list("group-a-key")
-	assert.NoError(t, err)
-	assert.Equal(t, []string{"group-a/model"}, models)
-
-	models, err = list("group-b-key")
-	assert.NoError(t, err)
-	assert.Empty(t, models, "group-b must not receive the cached group-a list")
-
-	models, err = list("revoked-key")
-	assert.Error(t, err)
-	assert.Empty(t, models, "a 401 must not fall back to the cached list")
-}
-
-func TestKitoolUsesActiveKeyForModelDiscovery(t *testing.T) {
-	cfg, ok := GetProviderByName("Kitool")
-	if !ok {
-		t.Fatal("missing Kitool provider")
-	}
-	assert.Equal(t, "https://kitool.ai/v1", cfg.BaseURL)
-	assert.False(t, cfg.ImplementsResponses)
-	assert.True(t, cfg.KeyScopedModels)
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/v1/models", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		switch r.Header.Get("Authorization") {
-		case "Bearer key-a":
-			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-a"}]}`)
-		case "Bearer key-b":
-			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-b"}]}`)
-		default:
-			w.WriteHeader(http.StatusUnauthorized)
-		}
-	}))
-	defer server.Close()
-	t.Setenv("KITOOL_API_BASE_URL", server.URL+"/v1")
-	for _, suffix := range []string{"a", "b"} {
-		t.Setenv("KITOOL_API_KEY", "key-"+suffix)
-		client := NewClient(cfg)
-		if err := client.Configure(); err != nil {
-			t.Fatal(err)
-		}
-		ids, err := client.ListModels(context.Background())
-		assert.NoError(t, err)
-		assert.Equal(t, []string{"model-" + suffix}, ids)
-	}
 }
 
 func TestKunavoChatModels(t *testing.T) {

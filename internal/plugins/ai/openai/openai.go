@@ -155,7 +155,8 @@ func (o *Client) configure() (ret error) {
 
 	// httpClient serves the direct /models fetch, which bypasses the SDK.
 	o.httpClient = &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:       10 * time.Second,
+		CheckRedirect: refuseRedirect,
 	}
 	return
 }

@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
+	"github.com/danielmiessler/fabric/internal/plugins/ai/openai"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -473,6 +475,56 @@ func TestListModelsWithModelsURLHonorsContextCancellation(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("ListModels ignored the cancelled context")
 	}
+}
+
+// Two keys at the same URL can see different models. A key-scoped provider
+// must not read or write the shared model cache, which uses only the URL.
+func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer key-a":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-a"}]}`)
+		case "Bearer key-b":
+			fmt.Fprint(w, `{"object":"list","data":[]}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			fmt.Fprint(w, `{"error":{"message":"invalid key"}}`)
+		}
+	}))
+	defer server.Close()
+
+	cfg := ProviderConfig{Name: "KeyScoped", BaseURL: server.URL + "/v1", KeyScopedModels: true}
+	_, err := NewClient(cfg).ListModels(context.Background())
+	assert.Error(t, err, "client without Configure")
+
+	list := func(key string) ([]string, error) {
+		t.Setenv("KEYSCOPED_API_KEY", key)
+		client := NewClient(cfg)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		return client.ListModels(context.Background())
+	}
+	models, err := list("key-a")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"model-a"}, models)
+	cached, _ := os.ReadDir(filepath.Join(home, ".config", "fabric", "cache", "models"))
+	assert.Empty(t, cached, "key-scoped list written to the shared cache")
+
+	// Put the key-a list in the shared cache, as a provider without the flag does.
+	_, err = openai.FetchModelsDirectly(context.Background(), cfg.BaseURL, "key-a", cfg.Name, nil)
+	assert.NoError(t, err)
+
+	models, err = list("key-b")
+	assert.NoError(t, err)
+	assert.Empty(t, models, "empty list must not fall back to the cache")
+	models, err = list("bad-key")
+	assert.Error(t, err)
+	assert.Empty(t, models, "error must not fall back to the cache")
 }
 
 func TestKunavoChatModels(t *testing.T) {

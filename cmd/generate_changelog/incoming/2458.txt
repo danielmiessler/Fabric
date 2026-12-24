@@ -1,0 +1,4 @@
+### PR [#2458](https://github.com/danielmiessler/Fabric/pull/2458) by [sweetyknight](https://github.com/sweetyknight): feat(providers): add Kitool with key-scoped model discovery
+
+- Added the Kitool provider with key-scoped model discovery.
+- Merged the main branch into `codex/kitool-provider` and consolidated shared key-scoped model tests.

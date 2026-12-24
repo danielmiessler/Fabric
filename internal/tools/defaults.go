@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/pkg/errors"
@@ -62,6 +63,8 @@ func (o *Defaults) Setup() (err error) {
 	} else {
 		o.Vendor.Value = vendorsModels.FindGroupsByItemFirst(o.Model.Value)
 	}
+	// SaveEnv removes the vendor from the .env file only if its env var is empty.
+	_ = os.Setenv(o.Vendor.EnvVariable, o.Vendor.Value)
 
 	vendorNames := vendorsModels.FindGroupsByItem(o.Model.Value)
 	if len(vendorNames) == 0 {

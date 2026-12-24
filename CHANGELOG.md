@@ -1,5 +1,205 @@
 # Changelog
 
+## v1.4.631 (2026-12-24)
+
+### PR [#2454](https://github.com/danielmiessler/Fabric/pull/2454) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add Xindu provider
+
+- Added the Xindu provider (`https://xindu.xyz/v1`, `XINDU_API_KEY`) as an opt-in Responses API provider.
+- Listed the new Xindu provider in the project READMEs.
+- Opted Xindu into key-scoped model discovery, so each key group sees only its own models.
+
+## v1.4.630 (2026-12-24)
+
+### PR [#2453](https://github.com/danielmiessler/Fabric/pull/2453) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add key-scoped model discovery and refuse redirects on direct /models fetch
+
+- Added an opt-in `KeyScopedModels` flag to `openai_compatible.ProviderConfig`, allowing flagged providers to list models through the SDK client using the active API key.
+- Ensured key-scoped providers bypass the URL-keyed model cache entirely, with no fallback on empty lists or errors.
+- Fixed unconfigured client handling so it returns a descriptive error instead of causing a nil-pointer panic.
+- Enabled key-scoped model discovery for 15 providers, including GrokAI, Mistral, Langdock, LiteLLM, Cheaper Inference, Synthorai, the New API gateways, and the LiteLLM gateways.
+- Hardened security by refusing HTTP redirects in the direct `/models` fetch clients, preventing API keys from being forwarded to another URL, with a new test pinning openai-go's cross-origin refusal behavior.
+
+## v1.4.629 (2026-12-24)
+
+### Direct commits
+
+- Fix(setup): keep saved secrets and .env entries across setup
+Bedrock setup masked saved credentials itself, and Enter wrote the mask
+to the environment. A later default-model choice then saved the mask.
+Remove Bedrock's own mask so the shared SetupQuestion prompt, which
+already hides secrets, handles it.
+SaveEnv now merges into the existing .env file instead of overwriting
+it, so entries it does not manage (FABRIC_API_KEY, FABRIC_CORS_ORIGINS,
+FABRIC_MODEL_*) survive fabric -U, --changeDefaultModel and --setup.
+An entry is removed only when its env var is empty, which is what a
+reset leaves behind.
+Default vendor/model and language resets now empty their env var so the
+merge removes the stale setting.
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+
+## v1.4.628 (2026-12-24)
+
+### PR [#2446](https://github.com/danielmiessler/Fabric/pull/2446) by [avirenusurya](https://github.com/avirenusurya): fix(domain): keep backslashes intact when parsing file changes
+
+- Fixed `create_coding_feature` writing no files, or files with an extra backslash, when the content has backslashes such as PHP namespaces or Windows paths.
+- `ParseFileChanges` now parses valid JSON as received, and the repair step for invalid JSON keeps `\\` pairs intact.
+
+### PR [#2449](https://github.com/danielmiessler/Fabric/pull/2449) by [homer-fish](https://github.com/homer-fish): docs: add Optional TinyFish web search section to README
+
+- Docs: add Optional TinyFish web search section to README
+
+## v1.4.627 (2026-12-24)
+
+### PR [#2451](https://github.com/danielmiessler/Fabric/pull/2451) by [ksylvan](https://github.com/ksylvan): feat(providers): add Guts Verse, Sidehop, and BeatAPI OpenAI-compatible providers
+
+- Added Guts Verse, Sidehop, and BeatAPI as OpenAI-compatible providers. Credit: [#2447](https://github.com/danielmiessler/Fabric/pull/2447) by [bynguts](https://github.com/bynguts), [#2440](https://github.com/danielmiessler/Fabric/pull/2440) by [hotairbag](https://github.com/hotairbag), and [#2437](https://github.com/danielmiessler/Fabric/pull/2437) by [erickkkyt](https://github.com/erickkkyt).
+- Added Sidehop to the provider lists in the README files.
+
+## v1.4.626 (2026-12-24)
+
+### PR [#2450](https://github.com/danielmiessler/Fabric/pull/2450) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): do not report a rate limit when the title or ID contains 429
+
+- Fix(youtube): do not report a rate limit when the title or ID contains 429
+
+## v1.4.625 (2026-12-23)
+
+### PR [#2426](https://github.com/danielmiessler/Fabric/pull/2426) by [andrewmadson-pplx](https://github.com/andrewmadson-pplx) and [ksylvan](https://github.com/ksylvan): feat: add Perplexity web search via --perplexity_search flag
+
+- Added Perplexity web search support through the new `--perplexity_search` flag.
+- Simplified the Perplexity search redirect tests.
+- Added a changelog entry for the incoming changes.
+
+## v1.4.624 (2026-12-22)
+
+### PR [#2438](https://github.com/danielmiessler/Fabric/pull/2438) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(server): find the strategies folder on Windows in GET /strategies
+
+- Fixed the `GET /strategies` endpoint to locate the strategies folder on Windows by using `os.UserHomeDir`.
+- Simplified cross-platform home directory setup in the strategies handler tests.
+- Set `HOME` and `USERPROFILE` consistently across all platforms, and cleared both variables when testing fallback behavior.
+- Removed platform-specific conditionals and the unnecessary `runtime` import.
+- Added the corresponding changelog entry for this change.
+
+## v1.4.623 (2026-12-21)
+
+### PR [#2436](https://github.com/danielmiessler/Fabric/pull/2436) by [BullModel](https://github.com/BullModel): feat(providers): add BullModel as an OpenAI-compatible provider
+
+- Feat(providers): add BullModel OpenAI-compatible provider
+
+## v1.4.622 (2026-12-20)
+
+### PR [#2433](https://github.com/danielmiessler/Fabric/pull/2433) by [skssingh-source](https://github.com/skssingh-source): fix: return valid JSON from the Ollama /api/version endpoint
+
+- Fix: return valid JSON from the Ollama-compatible `/api/version` endpoint and correct the start command in the README
+
+## v1.4.621 (2026-12-21)
+
+### PR [#2420](https://github.com/danielmiessler/Fabric/pull/2420) by [SMAbbasHussain](https://github.com/SMAbbasHussain) and [ksylvan](https://github.com/ksylvan): fix(youtube): address playlist follow-up fixes (#2410)
+
+- Fixed YouTube playlist follow-up issues reported in #2410.
+- Simplified YouTube playlist processing by using direct boolean assignment for tool handling and removing redundant delay checks during pagination.
+- Consolidated CSV title sanitization and formula injection checks, and returned CSV writer errors directly after flushing.
+- Removed the Windows test double and skipped the affected playlist tests.
+- Simplified mock chat responses in CLI tests using inline JSON.
+
+## v1.4.620 (2026-12-20)
+
+### PR [#2415](https://github.com/danielmiessler/Fabric/pull/2415) by [cooldk](https://github.com/cooldk) and [ksylvan](https://github.com/ksylvan): feat: add Kunavo with chat-only model discovery
+
+- Added Kunavo chat model discovery to the OpenAI-compatible providers.
+- Simplified Kunavo chat model filtering logic and its associated tests.
+- Removed the non-empty model ID requirement for chat models.
+- Streamlined test coverage by removing configuration, authentication, and context cancellation assertions.
+- Added a changelog entry for this release.
+
+## v1.4.619 (2026-12-19)
+
+### PR [#2427](https://github.com/danielmiessler/Fabric/pull/2427) by [agent-n41](https://github.com/agent-n41): Add DarkAPI to the OpenAI-compatible provider list
+
+- Feat: add DarkAPI to the OpenAI-compatible provider list
+
+## v1.4.618 (2026-12-19)
+
+### PR [#2425](https://github.com/danielmiessler/Fabric/pull/2425) by [pcaarvalho](https://github.com/pcaarvalho): feat(providers): add Scrokroad as an OpenAI-compatible provider
+
+- Added Scrokroad as a new OpenAI-compatible provider.
+
+## v1.4.617 (2026-12-18)
+
+### PR [#2424](https://github.com/danielmiessler/Fabric/pull/2424) by [founden-bot](https://github.com/founden-bot): feat(providers): add GenMagic as an OpenAI-compatible provider
+
+- Feat(providers): add GenMagic as an OpenAI-compatible provider
+
+## v1.4.616 (2026-12-18)
+
+### PR [#2423](https://github.com/danielmiessler/Fabric/pull/2423) by [DesolateYH](https://github.com/DesolateYH) and  [ksylvan](https://github.com/ksylvan): fix(util): resolve ~user paths instead of expanding under current home
+
+- Fixed `GetAbsolutePath` so that `~user` and `~user/...` paths resolve through `os/user.Lookup` instead of being silently expanded under the current user's home directory (for example, `~alice/file.txt` no longer becomes `$HOME/alice/file.txt`).
+- Limited current-home expansion to bare `~` and `~/...` paths, plus `~\...` on Windows.
+- Added explicit errors when a named user cannot be found or has no home directory.
+- Added user-specific home directory error translations across fourteen locales.
+- Added unit tests covering current-home expansion, `~user` resolution, unknown users, plain paths, localized lookup errors, and symlink resolution fallbacks.
+
+## v1.4.615 (2026-12-01)
+
+### PR [#2374](https://github.com/danielmiessler/Fabric/pull/2374) by [adityajai119](https://github.com/adityajai119): fix(template): return Saturday for datetime endofweek
+
+- Fix(template): return Saturday for datetime endofweek
+
+## v1.4.614 (2026-12-15)
+
+### PR [#2418](https://github.com/danielmiessler/Fabric/pull/2418) by [robpalumbowow](https://github.com/robpalumbowow): feat(providers): add Hopscotch as an OpenAI-compatible provider
+
+- Added Hopscotch as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.hopscotchlabs.ai/v1` and authentication via the `HOPSCOTCH_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Hopscotch provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Hopscotch.
+
+## v1.4.613 (2026-12-15)
+
+### PR [#2416](https://github.com/danielmiessler/Fabric/pull/2416) by [mathkartel](https://github.com/mathkartel): feat(providers): add NotHoly as an OpenAI-compatible provider
+
+- Added NotHoly as a new OpenAI-compatible provider.
+
+## v1.4.612 (2026-12-17)
+
+### PR [#2373](https://github.com/danielmiessler/Fabric/pull/2373) by [adityajai119](https://github.com/adityajai119): fix(youtube): keep numeric caption lines in VTT transcripts
+
+- Fix(youtube): keep numeric caption lines in VTT transcripts
+
+## v1.4.611 (2026-12-17)
+
+### PR [#2417](https://github.com/danielmiessler/Fabric/pull/2417) by [Totara-thib](https://github.com/Totara-thib) and [ksylvan](https://github.com/ksylvan): chore(ci): lock GoReleaser and the Nix installer by commit, keep tokens out of .git/config
+
+- Disabled credential persistence in checkouts that never push, so the job token is no longer written to `.git/config` for the test, patterns artifact, and release build jobs.
+- Added `.github/workflows/actions.lock` to pin every workflow action to an exact commit, protecting the jobs that push to `main` and publish releases from moved tags.
+- Added lockfile verification to the Go Build workflow on pull requests, with the verification action itself pinned in the lockfile.
+- Scoped the patterns workflow to `contents: read` permissions instead of relying on the repository default, and removed a redundant Git fetch step.
+- Documented how contributors should refresh and verify the lockfile after changing any `uses:` line.
+
+## v1.4.610 (2026-12-16)
+
+### PR [#2386](https://github.com/danielmiessler/Fabric/pull/2386) by [bibbycodes](https://github.com/bibbycodes) and and [ksylvan](https://github.com/ksylvan): feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists
+
+- Added an opt-in Tapline source for YouTube transcripts, comments, metadata, and playlists.
+- Hardened playlist handling: subtitles are written to a fixed file name, entries with invalid 11-character video IDs are skipped, and the walk stops on a repeated cursor, an empty page, the depth limit, or 200 pages.
+- Improved language handling: a message is printed when Tapline serves another language, fallback languages are sent as a single comma-joined parameter, and language codes are truncated at the first hyphen or underscore.
+- Strengthened HTTP safety and error reporting: redirects are never followed, response bodies are bounded, error bodies are quoted, and errors are prefixed with "Tapline: ".
+- Refined results validation: both errors are returned when Tapline and yt-dlp fail, metadata without a video ID or title is rejected, and empty comments are skipped.
+
+## v1.4.609 (2026-12-16)
+
+### PR [#2419](https://github.com/danielmiessler/Fabric/pull/2419) by [a37836323](https://github.com/a37836323): feat(providers): add OpenLux as an OpenAI-compatible provider
+
+- Added OpenLux as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.openlux.ai/v1` and authentication via the `OPENLUX_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new OpenLux provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document OpenLux.
+
+## v1.4.608 (2026-12-16)
+
+### PR [#2412](https://github.com/danielmiessler/Fabric/pull/2412) by [KeithZhai](https://github.com/KeithZhai): feat: add TinyFish web search via --tinyfish_search flag
+
+- Added a `--tinyfish_search` flag that searches the web with TinyFish and sends the top results to chat.
+- New `internal/tools/tinyfish` client: key sent only in `X-API-Key`, redirects never followed, bounded response reads and error diagnostics, result and field caps.
+- Wired into the plugin registry, optional setup group, search-only runs, README flag list and shell completions, with help and setup strings in all 14 locales.
+
 ## v1.4.607 (2026-12-14)
 
 ### PR [#2324](https://github.com/danielmiessler/Fabric/pull/2324) by [tanishqbaweja](https://github.com/tanishqbaweja) and [ksylvan](https://github.com/ksylvan): fix(cli): apply --extract to --workflow output and print it with --stream

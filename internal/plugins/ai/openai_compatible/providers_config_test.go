@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
+	"github.com/danielmiessler/fabric/internal/plugins/ai/openai"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -68,6 +70,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - DarkAPI",
+			provider: "DarkAPI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Atlara",
 			provider: "Atlara",
 			exists:   true,
@@ -75,6 +82,16 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - AtlasCloud",
 			provider: "AtlasCloud",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Hopscotch",
+			provider: "Hopscotch",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - BullModel",
+			provider: "BullModel",
 			exists:   true,
 		},
 		{
@@ -118,6 +135,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - NotHoly",
+			provider: "NotHoly",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Impact Relay",
 			provider: "Impact Relay",
 			exists:   true,
@@ -130,6 +152,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - LowRefusal",
 			provider: "LowRefusal",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - BeatAPI",
+			provider: "BeatAPI",
 			exists:   true,
 		},
 		{
@@ -170,6 +197,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - OpenCode Zen",
 			provider: "OpenCode Zen",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - OpenLux",
+			provider: "OpenLux",
 			exists:   true,
 		},
 		{
@@ -313,8 +345,33 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - GenMagic",
+			provider: "GenMagic",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - GMI Cloud",
 			provider: "GMI Cloud",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Scrokroad",
+			provider: "Scrokroad",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Xindu",
+			provider: "Xindu",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Guts Verse",
+			provider: "Guts Verse",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Sidehop",
+			provider: "Sidehop",
 			exists:   true,
 		},
 		{
@@ -423,4 +480,138 @@ func TestListModelsWithModelsURLHonorsContextCancellation(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("ListModels ignored the cancelled context")
 	}
+}
+
+// Two keys at the same URL can see different models. A key-scoped provider
+// must not read or write the shared model cache, which uses only the URL.
+func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer key-a":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"model-a"}]}`)
+		case "Bearer key-b":
+			fmt.Fprint(w, `{"object":"list","data":[]}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			fmt.Fprint(w, `{"error":{"message":"invalid key"}}`)
+		}
+	}))
+	defer server.Close()
+
+	cfg := ProviderConfig{Name: "KeyScoped", BaseURL: server.URL + "/v1", KeyScopedModels: true}
+	_, err := NewClient(cfg).ListModels(context.Background())
+	assert.Error(t, err, "client without Configure")
+
+	list := func(key string) ([]string, error) {
+		t.Setenv("KEYSCOPED_API_KEY", key)
+		client := NewClient(cfg)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		return client.ListModels(context.Background())
+	}
+	models, err := list("key-a")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"model-a"}, models)
+	cached, _ := os.ReadDir(filepath.Join(home, ".config", "fabric", "cache", "models"))
+	assert.Empty(t, cached, "key-scoped list written to the shared cache")
+
+	// Put the key-a list in the shared cache, as a provider without the flag does.
+	_, err = openai.FetchModelsDirectly(context.Background(), cfg.BaseURL, "key-a", cfg.Name, nil)
+	assert.NoError(t, err)
+
+	models, err = list("key-b")
+	assert.NoError(t, err)
+	assert.Empty(t, models, "empty list must not fall back to the cache")
+	models, err = list("bad-key")
+	assert.Error(t, err)
+	assert.Empty(t, models, "error must not fall back to the cache")
+}
+
+// Xindu runs Sub2API, where each key group sees its own models. A stale list
+// for another key must not reach Xindu through the shared cache.
+func TestXinduModelsAreKeyScoped(t *testing.T) {
+	cfg, ok := GetProviderByName("Xindu")
+	if !ok {
+		t.Fatal("missing Xindu provider")
+	}
+	assert.True(t, cfg.KeyScopedModels)
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer group-a-key":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"group-a/model"}]}`)
+		case "Bearer group-b-key":
+			fmt.Fprint(w, `{"object":"list","data":[]}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			fmt.Fprint(w, `{"code":"API_KEY_REQUIRED","message":"API key is required"}`)
+		}
+	}))
+	defer server.Close()
+	cfg.BaseURL = server.URL + "/v1"
+
+	// Store a stale list under the same URL, as an unflagged client would.
+	_, err := openai.FetchModelsDirectly(context.Background(), cfg.BaseURL, "group-a-key", cfg.Name, nil)
+	assert.NoError(t, err)
+	stale := filepath.Join(home, ".config", "fabric", "cache", "models")
+	entries, _ := os.ReadDir(stale)
+	assert.NotEmpty(t, entries, "setup: shared cache should hold the group-a list")
+
+	list := func(key string) ([]string, error) {
+		t.Setenv("XINDU_API_KEY", key)
+		client := NewClient(cfg)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		return client.ListModels(context.Background())
+	}
+	models, err := list("group-a-key")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"group-a/model"}, models)
+
+	models, err = list("group-b-key")
+	assert.NoError(t, err)
+	assert.Empty(t, models, "group-b must not receive the cached group-a list")
+
+	models, err = list("revoked-key")
+	assert.Error(t, err)
+	assert.Empty(t, models, "a 401 must not fall back to the cached list")
+}
+
+func TestKunavoChatModels(t *testing.T) {
+	cfg, ok := GetProviderByName("Kunavo")
+	if !ok {
+		t.Fatal("missing Kunavo preset")
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"list","data":[
+			{"id":"chat-a","kunavo":{"endpoint":"chat"}},
+			{"id":"image-a","kunavo":{"endpoint":"image"}},
+			{"id":"video-a","kunavo":{"endpoint":"video"}},
+			{"id":"unknown"},
+			{"id":"chat-b","kunavo":{"endpoint":"chat"}}
+		]}`)
+	}))
+	defer server.Close()
+	t.Setenv("KUNAVO_API_KEY", "synthetic-key")
+	t.Setenv("KUNAVO_API_BASE_URL", server.URL+"/v1")
+	client := NewClient(cfg)
+	if err := client.Configure(); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := client.ListModels(context.Background())
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"chat-a", "chat-b"}, ids)
 }

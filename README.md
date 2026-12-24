@@ -372,23 +372,30 @@ Fabric supports a wide range of AI providers:
 - Atlara
 - AtlasCloud
 - AtmoRouter
+- BeatAPI
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
 - Eden AI
 - Fluence
+- GenMagic
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
+- Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
 - Inference.net
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz
@@ -399,10 +406,12 @@ Fabric supports a wide range of AI providers:
 - Mistral
 - Morse
 - Nodecode
+- NotHoly
 - Novita AI
 - Obscurify AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter
@@ -411,6 +420,8 @@ Fabric supports a wide range of AI providers:
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scrokroad
+- Sidehop
 - SiliconCloud
 - StandardCompute
 - Straitly
@@ -425,6 +436,7 @@ Fabric supports a wide range of AI providers:
 - Vuto
 - Wiro
 - WorldRouter
+- Xindu (Responses API, select a model available to your key group)
 - Y-API
 - Z AI
 
@@ -776,6 +788,8 @@ Application Options:
       --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
       --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
       --contextdev_search=          Search the web using Context.dev and return relevant passages
+      --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
+      --perplexity_search=          Search with Perplexity and print the results or send them to chat
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context
@@ -855,6 +869,32 @@ Authentication and rate-limit errors are returned directly, without switching
 providers or retrying anonymously. Fabric exposes only the MCP search tool,
 not fetch, research, or other server tools.
 
+### Optional Perplexity web search
+
+Use `fabric --perplexity_search "golang generics tutorial"` to print search
+results without an inference provider. Add `-p summarize` to send the results to
+a configured model.
+
+Set `PERPLEXITY_SEARCH_API_KEY` in the environment, in the Fabric `.env` file, or
+with `fabric --setup`. The Perplexity AI vendor uses `PERPLEXITY_API_KEY`.
+
+Fabric sorts the setup menu, so option numbers can change. Use named environment
+variables in scripts. If you need encrypted storage, load the key from a secret
+manager at runtime.
+
+If you display search results on a web page, sanitize the rendered HTML and
+allow only HTTP and HTTPS links.
+
+### Optional TinyFish web search
+
+Use `fabric --tinyfish_search "golang generics tutorial"` to print the top
+search results without an inference provider. Add `-p summarize` to send the
+results to a configured model. See the [TinyFish API docs](https://docs.tinyfish.ai)
+for details.
+
+Set `TINYFISH_API_KEY` in the environment, in the Fabric `.env` file, or
+with `fabric --setup`. You can get a key at [TinyFish](https://www.tinyfish.ai).
+
 ### Dry Run Mode
 
 Use `--dry-run` to preview what would be sent to the AI model without making an API call:
@@ -907,7 +947,7 @@ For complete endpoint documentation, authentication setup, and usage examples, s
 Fabric can serve as a drop-in replacement for Ollama by exposing Ollama-compatible API endpoints. Start the server with:
 
 ```bash
-fabric --serve --serveOllama
+fabric --serveOllama
 ```
 
 This enables the following Ollama-compatible endpoints:
@@ -954,7 +994,7 @@ Now let's look at some things you can do with Fabric.
     pbpaste | fabric --stream --pattern analyze_claims
     ```
 
-3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      Youtube video (much like in the original introduction video).
+3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      YouTube video (much like in the original introduction video).
 
     ```bash
     fabric -y "https://youtube.com/watch?v=uXs-zPc63kM" --stream --pattern extract_wisdom

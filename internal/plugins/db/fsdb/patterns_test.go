@@ -1,6 +1,7 @@
 package fsdb
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -522,6 +523,7 @@ func TestPrintLatestPatterns(t *testing.T) {
 			oldStdout := os.Stdout
 			r, w, err := os.Pipe()
 			require.NoError(t, err)
+			t.Cleanup(func() { os.Stdout = oldStdout })
 			os.Stdout = w
 
 			printErr := entity.PrintLatestPatterns(tt.latest)
@@ -529,12 +531,12 @@ func TestPrintLatestPatterns(t *testing.T) {
 			require.NoError(t, w.Close())
 			os.Stdout = oldStdout
 
-			var buf [4096]byte
-			n, _ := r.Read(buf[:])
+			out, readErr := io.ReadAll(r)
 			require.NoError(t, r.Close())
+			require.NoError(t, readErr)
 
 			require.NoError(t, printErr)
-			assert.Equal(t, tt.want, string(buf[:n]))
+			assert.Equal(t, tt.want, string(out))
 		})
 	}
 }

@@ -322,6 +322,7 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Anubis Router",
 		BaseURL:             "https://api.anubisrouter.com/v1",
 		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"Apple Foundation Models": {
 		Name:                "Apple Foundation Models",

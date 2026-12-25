@@ -416,34 +416,6 @@ func TestCreateClient(t *testing.T) {
 	}
 }
 
-// TestAnubisRouterConfigurationAndModelDiscovery verifies the Anubis Router
-// configuration and model discovery with a simulated OpenAI-compatible response.
-func TestAnubisRouterConfigurationAndModelDiscovery(t *testing.T) {
-	provider, found := GetProviderByName("Anubis Router")
-	assert.True(t, found)
-	assert.Equal(t, "https://api.anubisrouter.com/v1", provider.BaseURL)
-	assert.False(t, provider.ImplementsResponses)
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, http.MethodGet, r.Method)
-		assert.Equal(t, "/v1/models", r.URL.Path)
-		assert.Equal(t, "Bearer synthetic-key", r.Header.Get("Authorization"))
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"object":"list","data":[{"id":"anthropic/claude-sonnet-5.5"},{"id":"openai/gpt-6.2-sol"}]}`)
-	}))
-	defer server.Close()
-
-	provider.BaseURL = server.URL + "/v1"
-	client := NewClient(provider)
-	assert.Equal(t, "ANUBIS_ROUTER_API_KEY", client.ApiKey.EnvVariable)
-	t.Setenv(client.ApiKey.EnvVariable, "synthetic-key")
-	assert.NoError(t, client.Configure())
-
-	models, err := client.ListModels(context.Background())
-	assert.NoError(t, err)
-	assert.Equal(t, []string{"anthropic/claude-sonnet-5.5", "openai/gpt-6.2-sol"}, models)
-}
-
 // Ensures both OpenCode providers carry the session-routing header and a
 // client-specific User-Agent required by OpenCode Go/Zen.
 func TestOpenCodeProvidersConfigureSessionRouting(t *testing.T) {
@@ -538,6 +510,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		name, baseURL string
 		responses     bool
 	}{
+		{"Anubis Router", "https://api.anubisrouter.com/v1", false},
 		{"Flatkey", "https://router.flatkey.ai/v1", false},
 		{"Kitool", "https://kitool.ai/v1", false},
 		{"Scenepond", "https://open.scenepond.ai/v1", false},
@@ -550,7 +523,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 			}
 			assert.Equal(t, tc.baseURL, cfg.BaseURL)
 			assert.Equal(t, tc.responses, cfg.ImplementsResponses)
-			checkKeyScopedModels(t, cfg, strings.ToUpper(tc.name))
+			checkKeyScopedModels(t, cfg, strings.ReplaceAll(strings.ToUpper(tc.name), " ", "_"))
 		})
 	}
 }

@@ -398,6 +398,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://cloudgpu.app/v1",
 		ImplementsResponses: false,
 	},
+	"CommentLLM": {
+		Name:                "CommentLLM",
+		BaseURL:             "https://api.commentllm.com/v1",
+		ImplementsResponses: true,
+	},
 	"DarkAPI": {
 		Name:                "DarkAPI",
 		BaseURL:             "https://api.darkapi.ai/v1",

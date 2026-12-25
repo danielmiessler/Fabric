@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.4.642 (2026-12-25)
+
+### PR [#2471](https://github.com/danielmiessler/Fabric/pull/2471) by [clean99](https://github.com/clean99): fix(jina): send the whole question when it contains #, ? or %
+
+- Encode the question that `-q` puts into the `s.jina.ai` URL, so a question with `#`, `?` or `%` is no longer cut or refused.
+
+## v1.4.641 (2026-12-25)
+
+### PR [#2469](https://github.com/danielmiessler/Fabric/pull/2469) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix: send PDF and other attachments to OpenAI Responses and Gemini
+
+- Send PDF attachments to the OpenAI Responses API as `input_file` parts, from a local file or a `.pdf` URL. Before, the API stopped with a 400 error. From [#2465](https://github.com/danielmiessler/Fabric/pull/2465) by [socaseinpoint](https://github.com/socaseinpoint).
+- Send attachments to Gemini and Vertex AI Gemini models as inline data, with and without `--stream`. Before, Fabric dropped them with no error. From [#2464](https://github.com/danielmiessler/Fabric/pull/2464) by [socaseinpoint](https://github.com/socaseinpoint).
+- Share one safe attachment loader, `util.LoadAttachment`, between Ollama and Gemini. It reads only public addresses and stops at 20 MB.
+- Share the PDF URL check, `util.IsPDFURL`, between the Anthropic and OpenAI vendors.
+- Add tests for the request body of `Send` and `SendStream`, for Chat Completions, which does not change, and for remote, cancelled and unreadable Gemini attachments.
+
 ## v1.4.640 (2026-12-25)
 
 ### PR [#2467](https://github.com/danielmiessler/Fabric/pull/2467) by [shakeebshams](https://github.com/shakeebshams): feat(providers): add CommentLLM as an OpenAI-compatible provider

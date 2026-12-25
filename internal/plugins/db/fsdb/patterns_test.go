@@ -1,6 +1,7 @@
 package fsdb
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -471,4 +472,71 @@ func TestPatternsEntity_CustomPatternsEmpty(t *testing.T) {
 	pattern, err := entity.getFromDB("main-pattern")
 	require.NoError(t, err)
 	assert.Equal(t, "Main pattern content", pattern.Pattern)
+}
+
+func TestPrintLatestPatterns(t *testing.T) {
+	tests := []struct {
+		name     string
+		contents string
+		latest   int
+		want     string
+	}{
+		{
+			name:     "skips trailing newline for latest 1",
+			contents: "alpha\nbeta\ngamma\n",
+			latest:   1,
+			want:     "gamma\n",
+		},
+		{
+			name:     "skips trailing newline for all entries",
+			contents: "alpha\nbeta\ngamma\n",
+			latest:   3,
+			want:     "gamma\nbeta\nalpha\n",
+		},
+		{
+			name:     "strips CRLF line endings",
+			contents: "alpha\r\nbeta\r\ngamma\r\n",
+			latest:   3,
+			want:     "gamma\nbeta\nalpha\n",
+		},
+		{
+			name:     "empty file prints nothing",
+			contents: "",
+			latest:   2,
+			want:     "",
+		},
+		{
+			name:     "no trailing newline keeps existing output",
+			contents: "alpha\nbeta\ngamma",
+			latest:   2,
+			want:     "gamma\nbeta\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			uniqueFile := filepath.Join(t.TempDir(), "unique_patterns.txt")
+			require.NoError(t, os.WriteFile(uniqueFile, []byte(tt.contents), 0o644))
+
+			entity := &PatternsEntity{UniquePatternsFilePath: uniqueFile}
+
+			oldStdout := os.Stdout
+			r, w, err := os.Pipe()
+			require.NoError(t, err)
+			t.Cleanup(func() { os.Stdout = oldStdout })
+			os.Stdout = w
+
+			printErr := entity.PrintLatestPatterns(tt.latest)
+
+			require.NoError(t, w.Close())
+			os.Stdout = oldStdout
+
+			out, readErr := io.ReadAll(r)
+			require.NoError(t, r.Close())
+			require.NoError(t, readErr)
+
+			require.NoError(t, printErr)
+			assert.Equal(t, tt.want, string(out))
+		})
+	}
 }

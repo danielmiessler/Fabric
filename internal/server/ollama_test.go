@@ -401,6 +401,26 @@ func TestNewOllamaEngine_APIKeyWiring(t *testing.T) {
 	}
 }
 
+func TestNewOllamaEngine_VersionIsJSON(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	registry := &core.PluginRegistry{Db: fsdb.NewDb(t.TempDir())}
+	r := newOllamaEngine(registry, ":0", "v1.2.3", "", nil)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/version", nil)
+	req.Host = "localhost"
+	r.ServeHTTP(w, req)
+
+	var got map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("body %q is not JSON: %v", w.Body.String(), err)
+	}
+	// Ollama gives the version without a "v".
+	if got["version"] != "1.2.3" {
+		t.Errorf("version = %q, want %q", got["version"], "1.2.3")
+	}
+}
+
 func TestOllamaChat_ForwardsAPIKeyToChat(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

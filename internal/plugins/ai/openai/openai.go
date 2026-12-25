@@ -173,7 +173,8 @@ func (o *Client) configure() (ret error) {
 
 	// httpClient serves the direct /models fetch, which bypasses the SDK.
 	o.httpClient = &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:       10 * time.Second,
+		CheckRedirect: refuseRedirect,
 	}
 	return
 }
@@ -469,6 +470,10 @@ func convertMessage(msg chat.ChatCompletionMessage) responses.ResponseInputItemU
 			case chat.ChatMessagePartTypeText:
 				parts = append(parts, responses.ResponseInputContentParamOfInputText(p.Text))
 			case chat.ChatMessagePartTypeImageURL:
+				if isPDF(p.ImageURL.URL) {
+					parts = append(parts, pdfInputPart(p.ImageURL.URL))
+					continue
+				}
 				part := responses.ResponseInputContentParamOfInputImage(responses.ResponseInputImageDetailAuto)
 				if part.OfInputImage != nil {
 					part.OfInputImage.ImageURL = openai.String(p.ImageURL.URL)
@@ -480,6 +485,19 @@ func convertMessage(msg chat.ChatCompletionMessage) responses.ResponseInputItemU
 		return responses.ResponseInputItemParamOfMessage(contentList, role)
 	}
 	return responses.ResponseInputItemParamOfMessage(result.Content, role)
+}
+
+// pdfInputPart makes an input_file part. The Responses API rejects a PDF in an input_image part.
+func pdfInputPart(url string) responses.ResponseInputContentUnionParam {
+	file := &responses.ResponseInputFileParam{}
+	if strings.HasPrefix(url, "data:") {
+		file.FileData = openai.String(url)
+		// OpenAI's examples send a file name with file_data. The chat message does not have the original name.
+		file.Filename = openai.String("attachment.pdf")
+	} else {
+		file.FileURL = openai.String(url)
+	}
+	return responses.ResponseInputContentUnionParam{OfInputFile: file}
 }
 
 func (o *Client) extractText(resp *responses.Response) (ret string) {

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,13 +62,6 @@ func (t *transport_sec) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	return t.underlyingTransport.RoundTrip(req)
 }
-
-// imageFetchTimeout is the time limit for one image fetch. It includes
-// the dial and the redirects.
-const imageFetchTimeout = 30 * time.Second
-
-// maxImageSize is the maximum size of an image that loadImageBytes reads.
-const maxImageSize = 20 << 20
 
 // imageDialControl checks the IP address of each connection that
 // loadImageBytes makes. A test replaces it to connect to an httptest
@@ -348,46 +340,8 @@ func (o *Client) convertMessage(ctx context.Context, message *chat.ChatCompletio
 	return
 }
 
-func (o *Client) loadImageBytes(ctx context.Context, imageURL string) (ret []byte, err error) {
-	if strings.HasPrefix(imageURL, "data:") {
-		parts := strings.SplitN(imageURL, ",", 2)
-		if len(parts) != 2 {
-			err = errors.New(i18n.T("ollama_invalid_data_url_format"))
-			return
-		}
-		if ret, err = base64.StdEncoding.DecodeString(parts[1]); err != nil {
-			err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("ollama_failed_decode_data_url"), err))
-		}
-		return
-	}
-
-	var req *http.Request
-	if req, err = http.NewRequestWithContext(ctx, http.MethodGet, imageURL, nil); err != nil {
-		return
-	}
-
-	// The image URL comes from the session content. Thus use a client that
-	// connects only to public addresses. This client does not use
-	// transport_sec, thus the Ollama API key does not go to the image host.
-	var resp *http.Response
-	if resp, err = util.NewPublicHTTPClient(imageFetchTimeout, imageDialControl).Do(req); err != nil {
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= http.StatusBadRequest {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("ollama_failed_fetch_image"), imageURL, resp.Status))
-		return
-	}
-
-	if ret, err = io.ReadAll(io.LimitReader(resp.Body, maxImageSize+1)); err != nil {
-		return
-	}
-	if len(ret) > maxImageSize {
-		ret = nil
-		err = fmt.Errorf(i18n.T("ollama_image_too_large"), imageURL, maxImageSize)
-	}
-	return
+func (o *Client) loadImageBytes(ctx context.Context, imageURL string) ([]byte, error) {
+	return util.LoadAttachment(ctx, imageURL, imageDialControl)
 }
 
 func (o *Client) NeedsRawMode(modelName string) bool {

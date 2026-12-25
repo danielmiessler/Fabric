@@ -100,7 +100,10 @@ func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, o
 		return
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
 
 	cfg, err := o.buildGenerateContentConfig(opts)
 	if err != nil {
@@ -131,7 +134,10 @@ func (o *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return err
+	}
 
 	cfg, err := o.buildGenerateContentConfig(opts)
 	if err != nil {

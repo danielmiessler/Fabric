@@ -75,8 +75,6 @@ func ParseFileChanges(output string) (changeSummary string, changes []FileChange
 
 	jsonStr := output[jsonStart:jsonEnd]
 
-	jsonStr = strings.Replace(jsonStr, `\C`, `\\C`, -1)
-
 	var fileChanges []FileChange
 	err = json.Unmarshal([]byte(jsonStr), &fileChanges)
 	if err != nil {
@@ -122,7 +120,8 @@ func fixInvalidEscapes(jsonStr string) string {
 	for i < len(jsonStr) {
 		ch := jsonStr[i]
 
-		if ch == '"' && (i == 0 || jsonStr[i-1] != '\\') {
+		// The code below consumes an escaped quote together with its backslash.
+		if ch == '"' {
 			inQuotes = !inQuotes
 		}
 
@@ -158,6 +157,13 @@ func fixInvalidEscapes(jsonStr string) string {
 				i++
 				continue
 			}
+
+			// Copy both characters of a valid escape, so that the second
+			// backslash of a pair does not start a new escape.
+			result.WriteByte(ch)
+			result.WriteByte(nextChar)
+			i += 2
+			continue
 		}
 
 		result.WriteByte(ch)

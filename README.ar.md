@@ -305,26 +305,33 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Apple Foundation Models (محلي، macOS 27 أو أحدث: قم بتشغيل `sudo fm license` مرة واحدة، ثم `fm serve --port 1976`؛ لا يوجد مفتاح API؛ حدده مرة واحدة في `fabric -S` لتمكينه)
 - Atlara
 - AtlasCloud
+- BeatAPI
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- CommentLLM
 - DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
 - Inference.net
+- Kitool
+- Kunavo
 - Langdock
 - LiteLLM
 - llm.buzz
@@ -347,7 +354,9 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scenepond
 - Scrokroad
+- Sidehop
 - SiliconCloud
 - Straitly
 - Synap
@@ -361,6 +370,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Vuto
 - Wiro
 - WorldRouter
+- Xindu (واجهة Responses، اختر نموذجًا متاحًا لمجموعة مفتاحك)
 - Y-API
 - Z AI
 

@@ -267,7 +267,7 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	defer os.RemoveAll(tempDir)
 
 	videoURL := "https://www.youtube.com/watch?v=" + videoId
-	outputPath := filepath.Join(tempDir, "%(title)s.%(ext)s")
+	outputPath := filepath.Join(tempDir, "%(id)s.%(ext)s")
 
 	baseArgs := []string{
 		"--write-auto-subs",

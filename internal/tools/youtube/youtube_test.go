@@ -1,6 +1,7 @@
 package youtube
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -217,5 +218,32 @@ func TestDetectError(t *testing.T) {
 				t.Errorf("detectError() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestGrabTranscriptLongTitle uses a fake yt-dlp that fills in the -o template
+// and, as most Linux file systems do, refuses a name longer than 255 bytes.
+func TestGrabTranscriptLongTitle(t *testing.T) {
+	// 100 characters, the limit for a YouTube title, are 300 bytes here.
+	title := strings.Repeat("ไทย", 33) + "ก"
+	binDir := t.TempDir()
+	writeExecutable(t, binDir, "yt-dlp", `#!/usr/bin/env bash
+export LC_ALL=C
+while [ $# -gt 0 ]; do if [ "$1" = -o ]; then out="$2"; fi; url="$1"; shift; done
+out="${out//"%(title)s"/`+title+`}"
+out="${out//"%(id)s"/${url##*v=}}"
+out="${out//"%(ext)s"/en.vtt}"
+name="${out##*/}.part"
+if [ ${#name} -gt 255 ]; then
+  echo "ERROR: unable to open for writing: [Errno 36] File name too long: '$out.part'" >&2
+  exit 1
+fi
+printf 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nfrom yt-dlp\n' > "$out"
+`)
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	got, err := NewYouTube().GrabTranscript("dQw4w9WgXcQ", "en")
+	if err != nil || got != "from yt-dlp" {
+		t.Errorf("GrabTranscript() = %q, %v, want %q", got, err, "from yt-dlp")
 	}
 }

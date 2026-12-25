@@ -1,3 +1,3 @@
 package main
 
-var version = "v1.4.640"
+var version = "v1.4.641"

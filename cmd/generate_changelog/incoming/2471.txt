@@ -1,0 +1,3 @@
+### PR [#2471](https://github.com/danielmiessler/Fabric/pull/2471) by [clean99](https://github.com/clean99): fix(jina): send the whole question when it contains #, ? or %
+
+- Encode the question that `-q` puts into the `s.jina.ai` URL, so a question with `#`, `?` or `%` is no longer cut or refused.

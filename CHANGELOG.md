@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.639 (2026-12-25)
+
+### PR [#2413](https://github.com/danielmiessler/Fabric/pull/2413) by [Chkhikvadze](https://github.com/Chkhikvadze): docs: preview a Fabric prompt with Desearch results
+
+- Docs: preview a Fabric prompt with Desearch results
+
+### PR [#2439](https://github.com/danielmiessler/Fabric/pull/2439) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(patterns): do not print an empty line with --latest
+
+- Fix `--latest` printing an empty line instead of the newest pattern.
+
 ## v1.4.638 (2026-12-24)
 
 ### PR [#2462](https://github.com/danielmiessler/Fabric/pull/2462) by [lingozhi](https://github.com/lingozhi) and [ksylvan](https://github.com/ksylvan): feat(providers): add Scenepond OpenAI-compatible provider

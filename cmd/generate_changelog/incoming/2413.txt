@@ -1,3 +1,0 @@
-### PR [#2413](https://github.com/danielmiessler/Fabric/pull/2413) by [Chkhikvadze](https://github.com/Chkhikvadze): docs: preview a Fabric prompt with Desearch results
-
-- Docs: preview a Fabric prompt with Desearch results

@@ -1,3 +1,0 @@
-### PR [#2439](https://github.com/danielmiessler/Fabric/pull/2439) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(patterns): do not print an empty line with --latest
-
-- Fix `--latest` printing an empty line instead of the newest pattern.

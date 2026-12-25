@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.646 (2026-12-25)
+
+### PR [#2472](https://github.com/danielmiessler/Fabric/pull/2472) by [anubisrouter](https://github.com/anubisrouter) and [ksylvan](https://github.com/ksylvan): Add Anubis Router as an OpenAI-compatible provider
+
+- List only the Anubis Router models available to the current API key and plan, without using the shared model cache.
+
 ## v1.4.645 (2026-12-25)
 
 ### PR [#2430](https://github.com/danielmiessler/Fabric/pull/2430) by [qirh](https://github.com/qirh) and [ksylvan](https://github.com/ksylvan): feat(perplexity): add X-Pplx-Integration header to Perplexity requests

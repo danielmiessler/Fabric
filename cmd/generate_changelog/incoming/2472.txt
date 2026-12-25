@@ -1,3 +1,0 @@
-### PR [#2472](https://github.com/danielmiessler/Fabric/pull/2472) by [anubisrouter](https://github.com/anubisrouter) and [ksylvan](https://github.com/ksylvan): Add Anubis Router as an OpenAI-compatible provider
-
-- List only the Anubis Router models available to the current API key and plan, without using the shared model cache.

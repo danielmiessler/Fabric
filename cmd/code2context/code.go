@@ -37,6 +37,18 @@ func ScanDirectory(rootDir string, maxDepth int, instructions string, ignoreList
 	dirCount := 1
 	fileCount := 0
 
+	// The patterns come from the comma-separated -ignore flag. Remove the
+	// space around each pattern and drop empty patterns. An empty pattern is
+	// a substring of every path, so "-ignore ''" or a trailing comma would
+	// skip the whole project.
+	var patterns []string
+	for _, pattern := range ignoreList {
+		if pattern = strings.TrimSpace(pattern); pattern != "" {
+			patterns = append(patterns, pattern)
+		}
+	}
+	ignoreList = patterns
+
 	rootItem := FileItem{
 		Type:     "directory",
 		Name:     rootDir,

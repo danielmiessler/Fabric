@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -88,6 +89,56 @@ func TestScanDirectory(t *testing.T) {
 
 	instr := result[2].(map[string]any)
 	assert.Equal(t, "Test instructions", instr["details"])
+}
+
+// TestScanDirectory_IgnorePatternSpacesAndEmpty checks the patterns of the
+// -ignore flag, which main splits at each comma. Space after a comma must not
+// stop a pattern from matching, and an empty pattern (from -ignore "" or a
+// trailing comma) must not skip the whole project.
+func TestScanDirectory_IgnorePatternSpacesAndEmpty(t *testing.T) {
+	tests := []struct {
+		name   string
+		ignore string
+	}{
+		{"space after comma", "node_modules, dist"},
+		{"trailing comma", "node_modules,dist,"},
+		{"empty pattern in the middle", "node_modules,,dist"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, name := range []string{
+				"main.go",
+				"dist/bundle.js",
+				"node_modules/pkg/index.js",
+			} {
+				path := filepath.Join(root, filepath.FromSlash(name))
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+				require.NoError(t, os.WriteFile(path, []byte("text of "+name), 0o600))
+			}
+
+			out, err := ScanDirectory(root, 3, "", strings.Split(tt.ignore, ","))
+			require.NoError(t, err)
+
+			assert.Contains(t, string(out), "text of main.go")
+			assert.NotContains(t, string(out), "text of dist/bundle.js")
+			assert.NotContains(t, string(out), "text of node_modules")
+
+			var result []map[string]any
+			require.NoError(t, json.Unmarshal(out, &result))
+			assert.Equal(t, float64(1), result[1]["files"])
+		})
+	}
+
+	t.Run("empty flag value", func(t *testing.T) {
+		root := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0o600))
+
+		out, err := ScanDirectory(root, 3, "", strings.Split("", ","))
+		require.NoError(t, err)
+		assert.Contains(t, string(out), "package main")
+	})
 }
 
 // TestScanDirectory_SkipsSymlinks checks that ScanDirectory does not follow a

@@ -35,6 +35,15 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
 
   Remove the key to turn Tapline off.
 
+- **TranscriptFetch API Key** (optional): Gets transcripts over HTTPS, with no yt-dlp. Comments, metadata and playlists do not use it. Get a key at [transcriptfetch.com](https://transcriptfetch.com), then set it in `fabric --setup` (TranscriptFetch) or as `TRANSCRIPTFETCH_API_KEY`. With the key set:
+  - Fabric asks TranscriptFetch before yt-dlp. If it fails, Fabric prints the error and uses yt-dlp as before. If a Tapline key is set too, Tapline goes first.
+  - Each transcript spends one credit, and a failed request is free. Fabric only asks for captions the video already has, so it never pays for audio transcription. The [endpoint reference](https://transcriptfetch.com/api/v2/openapi.json) has the details.
+  - `--yt-dlp-args` has no effect on the transcript, and the transcript can be in a different language from `-g`, as with Tapline.
+
+  On a `fabric --serve` server with a TranscriptFetch key, every REST client can spend its credits. Set a server API key with `--api-key`.
+
+  Remove the key to turn TranscriptFetch off.
+
 ## Basic Usage
 
 ### Extract Transcript

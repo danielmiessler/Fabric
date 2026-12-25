@@ -64,6 +64,24 @@ func TestGrabSubtitlesVTTWalksTheFallbackLanguages(t *testing.T) {
 	require.Equal(t, []any{"pt-BR", "pt", nil}, asked)
 }
 
+// An empty language and "*" both mean the spoken language, so the request must not repeat.
+func TestGrabSubtitlesVTTDoesNotRepeatTheSpokenLanguage(t *testing.T) {
+	for _, language := range []string{"", "*"} {
+		t.Run("language="+language, func(t *testing.T) {
+			requests := 0
+			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				_, _ = w.Write([]byte(languageUnavailable))
+			})
+
+			_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", language, []string{"*"})
+			require.ErrorIs(t, err, errLanguageUnavailable)
+			require.Equal(t, 1, requests)
+		})
+	}
+}
+
 func TestGrabSubtitlesVTTStopsOnAnyOtherError(t *testing.T) {
 	requests := 0
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {

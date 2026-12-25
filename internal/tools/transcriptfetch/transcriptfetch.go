@@ -111,10 +111,16 @@ type errorResponse struct {
 // language spoken in the video. An empty language asks for the spoken language too.
 // A request for a language that the video does not have is free.
 func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *Subtitles, err error) {
+	asked := make(map[string]bool)
 	for _, candidate := range append([]string{language}, fallbackLanguages...) {
 		if candidate == anyLanguage {
 			candidate = ""
 		}
+		// "" and "*" both ask for the spoken language, so one request is enough for both.
+		if asked[candidate] {
+			continue
+		}
+		asked[candidate] = true
 		var response *transcriptResponse
 		if response, err = c.fetch(transcriptRequest{Video: videoId, Mode: "captions", Language: candidate}); err == nil {
 			if len(response.Data.Segments) == 0 {

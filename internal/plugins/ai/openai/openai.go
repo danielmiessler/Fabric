@@ -78,8 +78,8 @@ type Client struct {
 	sessionHeaderName string
 	// userAgent, when non-empty, overrides the SDK's default User-Agent header.
 	userAgent string
-	// extraHeaders, when non-empty, are attached to SDK requests for this provider.
-	extraHeaders map[string]string
+	// headers are extra headers that the SDK sends with each request.
+	headers []option.RequestOption
 	// responseParamsHook, when set, changes each Responses API request after Fabric builds it.
 	responseParamsHook func(*responses.ResponseNewParams)
 }
@@ -117,17 +117,9 @@ func (o *Client) SetUserAgent(userAgent string) {
 	o.userAgent = userAgent
 }
 
-// SetExtraHeader adds a default request header sent with SDK requests for this
-// provider. Pass an empty value to clear it.
-func (o *Client) SetExtraHeader(name, value string) {
-	if value == "" {
-		delete(o.extraHeaders, name)
-		return
-	}
-	if o.extraHeaders == nil {
-		o.extraHeaders = map[string]string{}
-	}
-	o.extraHeaders[name] = value
+// AddHeader adds a header that the SDK sends with each request.
+func (o *Client) AddHeader(name, value string) {
+	o.headers = append(o.headers, option.WithHeader(name, value))
 }
 
 // SetResponseParamsHook sets a function that changes each Responses API
@@ -165,10 +157,7 @@ func (o *Client) configure() (ret error) {
 	if o.ApiBaseURL.Value != "" {
 		opts = append(opts, option.WithBaseURL(o.ApiBaseURL.Value))
 	}
-	for k, v := range o.extraHeaders {
-		opts = append(opts, option.WithHeader(k, v))
-	}
-	client := openai.NewClient(opts...)
+	client := openai.NewClient(append(opts, o.headers...)...)
 	o.ApiClient = &client
 
 	// httpClient serves the direct /models fetch, which bypasses the SDK.

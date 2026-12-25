@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.640 (2026-12-25)
+
+### PR [#2467](https://github.com/danielmiessler/Fabric/pull/2467) by [shakeebshams](https://github.com/shakeebshams): feat(providers): add CommentLLM as an OpenAI-compatible provider
+
+- Feat(providers): add CommentLLM as an OpenAI-compatible provider
+
 ## v1.4.639 (2026-12-25)
 
 ### PR [#2413](https://github.com/danielmiessler/Fabric/pull/2413) by [Chkhikvadze](https://github.com/Chkhikvadze): docs: preview a Fabric prompt with Desearch results

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.644 (2026-12-25)
+
+### PR [#2461](https://github.com/danielmiessler/Fabric/pull/2461) by [chandlercasey13](https://github.com/chandlercasey13) and [ksylvan](https://github.com/ksylvan): feat(youtube): add TranscriptFetch as a second opt-in transcript source
+
+- Added TranscriptFetch (`TRANSCRIPTFETCH_API_KEY`) as an opt-in source for YouTube transcripts, asked after Tapline and before yt-dlp.
+- Added a `transcriptSource` interface that Tapline and TranscriptFetch share, so a hosted transcript goes through the same parsing and fallbacks whichever service serves it.
+- Made the transcript fallback messages name the source, in every locale.
+
 ## v1.4.643 (2026-12-25)
 
 ### PR [#2470](https://github.com/danielmiessler/Fabric/pull/2470) by [clean99](https://github.com/clean99): fix(youtube): get the transcript of videos with a long non-Latin title

@@ -379,6 +379,7 @@ Fabric supports a wide range of AI providers:
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- CommentLLM
 - DarkAPI
 - DeepSeek
 - DemonRoute

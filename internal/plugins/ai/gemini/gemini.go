@@ -70,12 +70,10 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 		return
 	}
 
-	resp, err := client.Models.List(ctx, &genai.ListModelsConfig{})
-	if err != nil {
-		return nil, err
-	}
-
-	for _, model := range resp.Items {
+	for model, err := range client.Models.All(ctx) {
+		if err != nil {
+			return nil, err
+		}
 		modelName := strings.TrimPrefix(model.Name, "models/")
 		ret = append(ret, modelName)
 	}

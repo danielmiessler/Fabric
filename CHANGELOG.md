@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.647 (2026-12-25)
+
+### PR [#2473](https://github.com/danielmiessler/Fabric/pull/2473) by [clean99](https://github.com/clean99): fix(gemini): list all models, not only the first page
+
+- Read every page of the Gemini model list, so `fabric -L` and `-V Gemini -m <model>` also know the models after the first 50.
+
 ## v1.4.646 (2026-12-25)
 
 ### PR [#2472](https://github.com/danielmiessler/Fabric/pull/2472) by [anubisrouter](https://github.com/anubisrouter) and [ksylvan](https://github.com/ksylvan): Add Anubis Router as an OpenAI-compatible provider

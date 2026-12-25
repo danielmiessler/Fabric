@@ -259,7 +259,10 @@ func (c *Client) sendGemini(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return "", fmt.Errorf(i18n.T("vertexai_failed_gemini_client"), err)
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
 	if len(contents) == 0 {
 		return "", errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -326,7 +329,10 @@ func (c *Client) sendStreamGemini(ctx context.Context, msgs []*chat.ChatCompleti
 		return fmt.Errorf(i18n.T("vertexai_failed_gemini_client"), err)
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return err
+	}
 	if len(contents) == 0 {
 		return errors.New(i18n.T("vertexai_no_valid_messages"))
 	}

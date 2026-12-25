@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.645 (2026-12-25)
+
+### PR [#2430](https://github.com/danielmiessler/Fabric/pull/2430) by [qirh](https://github.com/qirh) and [ksylvan](https://github.com/ksylvan): feat(perplexity): add X-Pplx-Integration header to Perplexity requests
+
+- Added the `X-Pplx-Integration` header to outgoing Perplexity API requests.
+
 ## v1.4.644 (2026-12-25)
 
 ### PR [#2461](https://github.com/danielmiessler/Fabric/pull/2461) by [chandlercasey13](https://github.com/chandlercasey13) and [ksylvan](https://github.com/ksylvan): feat(youtube): add TranscriptFetch as a second opt-in transcript source

@@ -312,6 +312,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- CommentLLM
 - DarkAPI
 - DeepSeek
 - DemonRoute

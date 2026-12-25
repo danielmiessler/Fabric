@@ -196,6 +196,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - CommentLLM",
+			provider: "CommentLLM",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - OpenCode Zen",
 			provider: "OpenCode Zen",
 			exists:   true,

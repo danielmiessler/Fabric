@@ -1,0 +1,3 @@
+### PR [#2465](https://github.com/danielmiessler/Fabric/pull/2465) by [socaseinpoint](https://github.com/socaseinpoint): fix(openai): send PDF attachments as files
+
+- Send PDF attachments (`-a`) as files instead of images to vendors that use the OpenAI Responses API; before, OpenAI stopped with a 400 error.

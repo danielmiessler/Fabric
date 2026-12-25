@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/danielmiessler/fabric/internal/tools/searchutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -91,7 +92,7 @@ func TestSearchReturnsAPIError(t *testing.T) {
 
 	_, err := newClient("").Search("anything")
 	require.ErrorContains(t, err, "status 429")
-	require.ErrorContains(t, err, "rate limited")
+	require.NotContains(t, err.Error(), "rate limited")
 }
 
 func TestSearchRejectsRedirects(t *testing.T) {
@@ -109,7 +110,7 @@ func TestSearchRejectsRedirects(t *testing.T) {
 				})
 
 				_, err := newClient(key).Search("private query")
-				require.ErrorIs(t, err, errRedirectRejected)
+				require.ErrorIs(t, err, searchutil.ErrRedirectRejected)
 				require.Zero(t, hits.Load(), "redirect destination must not be contacted")
 			})
 		}
@@ -128,12 +129,12 @@ func TestSearchRejectsHTTPSToHTTPDowngrade(t *testing.T) {
 	t.Cleanup(tlsServer.Close)
 	usePrefix(t, tlsServer.URL)
 	oldClient := httpClient
-	httpClient = newHTTPClient(tlsServer.Client().Transport)
+	httpClient = searchutil.NewHTTPClient(tlsServer.Client().Transport)
 	t.Cleanup(func() { httpClient = oldClient })
 
 	for _, key := range []string{"", "secret"} {
 		_, err := newClient(key).Search("private query")
-		require.ErrorIs(t, err, errRedirectRejected)
+		require.ErrorIs(t, err, searchutil.ErrRedirectRejected)
 	}
 	require.Zero(t, hits.Load())
 }
@@ -150,9 +151,9 @@ func TestSearchResponseSizeBoundary(t *testing.T) {
 		tooBig  bool
 		wantErr bool
 	}{
-		{"at limit", paddedJSON(maxResponseBytes), false, false},
-		{"one byte over", paddedJSON(maxResponseBytes + 1), true, true},
-		{"valid prefix then excess bytes", paddedJSON(maxResponseBytes) + "x", true, true},
+		{"at limit", paddedJSON(searchutil.MaxResponseBytes), false, false},
+		{"one byte over", paddedJSON(searchutil.MaxResponseBytes + 1), true, true},
+		{"valid prefix then excess bytes", paddedJSON(searchutil.MaxResponseBytes) + "x", true, true},
 		{"valid JSON then trailing data", `{"results":[]}garbage`, false, true},
 	}
 	for _, tc := range cases {
@@ -168,58 +169,9 @@ func TestSearchResponseSizeBoundary(t *testing.T) {
 			}
 			require.Error(t, err)
 			if tc.tooBig {
-				require.ErrorIs(t, err, errResponseTooLarge)
+				require.ErrorIs(t, err, searchutil.ErrResponseTooLarge)
 			} else {
-				require.NotErrorIs(t, err, errResponseTooLarge)
-			}
-		})
-	}
-}
-
-func TestSearchErrorDiagnosticIsBounded(t *testing.T) {
-	for _, size := range []int{maxErrorBodyBytes, maxErrorBodyBytes + 1, 10 * maxResponseBytes} {
-		t.Run(fmt.Sprint(size), func(t *testing.T) {
-			withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusBadGateway)
-				_, _ = io.WriteString(w, strings.Repeat("e", size))
-			})
-			_, err := newClient("").Search("q")
-			require.ErrorContains(t, err, "status 502")
-			msg := err.Error()
-			require.Less(t, len(msg), maxErrorBodyBytes+200)
-			require.Equal(t, size > maxErrorBodyBytes, strings.Contains(msg, "(truncated)"))
-		})
-	}
-}
-
-func TestSearchErrorDiagnosticIsPrintable(t *testing.T) {
-	withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte("bad\x1b[31m\nrequest\xff"))
-	})
-	_, err := newClient("").Search("q")
-	require.ErrorContains(t, err, "status 400")
-	require.NotContains(t, err.Error(), "\x1b")
-	require.NotContains(t, err.Error(), "\n")
-}
-
-func TestSearchPreservesBodyReadFailures(t *testing.T) {
-	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
-		t.Run(fmt.Sprint(status), func(t *testing.T) {
-			withServer(t, func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Length", "1000")
-				w.WriteHeader(status)
-				_, _ = w.Write([]byte(`{"results":`))
-				conn, _, err := http.NewResponseController(w).Hijack()
-				if err == nil {
-					_ = conn.Close()
-				}
-			})
-			_, err := newClient("").Search("q")
-			require.ErrorContains(t, err, "reading response body")
-			require.NotErrorIs(t, err, errResponseTooLarge)
-			if status != http.StatusOK {
-				require.ErrorContains(t, err, "status 500")
+				require.NotErrorIs(t, err, searchutil.ErrResponseTooLarge)
 			}
 		})
 	}

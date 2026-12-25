@@ -25,6 +25,12 @@ const errorResponseLimit = 1024
 // maxResponseSize caps a models response body. A larger body is an error.
 const maxResponseSize = 10 * 1024 * 1024
 
+// refuseRedirect stops a redirect from sending the API key to another URL.
+// The SDK client has its own origin check, but this direct fetch does not.
+func refuseRedirect(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
+}
+
 // FetchModelsDirectly is used to fetch models directly from the API when the
 // standard OpenAI SDK method fails due to a nonstandard format. This is useful
 // for providers that return a direct array of models instead of the OpenAI
@@ -60,7 +66,8 @@ func FetchModelsDirectly(ctx context.Context, baseURL, apiKey, providerName stri
 	client := httpClient
 	if client == nil {
 		client = &http.Client{
-			Timeout: 10 * time.Second,
+			Timeout:       10 * time.Second,
+			CheckRedirect: refuseRedirect,
 		}
 	}
 	resp, err := client.Do(req)

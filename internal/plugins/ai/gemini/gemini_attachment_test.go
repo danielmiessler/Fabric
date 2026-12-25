@@ -69,3 +69,25 @@ func TestAttachmentsAreInTheRequest(t *testing.T) {
 		})
 	}
 }
+
+// An attachment that Fabric cannot read stops the command before it sends a request.
+func TestUnreadableAttachmentStopsTheRequest(t *testing.T) {
+	msgs := []*chat.ChatCompletionMessage{{
+		Role: chat.ChatMessageRoleUser,
+		MultiContent: []chat.ChatMessagePart{
+			{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: "data:image/png;base64,not base64"}},
+		},
+	}}
+	client := newGeminiTestClient(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("the request went to Gemini")
+	})
+	opts := &domain.ChatOptions{Model: "gemini-3.8-flash"}
+
+	_, err := client.Send(context.Background(), msgs, opts)
+	require.Error(t, err)
+
+	channel := make(chan domain.StreamUpdate, 16)
+	require.Error(t, client.SendStream(context.Background(), msgs, opts, channel))
+	_, open := <-channel
+	require.False(t, open)
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.643 (2026-12-25)
+
+### PR [#2470](https://github.com/danielmiessler/Fabric/pull/2470) by [clean99](https://github.com/clean99): fix(youtube): get the transcript of videos with a long non-Latin title
+
+- Name the temporary subtitle file after the video ID instead of the title, so the transcript of a video with a long Thai, Hindi, Chinese or Japanese title no longer fails with "no VTT files found in directory" on Linux.
+
 ## v1.4.642 (2026-12-25)
 
 ### PR [#2471](https://github.com/danielmiessler/Fabric/pull/2471) by [clean99](https://github.com/clean99): fix(jina): send the whole question when it contains #, ? or %

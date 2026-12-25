@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.642 (2026-12-25)
+
+### PR [#2471](https://github.com/danielmiessler/Fabric/pull/2471) by [clean99](https://github.com/clean99): fix(jina): send the whole question when it contains #, ? or %
+
+- Encode the question that `-q` puts into the `s.jina.ai` URL, so a question with `#`, `?` or `%` is no longer cut or refused.
+
 ## v1.4.641 (2026-12-25)
 
 ### PR [#2469](https://github.com/danielmiessler/Fabric/pull/2469) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix: send PDF and other attachments to OpenAI Responses and Gemini

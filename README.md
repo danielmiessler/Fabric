@@ -809,6 +809,7 @@ Application Options:
       --parallel_search=            Search the web using Parallel (anonymous by default) and return source excerpts
       --firecrawl_search=           Search the web using Firecrawl and send the top pages to chat as Markdown
       --searchapi_search=           Search Google using SearchApi and send the results to chat
+      --serpapi_search=             Search the web using SerpApi and return titles, links and snippets
       --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
       --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
       --contextdev_search=          Search the web using Context.dev and return relevant passages
@@ -898,6 +899,7 @@ fabric --keenable_search "golang generics tutorial" -p summarize
 | `--firecrawl_search` | [Firecrawl](https://docs.firecrawl.dev/features/search?utm_source=fabric&utm_medium=integration) | Required | `FIRECRAWL_API_KEY` | Full pages as Markdown. [Get a key](https://www.firecrawl.dev/signin?utm_source=fabric&utm_medium=integration) |
 | `--parallel_search` | [Parallel](https://docs.parallel.ai/integrations/mcp/quickstart) | Optional | `PARALLEL_API_KEY` | Source URLs and excerpts. Anonymous use needs no key. A key bills your Parallel account |
 | `--searchapi_search` | [SearchApi](https://www.searchapi.io/docs/google) | Required | `SEARCHAPI_API_KEY` | Google organic results. [Get a key](https://www.searchapi.io) |
+| `--serpapi_search` | [SerpApi](https://serpapi.com/search-api) | Required | `SERPAPI_API_KEY` | Google organic results by default. Set `SERPAPI_ENGINE` to use another engine, such as `search_index` or `google_news`. [Get a key](https://serpapi.com/manage-api-key) |
 | `--sofya_search` | [Sofya](https://sofya.co/docs) | Required | `SOFYA_API_KEY` | Full pages as Markdown. [Get a key](https://sofya.co) |
 | `--specstream_search` | [SpecStream](https://specstream.ai/agents.md) | Required | `SPECSTREAM_API_KEY` | Top results with page passages. [Get a key](https://specstream.ai/workspace) |
 | `--contextdev_search` | [Context.dev](https://docs.context.dev) | Required | `CONTEXT_DEV_API_KEY` | Relevant passages |

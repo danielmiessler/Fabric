@@ -52,6 +52,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
 	"github.com/danielmiessler/fabric/internal/tools/perplexitysearch"
 	"github.com/danielmiessler/fabric/internal/tools/searchapi"
+	"github.com/danielmiessler/fabric/internal/tools/serpapi"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
 	"github.com/danielmiessler/fabric/internal/tools/sofya"
 	"github.com/danielmiessler/fabric/internal/tools/specstream"
@@ -78,6 +79,7 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 		Firecrawl:      firecrawl.NewClient(),
 		Parallel:       parallel.NewClient(),
 		SearchApi:      searchapi.NewClient(),
+		SerpApi:        serpapi.NewClient(),
 		Sofya:          sofya.NewClient(),
 		SpecStream:     specstream.NewClient(),
 		ContextDev:     contextdev.NewClient(),
@@ -185,6 +187,7 @@ type PluginRegistry struct {
 	Firecrawl          *firecrawl.Client
 	Parallel           *parallel.Client
 	SearchApi          *searchapi.Client
+	SerpApi            *serpapi.Client
 	Sofya              *sofya.Client
 	SpecStream         *specstream.Client
 	ContextDev         *contextdev.Client
@@ -218,6 +221,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	o.Firecrawl.SetupFillEnvFileContent(&envFileContent)
 	o.Parallel.SetupFillEnvFileContent(&envFileContent)
 	o.SearchApi.SetupFillEnvFileContent(&envFileContent)
+	o.SerpApi.SetupFillEnvFileContent(&envFileContent)
 	o.Sofya.SetupFillEnvFileContent(&envFileContent)
 	o.SpecStream.SetupFillEnvFileContent(&envFileContent)
 	o.ContextDev.SetupFillEnvFileContent(&envFileContent)
@@ -383,7 +387,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.SerpApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -579,6 +583,7 @@ func (o *PluginRegistry) Configure() (err error) {
 	_ = o.Firecrawl.Configure()
 	_ = o.Parallel.Configure()
 	_ = o.SearchApi.Configure()
+	_ = o.SerpApi.Configure()
 	_ = o.Sofya.Configure()
 	_ = o.SpecStream.Configure()
 	_ = o.ContextDev.Configure()

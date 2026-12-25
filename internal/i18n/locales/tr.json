@@ -540,6 +540,8 @@
   "searchapi_setup_description": "SearchApi - Google'da arama yapıp sonuçları sohbete göndermek için (anahtar: https://www.searchapi.io)",
   "seed_for_lmm_generation": "LMM üretimi için kullanılacak başlangıç değeri",
   "send_desktop_notification": "Komut tamamlandığında masaüstü bildirimi gönder",
+  "serpapi_search_help": "SerpApi ile web'de arama yap ve başlıkları, bağlantıları ve alıntıları döndür",
+  "serpapi_setup_description": "SerpApi ile web araması (anahtarı https://serpapi.com/manage-api-key adresinden alın)",
   "serply_search_help": "Serply kullanarak Google'da ara ve sonuçları sohbete gönder",
   "serply_setup_description": "Serply - Google'da arama yapıp sonuçları sohbete göndermek için",
   "serve_fabric_api_ollama_endpoints": "Fabric REST API'sini Ollama uç noktalarıyla sun",

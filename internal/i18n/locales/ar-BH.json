@@ -540,6 +540,8 @@
   "searchapi_setup_description": "SearchApi - للبحث في Google وإرسال النتائج إلى المحادثة (احصل على مفتاح من https://www.searchapi.io)",
   "seed_for_lmm_generation": "البذرة (seed) المستخدمة لتوليد LMM",
   "send_desktop_notification": "إرسال إشعار سطح المكتب عند اكتمال الأمر",
+  "serpapi_search_help": "البحث في الويب باستخدام SerpApi وإرجاع العناوين والروابط والمقتطفات",
+  "serpapi_setup_description": "بحث الويب عبر SerpApi (احصل على مفتاح من https://serpapi.com/manage-api-key)",
   "serply_search_help": "البحث في Google باستخدام Serply وإرسال النتائج إلى المحادثة",
   "serply_setup_description": "Serply - للبحث في Google وإرسال النتائج إلى المحادثة",
   "serve_fabric_api_ollama_endpoints": "تشغيل Fabric REST API مع نقاط نهاية ollama",

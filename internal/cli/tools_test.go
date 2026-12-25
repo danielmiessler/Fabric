@@ -156,6 +156,7 @@ func TestSearchProviderRouting(t *testing.T) {
 		{"firecrawl", "api.firecrawl.dev", r.Firecrawl.ApiKey},
 		{"parallel", "mcp.parallel.ai", r.Parallel.ApiKey},
 		{"searchapi", "www.searchapi.io", r.SearchApi.ApiKey},
+		{"serpapi", "serpapi.com", r.SerpApi.ApiKey},
 		{"sofya", "sofya.co", r.Sofya.ApiKey},
 		{"specstream", "api.specstream.ai", r.SpecStream.ApiKey},
 		{"contextdev", "api.context.dev", r.ContextDev.ApiKey},

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
+	"path"
 	"strings"
 	"syscall"
 	"time"
@@ -65,4 +67,15 @@ func LoadAttachment(ctx context.Context, url string, control func(network, addre
 		err = fmt.Errorf(i18n.T("ollama_image_too_large"), url, MaxAttachmentSize)
 	}
 	return
+}
+
+// IsPDFURL returns true if the URL path has a .pdf extension. It does not send a
+// request to read the Content-Type header, so it does not find a PDF at a path
+// with no extension, such as /documents/12345.
+func IsPDFURL(url string) bool {
+	parsedURL, err := neturl.Parse(url)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(path.Ext(parsedURL.Path), ".pdf")
 }

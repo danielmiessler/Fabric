@@ -1,11 +1,10 @@
 package openai
 
 import (
-	neturl "net/url"
-	"path"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/chat"
+	"github.com/danielmiessler/fabric/internal/util"
 )
 
 // MessageConversionResult holds the common conversion result
@@ -40,6 +39,5 @@ func isPDF(url string) bool {
 		mimeType, _, _ := strings.Cut(rest, ";")
 		return strings.EqualFold(mimeType, "application/pdf")
 	}
-	parsed, err := neturl.Parse(url)
-	return err == nil && strings.EqualFold(path.Ext(parsed.Path), ".pdf")
+	return util.IsPDFURL(url)
 }

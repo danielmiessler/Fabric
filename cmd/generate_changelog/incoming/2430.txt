@@ -1,0 +1,3 @@
+### PR [#2430](https://github.com/danielmiessler/Fabric/pull/2430) by [qirh](https://github.com/qirh) and [ksylvan](https://github.com/ksylvan): feat(perplexity): add X-Pplx-Integration header to Perplexity requests
+
+- Added the `X-Pplx-Integration` header to outgoing Perplexity API requests.

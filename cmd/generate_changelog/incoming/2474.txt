@@ -1,0 +1,3 @@
+### PR [#2474](https://github.com/danielmiessler/Fabric/pull/2474) by [farisbasha](https://github.com/farisbasha): fix(code2context): trim -ignore patterns and drop empty ones
+
+- Fix: `code2context -ignore` no longer skips the whole project for an empty pattern (`-ignore ""`, a trailing comma or `,,`), and a space after a comma no longer stops the next pattern from matching

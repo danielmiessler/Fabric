@@ -541,6 +541,11 @@ var ProviderMap = map[string]ProviderConfig{
 		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
+	"Lebrel": {
+		Name:                "Lebrel",
+		BaseURL:             "https://attested.lebrel.ai/v1",
+		ImplementsResponses: false,
+	},
 	"LiteLLM": {
 		Name:                "LiteLLM",
 		BaseURL:             "http://localhost:4000",

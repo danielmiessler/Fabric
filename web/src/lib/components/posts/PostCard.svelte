@@ -17,7 +17,7 @@
   <a 
     href="/posts/{post.slug}"
     class="absolute inset-0" 
-    data-sveltekit-preload-data="off"
+    data-sveltekit-preload-data="false"
   >
     <span class="sr-only">View {post.metadata?.title}</span>
   </a>

@@ -6,13 +6,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/vertex"
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"github.com/anthropics/anthropic-sdk-go/v2/vertex"
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	anthropicplugin "github.com/danielmiessler/fabric/internal/plugins/ai/anthropic"
 	"github.com/danielmiessler/fabric/internal/plugins/ai/geminicommon"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -23,7 +25,23 @@ const (
 	cloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform"
 	defaultRegion      = "global"
 	defaultMaxTokens   = 4096
+
+	// legacyVertexAPIVersion is the Vertex AI name of the API version that
+	// accepts temperature and top_p (anthropic.LegacyAPIVersion). SDK v1 sent it.
+	legacyVertexAPIVersion = "vertex-2023-10-16"
 )
+
+// samplingOptions returns the anthropic plugin's sampling options for Vertex AI.
+// Vertex AI reads the API version from the anthropic_version body field. The SDK
+// copies the header into that field only when the body has no such field, so
+// this body value wins.
+func samplingOptions(opts *domain.ChatOptions) []option.RequestOption {
+	reqOpts := anthropicplugin.SamplingOptions(opts)
+	if reqOpts == nil {
+		return nil
+	}
+	return append(reqOpts, option.WithJSONSet("anthropic_version", legacyVertexAPIVersion))
+}
 
 // NewClient creates a new Vertex AI client for accessing Claude models via Google Cloud
 func NewClient() (ret *Client) {
@@ -61,9 +79,7 @@ func (c *Client) configure() error {
 	return nil
 }
 
-func (c *Client) ListModels(_ context.Context) ([]string, error) {
-	ctx := context.Background()
-
+func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	creds, err := google.FindDefaultCredentials(ctx, cloudPlatformScope)
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T("vertexai_failed_google_credentials"), err)
@@ -142,14 +158,7 @@ func (c *Client) sendClaude(ctx context.Context, msgs []*chat.ChatCompletionMess
 		Messages:  anthropicMessages,
 	}
 
-	// Some Claude models reject a request that sets both Temperature and TopP.
-	if opts.TopP != domain.DefaultTopP {
-		params.TopP = anthropic.Opt(opts.TopP)
-	} else {
-		params.Temperature = anthropic.Opt(opts.Temperature)
-	}
-
-	response, err := c.client.Messages.New(ctx, params)
+	response, err := c.client.Messages.New(ctx, params, samplingOptions(opts)...)
 	if err != nil {
 		return "", err
 	}
@@ -168,21 +177,20 @@ func (c *Client) sendClaude(ctx context.Context, msgs []*chat.ChatCompletionMess
 	return strings.Join(textParts, ""), nil
 }
 
-func (c *Client) SendStream(_ context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) error {
+func (c *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) error {
 	if isGeminiModel(opts.Model) {
-		return c.sendStreamGemini(msgs, opts, channel)
+		return c.sendStreamGemini(ctx, msgs, opts, channel)
 	}
-	return c.sendStreamClaude(msgs, opts, channel)
+	return c.sendStreamClaude(ctx, msgs, opts, channel)
 }
 
-func (c *Client) sendStreamClaude(msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) error {
+func (c *Client) sendStreamClaude(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) error {
 	if c.client == nil {
 		close(channel)
 		return errors.New(i18n.T("vertexai_client_not_initialized"))
 	}
 
 	defer close(channel)
-	ctx := context.Background()
 
 	anthropicMessages := c.toMessages(msgs)
 	if len(anthropicMessages) == 0 {
@@ -195,14 +203,7 @@ func (c *Client) sendStreamClaude(msgs []*chat.ChatCompletionMessage, opts *doma
 		Messages:  anthropicMessages,
 	}
 
-	// Some Claude models reject a request that sets both Temperature and TopP.
-	if opts.TopP != domain.DefaultTopP {
-		params.TopP = anthropic.Opt(opts.TopP)
-	} else {
-		params.Temperature = anthropic.Opt(opts.Temperature)
-	}
-
-	stream := c.client.Messages.NewStreaming(ctx, params)
+	stream := c.client.Messages.NewStreaming(ctx, params, samplingOptions(opts)...)
 
 	for stream.Next() {
 		event := stream.Current()
@@ -258,7 +259,10 @@ func (c *Client) sendGemini(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return "", fmt.Errorf(i18n.T("vertexai_failed_gemini_client"), err)
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
 	if len(contents) == 0 {
 		return "", errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -313,9 +317,8 @@ func parseGeminiThinking(level domain.ThinkingLevel) *genai.ThinkingConfig {
 	return nil
 }
 
-func (c *Client) sendStreamGemini(msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) error {
+func (c *Client) sendStreamGemini(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) error {
 	defer close(channel)
-	ctx := context.Background()
 
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		Project:  c.ProjectID.Value,
@@ -326,7 +329,10 @@ func (c *Client) sendStreamGemini(msgs []*chat.ChatCompletionMessage, opts *doma
 		return fmt.Errorf(i18n.T("vertexai_failed_gemini_client"), err)
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return err
+	}
 	if len(contents) == 0 {
 		return errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -357,10 +363,14 @@ func (c *Client) sendStreamGemini(msgs []*chat.ChatCompletionMessage, opts *doma
 				Type: domain.StreamTypeUsage,
 				Usage: &domain.UsageMetadata{
 					InputTokens:  int(response.UsageMetadata.PromptTokenCount),
-					OutputTokens: int(response.UsageMetadata.CandidatesTokenCount),
+					OutputTokens: geminicommon.OutputTokenCount(response.UsageMetadata),
 					TotalTokens:  int(response.UsageMetadata.TotalTokenCount),
 				},
 			}
+		}
+
+		if blockedErr := geminicommon.BlockedError(response); blockedErr != nil {
+			return blockedErr
 		}
 	}
 

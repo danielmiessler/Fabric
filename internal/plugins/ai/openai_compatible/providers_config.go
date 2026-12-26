@@ -44,18 +44,27 @@ type ProviderConfig struct {
 	// ApiKeyOptional makes the API key not required at setup. Local servers
 	// such as Apple's fm serve accept requests without a key.
 	ApiKeyOptional bool
+	// KeyScopedModels marks a provider whose model list changes with the API
+	// key. ListModels then gets the list from the API with the active key each
+	// time. It does not read or write the model cache, because that cache uses
+	// only the URL. An empty list or an error goes back to the caller as it is.
+	KeyScopedModels bool
+	// ReasoningOff tells how --thinking=off finds the reasoning capability of a model.
+	ReasoningOff openai.ReasoningOffSource
 }
 
 // Client is the common structure for all OpenAI-compatible providers
 type Client struct {
 	*openai.Client
-	modelsURL string // endpoint URL or a "static:" key
+	modelsURL       string // endpoint URL or a "static:" key
+	keyScopedModels bool
 }
 
 // NewClient creates a new OpenAI-compatible client for the specified provider
 func NewClient(providerConfig ProviderConfig) *Client {
 	client := &Client{
-		modelsURL: providerConfig.ModelsURL,
+		modelsURL:       providerConfig.ModelsURL,
+		keyScopedModels: providerConfig.KeyScopedModels,
 	}
 	client.Client = openai.NewClientCompatibleWithResponses(
 		providerConfig.Name,
@@ -68,6 +77,7 @@ func NewClient(providerConfig ProviderConfig) *Client {
 	client.Client.SetSessionHeaderName(providerConfig.SessionHeader)
 	client.Client.SetUserAgent(providerConfig.UserAgent)
 	client.Client.ApiKey.Required = !providerConfig.ApiKeyOptional
+	client.Client.SetReasoningOffSource(providerConfig.ReasoningOff)
 	return client
 }
 
@@ -84,9 +94,15 @@ func (c *Client) IsConfigured() bool {
 
 // ListModels overrides the default ListModels to handle different response formats
 func (c *Client) ListModels(ctx context.Context) ([]string, error) {
+	if c.GetName() == "Kunavo" {
+		return c.kunavoChatModels(ctx)
+	}
+	if c.keyScopedModels {
+		return c.keyScopedModelList(ctx)
+	}
 	if c.modelsURL != "" {
 		if c.modelsURL == "static:abacus" {
-			models, err := c.fetchAbacusModels()
+			models, err := c.fetchAbacusModels(ctx)
 			if err == nil && len(models) > 0 {
 				return models, nil
 			}
@@ -96,8 +112,7 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 		if strings.HasPrefix(c.modelsURL, "static:") {
 			return c.getStaticModels(c.modelsURL)
 		}
-		// TODO: pass ctx instead of context.Background().
-		return openai.FetchModelsDirectly(context.Background(), c.modelsURL, c.Client.ApiKey.Value, c.GetName(), nil)
+		return openai.FetchModelsDirectly(ctx, c.modelsURL, c.Client.ApiKey.Value, c.GetName(), nil)
 	}
 
 	models, err := c.Client.ListModels(ctx)
@@ -108,8 +123,46 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	return c.DirectlyGetModels(ctx)
 }
 
-func (c *Client) fetchAbacusModels() ([]string, error) {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, abacusRouteLLMModelsURL, nil)
+// keyScopedModelList asks the SDK client for the models of the active key. It
+// does not fall back to the direct fetch, because that fetch uses the model
+// cache.
+func (c *Client) keyScopedModelList(ctx context.Context) ([]string, error) {
+	if c.ApiClient == nil {
+		return nil, fmt.Errorf(i18n.T("vendor_not_configured"), c.GetName())
+	}
+	page, err := c.ApiClient.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		ids = append(ids, model.ID)
+	}
+	return ids, nil
+}
+
+// Kunavo lists chat and media models together. Filter before the shared
+// OpenAI client reduces the catalog to IDs and loses the endpoint metadata.
+func (c *Client) kunavoChatModels(ctx context.Context) ([]string, error) {
+	page, err := c.ApiClient.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		var meta struct {
+			Endpoint string `json:"endpoint"`
+		}
+		raw := model.JSON.ExtraFields["kunavo"].Raw()
+		if json.Unmarshal([]byte(raw), &meta) == nil && meta.Endpoint == "chat" {
+			ids = append(ids, model.ID)
+		}
+	}
+	return ids, nil
+}
+
+func (c *Client) fetchAbacusModels(ctx context.Context) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, abacusRouteLLMModelsURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -243,15 +296,36 @@ var ProviderMap = map[string]ProviderConfig{
 		ModelsURL:           "static:abacus",
 		ImplementsResponses: false,
 	},
+	"AIGROW": {
+		Name:                "AIGROW",
+		BaseURL:             "https://aigrow.gg/v1",
+		ImplementsResponses: false,
+	},
 	"AIML": {
 		Name:                "AIML",
 		BaseURL:             "https://api.aimlapi.com/v1",
+		ImplementsResponses: false,
+	},
+	"airub": {
+		Name:                "airub",
+		BaseURL:             "https://api.airub.ru/v1",
+		ImplementsResponses: false,
+	},
+	"AIStupidLevel": {
+		Name:                "AIStupidLevel",
+		BaseURL:             "https://aistupidlevel.info/v1",
 		ImplementsResponses: false,
 	},
 	"Aliyun DashScope": {
 		Name:                "Aliyun DashScope",
 		BaseURL:             "https://dashscope.aliyuncs.com/compatible-mode/v1",
 		ImplementsResponses: false,
+	},
+	"Anubis Router": {
+		Name:                "Anubis Router",
+		BaseURL:             "https://api.anubisrouter.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"Apple Foundation Models": {
 		Name:                "Apple Foundation Models",
@@ -262,6 +336,27 @@ var ProviderMap = map[string]ProviderConfig{
 	"API Route": {
 		Name:                "API Route",
 		BaseURL:             "https://global.api-route.com/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"Atlara": {
+		Name:                "Atlara",
+		BaseURL:             "https://api.atlara.ai/v1",
+		ImplementsResponses: false,
+	},
+	"AtlasCloud": {
+		Name:                "AtlasCloud",
+		BaseURL:             "https://api.atlascloud.ai/v1",
+		ImplementsResponses: false,
+	},
+	"AtmoRouter": {
+		Name:                "AtmoRouter",
+		BaseURL:             "https://atmorouter.dev/v1",
+		ImplementsResponses: false,
+	},
+	"BeatAPI": {
+		Name:                "BeatAPI",
+		BaseURL:             "https://api.beatapi.io/v1",
 		ImplementsResponses: false,
 	},
 	"ByteDance Ark": {
@@ -269,14 +364,57 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://ark.cn-beijing.volces.com/api/v3",
 		ImplementsResponses: false,
 	},
+	"BF16": {
+		Name:                "BF16",
+		BaseURL:             "https://api.bf16.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Brocoding": {
+		Name:                "Brocoding",
+		BaseURL:             "https://brocod.ing/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"BullModel": {
+		Name:                "BullModel",
+		BaseURL:             "https://api.bullmodel.com/v1",
+		ImplementsResponses: false,
+	},
 	"Cerebras": {
 		Name:                "Cerebras",
 		BaseURL:             "https://api.cerebras.ai/v1",
 		ImplementsResponses: false,
 	},
+	"cheapaimodel": {
+		Name:                "cheapaimodel",
+		BaseURL:             "https://api.cheapaimodel.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"llmbuzz": {
+		Name:                "llmbuzz",
+		BaseURL:             "https://api.llm.buzz/api/v1",
+		ImplementsResponses: false,
+	},
 	"Cheaper Inference": {
 		Name:                "Cheaper Inference",
 		BaseURL:             "https://api.cheaperinference.com/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"CloudGPU": {
+		Name:                "CloudGPU",
+		BaseURL:             "https://cloudgpu.app/v1",
+		ImplementsResponses: false,
+	},
+	"CommentLLM": {
+		Name:                "CommentLLM",
+		BaseURL:             "https://api.commentllm.com/v1",
+		ImplementsResponses: true,
+	},
+	"DarkAPI": {
+		Name:                "DarkAPI",
+		BaseURL:             "https://api.darkapi.ai/v1",
 		ImplementsResponses: false,
 	},
 	"DeepSeek": {
@@ -287,26 +425,94 @@ var ProviderMap = map[string]ProviderConfig{
 	"DemonRoute": {
 		Name:                "DemonRoute",
 		BaseURL:             "https://api.demonroute.com/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
+	},
+	"Dory2-Metal": {
+		Name:                "Dory2-Metal",
+		BaseURL:             "http://localhost:8427/v1",
+		ImplementsResponses: true,
+		ApiKeyOptional:      true,
+		// https://github.com/maralski/dory2-metal/blob/main/docs/api.md#reasoning
+		ReasoningOff: openai.ReasoningOffAllModels,
 	},
 	"Eden AI": {
 		Name:                "Eden AI",
 		BaseURL:             "https://api.edenai.run/v3",
 		ImplementsResponses: false,
 	},
+	"EmpirioLabs AI": {
+		Name:                "EmpirioLabs AI",
+		BaseURL:             "https://api.empiriolabs.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Flatkey": {
+		Name:                "Flatkey",
+		BaseURL:             "https://router.flatkey.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
+	"Fluence": {
+		Name:                "Fluence",
+		BaseURL:             "https://api.fluence.cloud/v1",
+		ImplementsResponses: false,
+	},
 	"FuturMix": {
 		Name:                "FuturMix",
 		BaseURL:             "https://futurmix.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"GenMagic": {
+		Name:                "GenMagic",
+		BaseURL:             "https://genmagic.co/api/v1",
+		ImplementsResponses: false,
+	},
+	"GMI Cloud": {
+		Name:                "GMI Cloud",
+		BaseURL:             "https://api.gmi-serving.com/v1",
+		ImplementsResponses: false,
+	},
+	"Guts Verse": {
+		Name:                "Guts Verse",
+		BaseURL:             "https://api.gutsverse.com/v1",
+		ImplementsResponses: false,
+	},
+	"Hopscotch": {
+		Name:                "Hopscotch",
+		BaseURL:             "https://api.hopscotchlabs.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Hostinger Router": {
+		Name:                "Hostinger Router",
+		BaseURL:             "https://router.hostinger.com/v1",
+		ImplementsResponses: false,
+	},
+	"Impact Relay": {
+		Name:                "Impact Relay",
+		BaseURL:             "https://api.impact-relay.com/v1",
+		ImplementsResponses: false,
+	},
+	"Infer": {
+		Name:                "Infer",
+		BaseURL:             "https://infer.flow7.org/v1",
+		ImplementsResponses: false,
+	},
+	"Inference.net": {
+		Name:                "Inference.net",
+		BaseURL:             "https://api.inference.net/v1",
 		ImplementsResponses: false,
 	},
 	"Infermatic": {
 		Name:                "Infermatic",
 		BaseURL:             "https://api.totalgpt.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"GrokAI": {
 		Name:                "GrokAI",
 		BaseURL:             "https://api.x.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: true,
 		// xAI's Responses API uses the "web_search" tool type, not "web_search_preview".
 		// It also accepts an "x_search" tool entry.
@@ -318,19 +524,52 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.groq.com/openai/v1",
 		ImplementsResponses: false,
 	},
+	"Kitool": {
+		Name:                "Kitool",
+		BaseURL:             "https://kitool.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"Kunavo": {
+		Name:                "Kunavo",
+		BaseURL:             "https://api.kunavo.com/v1",
+		ImplementsResponses: false,
+	},
 	"Langdock": {
 		Name:                "Langdock",
 		BaseURL:             "https://api.langdock.com/openai/{{REGION=us}}/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"LiteLLM": {
 		Name:                "LiteLLM",
 		BaseURL:             "http://localhost:4000",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"llm.buzz": {
+		Name:                "llm.buzz",
+		BaseURL:             "https://api.llm.buzz/api/v1",
 		ImplementsResponses: false,
 	},
 	"llmman": {
 		Name:                "llmman",
 		BaseURL:             "http://localhost:17434/v1",
+		ImplementsResponses: false,
+	},
+	"LLMTR": {
+		Name:                "LLMTR",
+		BaseURL:             "https://llmtr.com/v1",
+		ImplementsResponses: false,
+	},
+	"LowRefusal": {
+		Name:                "LowRefusal",
+		BaseURL:             "https://lowrefusal.com/v1",
+		ImplementsResponses: false,
+	},
+	"Lunomi": {
+		Name:                "Lunomi",
+		BaseURL:             "https://api.lunomi.io/v1",
 		ImplementsResponses: false,
 	},
 	"Mammouth": {
@@ -347,6 +586,22 @@ var ProviderMap = map[string]ProviderConfig{
 	"Mistral": {
 		Name:                "Mistral",
 		BaseURL:             "https://api.mistral.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"Morse": {
+		Name:                "Morse",
+		BaseURL:             "https://inference.trymorse.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Nodecode": {
+		Name:                "Nodecode",
+		BaseURL:             "https://api.nodecode.ai/v1",
+		ImplementsResponses: false,
+	},
+	"NotHoly": {
+		Name:                "NotHoly",
+		BaseURL:             "https://api.notholy.com/v1",
 		ImplementsResponses: false,
 	},
 	"Novita AI": {
@@ -357,6 +612,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"onomeo": {
 		Name:                "onomeo",
 		BaseURL:             "https://onomeo.com/v1",
+		ImplementsResponses: false,
+	},
+	"Obscurify AI": {
+		Name:                "Obscurify AI",
+		BaseURL:             "https://obscurify.ai/v1",
 		ImplementsResponses: false,
 	},
 	"OpenCode Go": {
@@ -373,10 +633,17 @@ var ProviderMap = map[string]ProviderConfig{
 		SessionHeader:       openCodeSessionHeader,
 		UserAgent:           "fabric",
 	},
+	"OpenLux": {
+		Name:                "OpenLux",
+		BaseURL:             "https://api.openlux.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
 	"OpenRouter": {
 		Name:                "OpenRouter",
 		BaseURL:             "https://openrouter.ai/api/v1",
 		ImplementsResponses: false,
+		ReasoningOff:        openai.ReasoningOffModelList,
 	},
 	"Opper": {
 		Name:                "Opper",
@@ -398,9 +665,41 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.pzero.studio/v1",
 		ImplementsResponses: false,
 	},
+	"Rapid-MLX": {
+		Name:                "Rapid-MLX",
+		BaseURL:             "http://localhost:8000/v1",
+		ImplementsResponses: false,
+		ApiKeyOptional:      true,
+	},
 	"Requesty": {
 		Name:                "Requesty",
 		BaseURL:             "https://router.requesty.ai/v1",
+		ImplementsResponses: false,
+	},
+	"RuAPI": {
+		Name:                "RuAPI",
+		BaseURL:             "https://www.ruapi.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Runcrate": {
+		Name:                "Runcrate",
+		BaseURL:             "https://api.runcrate.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Scenepond": {
+		Name:                "Scenepond",
+		BaseURL:             "https://open.scenepond.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
+	"Scrokroad": {
+		Name:                "Scrokroad",
+		BaseURL:             "https://api.scrokroad.com/v1",
+		ImplementsResponses: false,
+	},
+	"Sidehop": {
+		Name:                "Sidehop",
+		BaseURL:             "https://api.sidehop.com/v1",
 		ImplementsResponses: false,
 	},
 	"SiliconCloud": {
@@ -408,9 +707,30 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.siliconflow.cn/v1",
 		ImplementsResponses: false,
 	},
+	"StandardCompute": {
+		Name:                "StandardCompute",
+		BaseURL:             "https://api.stdcmpt.com/v1",
+		ImplementsResponses: false,
+	},
+	"Straitly": {
+		Name:                "Straitly",
+		BaseURL:             "https://api.straitly.ai/v1",
+		ImplementsResponses: false,
+	},
+	"Synap": {
+		Name:                "Synap",
+		BaseURL:             "https://synap402.com/v1",
+		ImplementsResponses: false,
+	},
 	"Synthorai": {
 		Name:                "Synthorai",
 		BaseURL:             "https://synthorai.io/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"TeamoRouter": {
+		Name:                "TeamoRouter",
+		BaseURL:             "https://api.teamorouter.com/v1",
 		ImplementsResponses: false,
 	},
 	"Together": {
@@ -418,9 +738,24 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.together.xyz/v1",
 		ImplementsResponses: false,
 	},
+	"TopxAI": {
+		Name:                "TopxAI",
+		BaseURL:             "https://api.topxai.xyz/v1",
+		ImplementsResponses: false,
+	},
 	"TrustedRouter": {
 		Name:                "TrustedRouter",
 		BaseURL:             "https://api.trustedrouter.com/v1",
+		ImplementsResponses: false,
+	},
+	"MartLLM": {
+		Name:                "MartLLM",
+		BaseURL:             "https://api.martllm.com/v1",
+		ImplementsResponses: false,
+	},
+	"UncensoredLabs": {
+		Name:                "UncensoredLabs",
+		BaseURL:             "https://uncensoredlabs.dev/v1",
 		ImplementsResponses: false,
 	},
 	"Venice AI": {
@@ -428,14 +763,39 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.venice.ai/api/v1",
 		ImplementsResponses: false,
 	},
+	"Vuto": {
+		Name:                "Vuto",
+		BaseURL:             "https://vuto.ai/v2",
+		ImplementsResponses: false,
+	},
 	"WebWright": {
 		Name:                "WebWright",
 		BaseURL:             "https://webwright.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Wiro": {
+		Name:                "Wiro",
+		BaseURL:             "https://llm.wiro.ai/v1",
+		ImplementsResponses: false,
+	},
+	"WorldRouter": {
+		Name:                "WorldRouter",
+		BaseURL:             "https://inference-api.worldrouter.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	// Xindu lists only the models of the active key's group. KeyScopedModels
+	// keeps that list out of the URL-keyed model cache.
+	"Xindu": {
+		Name:                "Xindu",
+		BaseURL:             "https://xindu.xyz/v1",
+		ImplementsResponses: true,
+		KeyScopedModels:     true,
+	},
 	"Y-API": {
 		Name:                "Y-API",
 		BaseURL:             "https://api.y-api.bestvirtualgoods.com/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"Z AI": {

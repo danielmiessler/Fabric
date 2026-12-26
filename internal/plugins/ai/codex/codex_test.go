@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,6 +25,14 @@ import (
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/shared/constant"
 )
+
+func TestMain(m *testing.M) {
+	if _, err := i18n.Init("en"); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to init i18n: %v\n", err)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
 
 func TestBuildAuthorizeURLIncludesPKCE(t *testing.T) {
 	pkce := pkceCodes{
@@ -154,6 +163,25 @@ func TestBuildCodexResponseParamsMovesSystemPromptToInstructions(t *testing.T) {
 	}
 	if len(req.Input.OfInputItemList) != 1 {
 		t.Fatalf("input length = %d, want 1 user message", len(req.Input.OfInputItemList))
+	}
+}
+
+func TestBuildCodexResponseParamsUsesCodexWebSearchToolType(t *testing.T) {
+	client := NewClient()
+
+	req := client.buildCodexResponseParams([]*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "What changed in the latest release?"},
+	}, &domain.ChatOptions{
+		Model:  "gpt-5.4",
+		Search: true,
+	})
+
+	encoded, err := json.Marshal(req.Tools)
+	if err != nil {
+		t.Fatalf("json.Marshal(tools) error = %v", err)
+	}
+	if got, want := string(encoded), `[{"type":"web_search"}]`; got != want {
+		t.Fatalf("tools = %s, want %s", got, want)
 	}
 }
 
@@ -897,5 +925,117 @@ func TestRunOAuthFlowIgnoresCallbackWithWrongState(t *testing.T) {
 	}
 	if got := <-badStatus; got != http.StatusBadRequest {
 		t.Fatalf("wrong-state callback status = %d, want %d", got, http.StatusBadRequest)
+	}
+}
+
+func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
+			"type":  string(constant.ResponseOutputTextDelta("").Default()),
+			"delta": "partial",
+		}))
+		writeSSE(w, "data: "+`{"type":"response.failed","sequence_number":2,"response":{"id":"resp_1","object":"response","created_at":0,"status":"failed","model":"gpt-5.4","output":[],"error":{"code":"server_error","message":"The model failed to generate a response."},"parallel_tool_calls":false,"tool_choice":"auto","tools":[]}}`)
+		writeSSE(w, "data: [DONE]")
+	}))
+	defer apiServer.Close()
+
+	client := newConfiguredTestClient(t, apiServer.URL, "acct_failed", testJWT("acct_failed", time.Now().Add(time.Hour)))
+
+	updates := make(chan domain.StreamUpdate, 8)
+	err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+	}, &domain.ChatOptions{Model: "gpt-5.4"}, updates)
+	if err == nil {
+		t.Fatal("SendStream() error = nil, want the error of the failed response")
+	}
+	if !strings.Contains(err.Error(), "The model failed to generate a response.") {
+		t.Fatalf("SendStream() error = %q, want the message of the failed response", err.Error())
+	}
+}
+
+func TestSendStreamReportsUsage(t *testing.T) {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
+			"type":  string(constant.ResponseOutputTextDelta("").Default()),
+			"delta": "hello",
+		}))
+		writeSSE(w, "data: "+`{"type":"response.completed","sequence_number":2,"response":{"id":"resp_1","object":"response","created_at":0,"status":"completed","model":"gpt-5.4","output":[],"parallel_tool_calls":false,"tool_choice":"auto","tools":[],"usage":{"input_tokens":11,"input_tokens_details":{"cached_tokens":0},"output_tokens":7,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":18}}}`)
+		writeSSE(w, "data: [DONE]")
+	}))
+	defer apiServer.Close()
+
+	client := newConfiguredTestClient(t, apiServer.URL, "acct_usage", testJWT("acct_usage", time.Now().Add(time.Hour)))
+
+	updates := make(chan domain.StreamUpdate, 8)
+	if err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+	}, &domain.ChatOptions{Model: "gpt-5.4"}, updates); err != nil {
+		t.Fatalf("SendStream() error = %v", err)
+	}
+
+	var usage *domain.UsageMetadata
+	for update := range updates {
+		if update.Type == domain.StreamTypeUsage {
+			usage = update.Usage
+		}
+	}
+	if usage == nil {
+		t.Fatal("SendStream() reported no usage")
+	}
+	if *usage != (domain.UsageMetadata{InputTokens: 11, OutputTokens: 7, TotalTokens: 18}) {
+		t.Fatalf("usage = %+v, want 11 input, 7 output, 18 total", *usage)
+	}
+}
+
+func TestConfigureRejectsPlaintextRemoteOrigins(t *testing.T) {
+	// The auth server fails the test if a token request gets to it.
+	authServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected auth request to %s", r.URL.Path)
+	}))
+	defer authServer.Close()
+
+	for _, tc := range []struct{ name, api, auth, origin string }{
+		{"auth origin", defaultBaseURL, "http://auth.example.com", "http://auth.example.com"},
+		{"api origin", "http://api.example.com/codex", authServer.URL, "http://api.example.com"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := NewClient()
+			client.ApiBaseURL.Value = tc.api
+			client.AuthBaseURL.Value = tc.auth
+			client.RefreshToken.Value = "synthetic-refresh-token"
+
+			// The check runs before any token request, so nothing is sent.
+			err := client.configure()
+			if err == nil || !strings.Contains(err.Error(), tc.origin) {
+				t.Fatalf("configure() error = %v, want a refusal of %s", err, tc.origin)
+			}
+			if strings.Contains(err.Error(), "synthetic-refresh-token") {
+				t.Fatalf("error leaks the refresh token: %v", err)
+			}
+		})
+	}
+}
+
+func TestSetupRejectsPlaintextRemoteAuthOrigin(t *testing.T) {
+	// Empty answers keep the current values.
+	stdin, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = w.Close()
+	oldStdin := os.Stdin
+	os.Stdin = stdin
+	t.Cleanup(func() { os.Stdin = oldStdin; _ = stdin.Close() })
+
+	client := NewClient()
+	client.AuthBaseURL.Value = "http://auth.example.com"
+	t.Setenv(client.AuthBaseURL.EnvVariable, "")
+	t.Setenv(client.ApiBaseURL.EnvVariable, "")
+
+	// The check runs before the OAuth flow opens a browser.
+	if err := client.Setup(); err == nil || !strings.Contains(err.Error(), "http://auth.example.com") {
+		t.Fatalf("Setup() error = %v, want a refusal of http://auth.example.com", err)
 	}
 }

@@ -46,7 +46,7 @@ func recordFirstStreamError(errChan chan error, err error) {
 	select {
 	case errChan <- err:
 	default:
-		debuglog.Debug(debuglog.Wire, "additional stream error discarded: %v\n", err)
+		debuglog.Debug(debuglog.Wire, "additional stream error discarded\n")
 	}
 }
 
@@ -87,7 +87,8 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		defer unlock()
 	}
 
-	if session, err = o.BuildSession(request, opts.Raw, true); err != nil {
+	// A dry run does not save the session, so it does not announce a new one.
+	if session, err = o.BuildSession(request, opts.Raw, !o.DryRun); err != nil {
 		return
 	}
 
@@ -101,7 +102,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 	if debuglog.GetLevel() >= debuglog.Wire {
 		debuglog.Debug(debuglog.Wire, "FABRIC->LLM request messages (%d)\n", len(vendorMessages))
 		for i, msg := range vendorMessages {
-			debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] role=%s content=%q\n", i, msg.Role, msg.Content)
+			debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] role=%s bytes=%d\n", i, msg.Role, len(msg.Content))
 			if len(msg.MultiContent) > 0 {
 				debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] parts=%d\n", i, len(msg.MultiContent))
 			}
@@ -139,13 +140,13 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		go func() {
 			defer close(done)
 			if streamErr := o.vendor.SendStream(ctx, session.GetVendorMessages(), opts, responseChan); streamErr != nil {
-				recordFirstStreamError(errChan, streamErr)
+				recordFirstStreamError(errChan, &domain.ProviderError{Err: streamErr})
 			}
 		}()
 
 		for update := range responseChan {
 			if debuglog.GetLevel() >= debuglog.Wire {
-				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s content=%q\n", update.Type, update.Content)
+				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s bytes=%d\n", update.Type, len(update.Content))
 				if update.Usage != nil {
 					debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream usage input=%d output=%d total=%d\n", update.Usage.InputTokens, update.Usage.OutputTokens, update.Usage.TotalTokens)
 				}
@@ -184,10 +185,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 					)
 				}
 			case domain.StreamTypeError:
-				if !opts.Quiet {
-					fmt.Fprintf(os.Stderr, "%s\n", fmt.Sprintf(i18n.T("chatter_error_stream_update"), update.Content))
-				}
-				recordFirstStreamError(errChan, errors.New(update.Content))
+				recordFirstStreamError(errChan, &domain.ProviderError{Err: errors.New(update.Content)})
 			}
 		}
 
@@ -208,10 +206,11 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		}
 	} else {
 		if message, err = o.vendor.Send(ctx, session.GetVendorMessages(), opts); err != nil {
+			err = &domain.ProviderError{Err: err}
 			return
 		}
 		if debuglog.GetLevel() >= debuglog.Wire {
-			debuglog.Debug(debuglog.Wire, "LLM->FABRIC response content=%q\n", message)
+			debuglog.Debug(debuglog.Wire, "LLM->FABRIC response bytes=%d\n", len(message))
 		}
 	}
 
@@ -219,7 +218,8 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		message = domain.StripThinkBlocks(message, opts.ThinkStartTag, opts.ThinkEndTag)
 	}
 
-	if message == "" {
+	// Most vendors end a stream with a newline, so an empty reply is not always "".
+	if strings.TrimSpace(message) == "" {
 		session = nil
 		err = errors.New(i18n.T("chatter_error_empty_response"))
 		return
@@ -227,7 +227,9 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 
 	// Apply file changes only in CLI mode, where UpdateChan is nil.
 	// API mode streams responses and must not write files without supervision.
-	if request.PatternName == "create_coding_feature" && opts.UpdateChan == nil {
+	// A dry run reply is the request text, and the pattern in it has an example
+	// of the file changes format. Do not apply that example.
+	if request.PatternName == "create_coding_feature" && opts.UpdateChan == nil && !o.DryRun {
 		summary, fileChanges, parseErr := domain.ParseFileChanges(message)
 		if parseErr != nil {
 			// The error can contain a path or an operation from the model.
@@ -250,7 +252,9 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 
 	session.Append(&chat.ChatCompletionMessage{Role: chat.ChatMessageRoleAssistant, Content: message})
 
-	if session.Name != "" {
+	// A dry run reply is not a model reply. If the session keeps it, the next
+	// request sends it to the model.
+	if session.Name != "" && !o.DryRun {
 		err = o.db.Sessions.SaveSession(session)
 	}
 	return

@@ -20,12 +20,29 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
 
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+
+      # The release workflow does not build race objects. Hash this file into the
+      # cache key, so that a release cannot save its cache under the same key.
       - name: Set up Go
-        uses: actions/setup-go@v6
+        id: setup-go
+        uses: actions/setup-go@v6.5.0
         with:
           go-version-file: ./go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/workflows/ci.yml
+
+      # The go command deletes cache entries that are unused for 5 days. Without
+      # this step, the first go test deletes the race objects from an old cache.
+      - name: Keep restored build cache entries
+        if: steps.setup-go.outputs.cache-hit == 'true'
+        run: find "$(go env GOCACHE)" -type f -exec touch {} +
 
       - name: Run tests
         run: go test -v ./...
@@ -38,7 +55,7 @@ jobs:
           go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest ./...
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v21
+        uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Check Formatting
         run: nix flake check
@@ -50,10 +67,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v6.5.0
         with:
           go-version-file: ./go.mod
 

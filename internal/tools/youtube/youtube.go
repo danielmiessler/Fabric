@@ -4,9 +4,14 @@
 // - yt-dlp: Required for transcript extraction (must be installed separately)
 // - ffmpeg and tesseract: Required, with yt-dlp, for visual extraction
 // - YouTube API key: Optional, only needed for comments, metadata, duration, and playlists
+// - Tapline API key: Optional, gets transcripts, comments, metadata, and playlists over HTTPS
+// - TranscriptFetch API key: Optional, gets transcripts over HTTPS
 //
 // The implementation uses yt-dlp for transcript extraction and the YouTube API
-// for comments/metadata.
+// for comments/metadata. When a Tapline API key is set, Tapline is asked first:
+// transcripts fall back to yt-dlp, and comments, metadata, and playlists fall
+// back to the YouTube API when its key is set. TranscriptFetch, when its key is set, is asked
+// for a transcript after Tapline and before yt-dlp.
 package youtube
 
 import (
@@ -17,6 +22,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"os"
@@ -33,6 +39,8 @@ import (
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/tapline"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
 	"github.com/kballard/go-shellquote"
 
 	"google.golang.org/api/option"
@@ -46,6 +54,7 @@ var playlistPatternRegex *regexp.Regexp
 var vttTagRegex *regexp.Regexp
 var durationRegex *regexp.Regexp
 var ffmpegPtsTimeRegex *regexp.Regexp
+var playlistPageDelay = time.Second
 
 const TimeGapForRepeats = 10 // seconds
 
@@ -77,6 +86,9 @@ func NewYouTube() (ret *YouTube) {
 	}
 
 	ret.ApiKey = ret.AddSetupQuestion("API key", false)
+	ret.Tapline = tapline.NewClient()
+	ret.TranscriptFetch = transcriptfetch.NewClient()
+	ret.normalizeRegex = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)
 
 	return
 }
@@ -87,6 +99,11 @@ type YouTube struct {
 	// YtDlpArgs holds the yt-dlp arguments from the --yt-dlp-args flag or the
 	// config file. GrabTranscript and GrabTranscriptWithTimestamps use them.
 	YtDlpArgs string
+	// Tapline, when its key is set, is asked first. On an error, transcripts fall back to yt-dlp,
+	// and comments, metadata, and playlists fall back to the YouTube API when its key is set.
+	Tapline *tapline.Client
+	// TranscriptFetch, when its key is set, is asked for transcripts after Tapline and before yt-dlp.
+	TranscriptFetch *transcriptfetch.Client
 
 	normalizeRegex *regexp.Regexp
 	service        *youtube.Service
@@ -98,7 +115,6 @@ func (o *YouTube) initService() (err error) {
 			err = errors.New(i18n.T("youtube_api_key_required"))
 			return
 		}
-		o.normalizeRegex = regexp.MustCompile(`[^a-zA-Z0-9]+`)
 		ctx := context.Background()
 		o.service, err = youtube.NewService(ctx, option.WithAPIKey(o.ApiKey.Value))
 	}
@@ -146,25 +162,29 @@ func (o *YouTube) GrabTranscriptForUrl(url string, language string) (ret string,
 	return o.GrabTranscript(videoId, language)
 }
 
-// GrabTranscript retrieves the transcript for the specified video ID using yt-dlp
-// and the arguments in the YtDlpArgs field.
+// GrabTranscript retrieves the transcript for the specified video ID from the hosted sources
+// whose key is set, else (or when they fail) with yt-dlp and the arguments in the YtDlpArgs field.
 // The language parameter specifies the preferred subtitle language code (e.g., "en", "es").
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscript(videoId string, language string) (ret string, err error) {
 	return o.GrabTranscriptWithArgs(videoId, language, o.YtDlpArgs)
 }
 
-// GrabTranscriptWithArgs retrieves the transcript for the specified video ID using yt-dlp
-// with custom command-line arguments. The language parameter specifies the preferred subtitle
+// GrabTranscriptWithArgs retrieves the transcript for the specified video ID from the hosted sources
+// whose key is set, else (or when they fail) with yt-dlp and custom command-line arguments, which
+// the hosted sources do not use. The language parameter specifies the preferred subtitle
 // language code. The additionalArgs parameter allows passing extra yt-dlp options like
 // "--cookies-from-browser brave" for authentication.
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
-	return o.tryMethodYtDlp(videoId, language, additionalArgs)
+	return o.grabTranscriptHostedFirst(videoId, language, o.readAndCleanVTTFile, func() (string, error) {
+		return o.tryMethodYtDlp(videoId, language, additionalArgs)
+	})
 }
 
 // GrabTranscriptWithTimestamps retrieves the transcript with timestamps for the specified
-// video ID using yt-dlp and the arguments in the YtDlpArgs field. The language parameter
+// video ID from the hosted sources whose key is set, else (or when they fail) with yt-dlp and the
+// arguments in the YtDlpArgs field. The language parameter
 // specifies the preferred subtitle language code.
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
 // It returns the timestamped transcript text or an error if the transcript cannot be retrieved.
@@ -173,21 +193,30 @@ func (o *YouTube) GrabTranscriptWithTimestamps(videoId string, language string) 
 }
 
 // GrabTranscriptWithTimestampsWithArgs retrieves the transcript with timestamps for the specified
-// video ID using yt-dlp with custom command-line arguments. The language parameter specifies the
+// video ID from the hosted sources whose key is set, else (or when they fail) with yt-dlp and custom
+// command-line arguments, which the hosted sources do not use. The language parameter specifies the
 // preferred subtitle language code. The additionalArgs parameter allows passing extra yt-dlp options.
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
 // It returns the timestamped transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithTimestampsWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
-	return o.tryMethodYtDlpWithTimestamps(videoId, language, additionalArgs)
+	return o.grabTranscriptHostedFirst(videoId, language, o.readAndFormatVTTWithTimestamps, func() (string, error) {
+		return o.tryMethodYtDlpWithTimestamps(videoId, language, additionalArgs)
+	})
 }
 
+// detectError looks for a rate limit or a login request in the yt-dlp output.
+// Progress lines start with a "[youtube]" or "[download]" tag and can contain
+// the video ID, the title or a file size, so it does not search them.
 func detectError(ytOutput io.Reader) error {
 	scanner := bufio.NewScanner(ytOutput)
 	for scanner.Scan() {
 		curLine := scanner.Text()
 		debuglog.Debug(debuglog.Trace, "%s\n", curLine)
+		if strings.HasPrefix(strings.TrimSpace(curLine), "[") {
+			continue
+		}
 		errorMessages := map[string]string{
-			"429":                                 i18n.T("youtube_rate_limit_exceeded"),
+			"HTTP Error 429":                      i18n.T("youtube_rate_limit_exceeded"),
 			"Too Many Requests":                   i18n.T("youtube_rate_limit_exceeded"),
 			"Sign in to confirm you're not a bot": i18n.T("youtube_auth_required_bot_detection"),
 			"Use --cookies-from-browser":          i18n.T("youtube_auth_required_bot_detection"),
@@ -244,7 +273,7 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	defer os.RemoveAll(tempDir)
 
 	videoURL := "https://www.youtube.com/watch?v=" + videoId
-	outputPath := filepath.Join(tempDir, "%(title)s.%(ext)s")
+	outputPath := filepath.Join(tempDir, "%(id)s.%(ext)s")
 
 	baseArgs := []string{
 		"--write-auto-subs",
@@ -302,15 +331,15 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 	var textBuilder strings.Builder
 	seenSegments := make(map[string]struct{})
 
-	for _, line := range lines {
+	for i, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || line == "WEBVTT" || strings.Contains(line, "-->") ||
 			strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
 			strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:") ||
-			isTimeStamp(line) {
+			isCueIdentifier(lines, i) {
 			continue
 		}
-		line = removeVTTTags(line)
+		line = cleanVTTText(line)
 		if line != "" {
 			if _, exists := seenSegments[line]; !exists {
 				textBuilder.WriteString(line)
@@ -341,7 +370,7 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 	// content, such as a chorus.
 	seenSegments := make(map[string]string)
 
-	for _, line := range lines {
+	for i, line := range lines {
 		line = strings.TrimSpace(line)
 
 		if line == "" || line == "WEBVTT" || strings.HasPrefix(line, "NOTE") ||
@@ -359,12 +388,12 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 		}
 
 		// Skip cue sequence numbers.
-		if isTimeStamp(line) && !strings.Contains(line, ":") {
+		if isCueIdentifier(lines, i) {
 			continue
 		}
 
 		if line != "" {
-			cleanText := removeVTTTags(line)
+			cleanText := cleanVTTText(line)
 			if cleanText != "" && currentTimestamp != "" {
 				shouldInclude := true
 				if lastTimestamp, exists := seenSegments[cleanText]; exists {
@@ -402,8 +431,15 @@ func isTimeStamp(s string) bool {
 	return timestampRegex.MatchString(s)
 }
 
-func removeVTTTags(s string) string {
-	return vttTagRegex.ReplaceAllString(s, "")
+func isCueIdentifier(lines []string, i int) bool {
+	return isTimeStamp(strings.TrimSpace(lines[i])) && i+1 < len(lines) && strings.Contains(lines[i+1], "-->")
+}
+
+// cleanVTTText removes the tags from a caption line and decodes its character
+// references, such as the "&gt;&gt;" YouTube writes when the speaker changes.
+func cleanVTTText(s string) string {
+	s = html.UnescapeString(vttTagRegex.ReplaceAllString(s, ""))
+	return strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))
 }
 
 // shouldIncludeRepeat reports whether at least TimeGapForRepeats seconds
@@ -508,6 +544,12 @@ func visualCueRange(frameTimes []float64, index int) (string, string) {
 }
 
 func (o *YouTube) GrabComments(videoId string) (ret []string, err error) {
+	if o.Tapline.IsConfigured() {
+		if ret, err = o.Tapline.GrabComments(videoId); err == nil || o.ApiKey.Value == "" {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_youtube_api_fallback"), err)
+	}
 	if err = o.initService(); err != nil {
 		return
 	}
@@ -550,6 +592,10 @@ func (o *YouTube) GrabDuration(videoId string) (ret int, err error) {
 	if videoResponse, err = o.service.Videos.List([]string{"contentDetails"}).Id(videoId).Do(); err != nil {
 		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_error_getting_video_details"), err))
 		return
+	}
+
+	if len(videoResponse.Items) == 0 {
+		return 0, fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_no_video_found_with_id"), videoId))
 	}
 
 	durationStr := videoResponse.Items[0].ContentDetails.Duration
@@ -621,6 +667,12 @@ func (o *YouTube) Grab(url string, options *Options) (ret *VideoInfo, err error)
 
 // FetchPlaylistVideos fetches all videos from a YouTube playlist.
 func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err error) {
+	if o.Tapline.IsConfigured() {
+		if ret, err = o.fetchPlaylistVideosViaTapline(playlistID); err == nil || o.ApiKey.Value == "" {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_youtube_api_fallback"), err)
+	}
 	if err = o.initService(); err != nil {
 		return
 	}
@@ -638,6 +690,9 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 		}
 
 		for _, item := range response.Items {
+			if item == nil || item.Snippet == nil || item.Snippet.ResourceId == nil || item.Snippet.ResourceId.VideoId == "" {
+				continue
+			}
 			videoID := item.Snippet.ResourceId.VideoId
 			title := item.Snippet.Title
 			ret = append(ret, &VideoMeta{videoID, title, o.normalizeFileName(title)})
@@ -648,45 +703,68 @@ func (o *YouTube) FetchPlaylistVideos(playlistID string) (ret []*VideoMeta, err 
 			break
 		}
 
-		time.Sleep(1 * time.Second) // Pause to respect API rate limit
+		time.Sleep(playlistPageDelay) // Pause to respect API rate limit
 	}
 	return
 }
 
-// SaveVideosToCSV saves the list of videos to a CSV file.
-func (o *YouTube) SaveVideosToCSV(filename string, videos []*VideoMeta) (err error) {
-	var file *os.File
-	if file, err = os.Create(filename); err != nil {
-		return
+func sanitizeCSVTitle(title string) string {
+	trimmed := strings.TrimLeft(title, " \t\r\n")
+	if strings.HasPrefix(title, "\t") || strings.HasPrefix(title, "\r") || (trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0]))) {
+		return "'" + title
 	}
-	defer file.Close()
+	return title
+}
+
+// SaveVideosToCSV saves the list of videos to a CSV file without overwriting an existing file.
+func (o *YouTube) SaveVideosToCSV(filename string, videos []*VideoMeta) (err error) {
+	file, err := os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if os.IsExist(err) {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), filename)
+	}
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	}()
 
 	writer := csv.NewWriter(file)
-	defer writer.Flush()
-
 	if err = writer.Write([]string{"VideoID", "Title"}); err != nil {
 		return
 	}
 
 	for _, record := range videos {
-		if err = writer.Write([]string{record.Id, record.Title}); err != nil {
+		if record == nil {
+			continue
+		}
+		if err = writer.Write([]string{record.Id, sanitizeCSVTitle(record.Title)}); err != nil {
 			return
 		}
 	}
 
-	return
+	writer.Flush()
+	return writer.Error()
 }
 
 // FetchAndSavePlaylist fetches all videos in a playlist and saves them to a CSV file.
 func (o *YouTube) FetchAndSavePlaylist(playlistID, filename string) (err error) {
+	if _, statErr := os.Lstat(filename); statErr == nil {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), filename)
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return fmt.Errorf(i18n.T("youtube_error_saving_csv"), statErr)
+	}
+
 	var videos []*VideoMeta
 	if videos, err = o.FetchPlaylistVideos(playlistID); err != nil {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("error_fetching_playlist_videos"), err))
+		err = fmt.Errorf(i18n.T("error_fetching_playlist_videos"), err)
 		return
 	}
 
 	if err = o.SaveVideosToCSV(filename, videos); err != nil {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("youtube_error_saving_csv"), err))
+		err = fmt.Errorf(i18n.T("youtube_error_saving_csv"), err)
 		return
 	}
 
@@ -697,7 +775,7 @@ func (o *YouTube) FetchAndSavePlaylist(playlistID, filename string) (err error) 
 func (o *YouTube) FetchAndPrintPlaylist(playlistID string) (err error) {
 	var videos []*VideoMeta
 	if videos, err = o.FetchPlaylistVideos(playlistID); err != nil {
-		err = fmt.Errorf("%s", fmt.Sprintf(i18n.T("error_fetching_playlist_videos"), err))
+		err = fmt.Errorf(i18n.T("error_fetching_playlist_videos"), err)
 		return
 	}
 
@@ -709,9 +787,17 @@ func (o *YouTube) FetchAndPrintPlaylist(playlistID string) (err error) {
 	return
 }
 
-func (o *YouTube) normalizeFileName(name string) string {
-	return o.normalizeRegex.ReplaceAllString(name, "_")
+// maxFileNameBytes leaves space for an extension in the 255 bytes that most file systems permit.
+const maxFileNameBytes = 240
 
+// normalizeFileName keeps the letters, marks and numbers of all scripts and replaces other text with "_".
+// It cuts a long name between two characters: a title of 100 Chinese characters has 300 bytes.
+func (o *YouTube) normalizeFileName(name string) string {
+	ret := o.normalizeRegex.ReplaceAllString(name, "_")
+	if len(ret) > maxFileNameBytes {
+		ret = strings.ToValidUTF8(ret[:maxFileNameBytes], "")
+	}
+	return ret
 }
 
 // findVTTFilesWithFallback returns one VTT file from dir. When requestedLanguage
@@ -801,6 +887,12 @@ type VideoMetadata struct {
 }
 
 func (o *YouTube) GrabMetadata(videoId string) (metadata *VideoMetadata, err error) {
+	if o.Tapline.IsConfigured() {
+		if metadata, err = o.grabMetadataViaTapline(videoId); err == nil || o.ApiKey.Value == "" {
+			return
+		}
+		debuglog.Log(i18n.T("youtube_tapline_youtube_api_fallback"), err)
+	}
 	if err = o.initService(); err != nil {
 		return
 	}
@@ -816,20 +908,21 @@ func (o *YouTube) GrabMetadata(videoId string) (metadata *VideoMetadata, err err
 	}
 
 	video := response.Items[0]
-	viewCount := video.Statistics.ViewCount
-	likeCount := video.Statistics.LikeCount
-
 	metadata = &VideoMetadata{
-		Id:           video.Id,
-		Title:        video.Snippet.Title,
-		Description:  video.Snippet.Description,
-		PublishedAt:  video.Snippet.PublishedAt,
-		ChannelId:    video.Snippet.ChannelId,
-		ChannelTitle: video.Snippet.ChannelTitle,
-		CategoryId:   video.Snippet.CategoryId,
-		Tags:         video.Snippet.Tags,
-		ViewCount:    viewCount,
-		LikeCount:    likeCount,
+		Id: video.Id,
+	}
+	if video.Snippet != nil {
+		metadata.Title = video.Snippet.Title
+		metadata.Description = video.Snippet.Description
+		metadata.PublishedAt = video.Snippet.PublishedAt
+		metadata.ChannelId = video.Snippet.ChannelId
+		metadata.ChannelTitle = video.Snippet.ChannelTitle
+		metadata.CategoryId = video.Snippet.CategoryId
+		metadata.Tags = video.Snippet.Tags
+	}
+	if video.Statistics != nil {
+		metadata.ViewCount = video.Statistics.ViewCount
+		metadata.LikeCount = video.Statistics.LikeCount
 	}
 	return
 }

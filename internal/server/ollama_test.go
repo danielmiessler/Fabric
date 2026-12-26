@@ -401,6 +401,26 @@ func TestNewOllamaEngine_APIKeyWiring(t *testing.T) {
 	}
 }
 
+func TestNewOllamaEngine_VersionIsJSON(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	registry := &core.PluginRegistry{Db: fsdb.NewDb(t.TempDir())}
+	r := newOllamaEngine(registry, ":0", "v1.2.3", "", nil)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/version", nil)
+	req.Host = "localhost"
+	r.ServeHTTP(w, req)
+
+	var got map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("body %q is not JSON: %v", w.Body.String(), err)
+	}
+	// Ollama gives the version without a "v".
+	if got["version"] != "1.2.3" {
+		t.Errorf("version = %q, want %q", got["version"], "1.2.3")
+	}
+}
+
 func TestOllamaChat_ForwardsAPIKeyToChat(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -745,5 +765,33 @@ func TestOllamaChat_Responses(t *testing.T) {
 				t.Fatalf("last chunk is not a done chunk: %v: %q", err, lines[len(lines)-1])
 			}
 		})
+	}
+}
+
+// Without stream, a response larger than MaxResponseBytes gets 502. With
+// stream, the server does not keep the response, thus no limit applies.
+func TestOllamaChat_ResponseLimit(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	defer func(old int) { MaxResponseBytes = old }(MaxResponseBytes)
+	MaxResponseBytes = 4
+
+	upstream := gin.New()
+	upstream.POST("/chat", func(c *gin.Context) {
+		fmt.Fprint(c.Writer, "data: {\"type\":\"content\",\"content\":\"hel\"}\n\ndata: {\"type\":\"content\",\"content\":\"lo\"}\n\n")
+	})
+	server := httptest.NewServer(upstream)
+	defer server.Close()
+	r := gin.New()
+	r.POST("/api/chat", APIConvert{addr: &server.URL}.ollamaChat)
+
+	for body, want := range map[string]int{
+		`{"model":"p","messages":[{"role":"user","content":"hi"}]}`:               http.StatusBadGateway,
+		`{"model":"p","stream":true,"messages":[{"role":"user","content":"hi"}]}`: http.StatusOK,
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(body)))
+		if w.Code != want {
+			t.Errorf("%s: got %d, want %d: %s", body, w.Code, want, w.Body)
+		}
 	}
 }

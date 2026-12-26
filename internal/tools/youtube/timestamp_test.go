@@ -175,3 +175,55 @@ func TestGrabVisual_FrameTimeCountMismatchUsesIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestReadVTTKeepsNumericCaptionText(t *testing.T) {
+	vtt := "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nThe answer is\n\n2\n00:00:03.000 --> 00:00:05.000\n42\n"
+	path := filepath.Join(t.TempDir(), "video.en.vtt")
+	if err := os.WriteFile(path, []byte(vtt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	yt := &YouTube{}
+
+	plain, err := yt.readAndCleanVTTFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain != "The answer is 42" {
+		t.Errorf("readAndCleanVTTFile = %q, want %q", plain, "The answer is 42")
+	}
+
+	timed, err := yt.readAndFormatVTTWithTimestamps(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[00:00:01] The answer is\n[00:00:03] 42"
+	if timed != want {
+		t.Errorf("readAndFormatVTTWithTimestamps = %q, want %q", timed, want)
+	}
+}
+
+func TestReadVTTDecodesCharacterReferences(t *testing.T) {
+	vtt := "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n&gt;&gt; All<00:00:01.120><c> right.</c>\n\n" +
+		"00:00:03.000 --> 00:00:05.000\n&nbsp;\nQ&amp;A about &lt;b&gt;&nbsp;tags\n"
+	path := filepath.Join(t.TempDir(), "video.en.vtt")
+	if err := os.WriteFile(path, []byte(vtt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	yt := &YouTube{}
+
+	plain, err := yt.readAndCleanVTTFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := ">> All right. Q&A about <b> tags"; plain != want {
+		t.Errorf("readAndCleanVTTFile = %q, want %q", plain, want)
+	}
+
+	timed, err := yt.readAndFormatVTTWithTimestamps(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "[00:00:01] >> All right.\n[00:00:03] Q&A about <b> tags"; timed != want {
+		t.Errorf("readAndFormatVTTWithTimestamps = %q, want %q", timed, want)
+	}
+}

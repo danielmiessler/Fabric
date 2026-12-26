@@ -33,8 +33,6 @@ type FilePlugin struct{}
 // safePath rejects a path that contains "..", starts with "~" or is
 // absolute. It gives the cleaned path, which is relative to fileReadRoot.
 func (p *FilePlugin) safePath(path string) (string, error) {
-	debugf(i18n.T("template_file_log_validating_path"), path)
-
 	if strings.Contains(path, "..") {
 		return "", errors.New(i18n.T("template_file_error_path_contains_parent_ref"))
 	}
@@ -46,7 +44,6 @@ func (p *FilePlugin) safePath(path string) (string, error) {
 	if cleaned == "." {
 		return "", errors.New(i18n.T("template_file_error_path_not_confined"))
 	}
-	debugf(i18n.T("template_file_log_cleaned_path"), cleaned)
 	return cleaned, nil
 }
 
@@ -83,8 +80,6 @@ func (p *FilePlugin) statInRoot(path string) (os.FileInfo, error) {
 //   - size:PATH - Get file size in bytes
 //   - modified:PATH - Get last modified time
 func (p *FilePlugin) Apply(operation string, value string) (string, error) {
-	debugf(i18n.T("template_file_log_operation_value"), operation, value)
-
 	switch operation {
 	case "tail":
 		parts := strings.Split(value, "|")
@@ -164,7 +159,6 @@ func (p *FilePlugin) Apply(operation string, value string) (string, error) {
 
 		_, err = root.Stat(rel)
 		exists := err == nil
-		debugf(i18n.T("template_file_log_exists_for_path"), exists, value)
 		return fmt.Sprintf("%t", exists), nil
 
 	case "size":
@@ -174,7 +168,6 @@ func (p *FilePlugin) Apply(operation string, value string) (string, error) {
 		}
 
 		size := info.Size()
-		debugf(i18n.T("template_file_log_size_for_path"), size, value)
 		return fmt.Sprintf("%d", size), nil
 
 	case "modified":
@@ -184,7 +177,6 @@ func (p *FilePlugin) Apply(operation string, value string) (string, error) {
 		}
 
 		mtime := info.ModTime().Format(time.RFC3339)
-		debugf(i18n.T("template_file_log_modified_for_path"), mtime, value)
 		return mtime, nil
 
 	default:
@@ -195,8 +187,6 @@ func (p *FilePlugin) Apply(operation string, value string) (string, error) {
 
 // lastNLines returns the last n lines from the file rel in root.
 func (p *FilePlugin) lastNLines(root *os.Root, rel string, n int) ([]string, error) {
-	debugf(i18n.T("template_file_log_reading_last_lines"), n, rel)
-
 	file, err := root.Open(rel)
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T("template_file_error_open_file"), err)

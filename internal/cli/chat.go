@@ -80,11 +80,8 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 
 	result := session.GetLastMessage().Content
 
-	// Keep only the requested fenced code block. The session keeps the full response.
-	if (currentFlags.Extract || currentFlags.ExtractLast) && !(isTTSModel && isAudioOutput) {
-		if code, found := domain.ExtractFencedCodeBlock(result, currentFlags.ExtractLast); found {
-			result = code
-		}
+	if !(isTTSModel && isAudioOutput) {
+		result = currentFlags.selectOutput(result)
 	}
 
 	// Print the result unless streaming already printed it.
@@ -124,9 +121,9 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 	}
 
 	if chatOptions.Notification {
-		if err = sendNotification(chatOptions, chatReq.PatternName, result); err != nil {
+		if notifyErr := sendNotification(chatOptions, chatReq.PatternName, result); notifyErr != nil {
 			// A notification failure does not fail the command.
-			debuglog.Log("Failed to send notification: %v\n", err)
+			debuglog.Log("Failed to send notification: %v\n", notifyErr)
 		}
 	}
 

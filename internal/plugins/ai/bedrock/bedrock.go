@@ -26,6 +26,7 @@ import (
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
+	anthropicplugin "github.com/danielmiessler/fabric/internal/plugins/ai/anthropic"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/middleware"
@@ -174,15 +175,6 @@ func fetchBedrockRegions() []string {
 	return regions
 }
 
-// maskSecret returns the first 4 and last 4 characters of a secret, or "****"
-// when the secret has 12 characters or fewer.
-func maskSecret(s string) string {
-	if len(s) <= 12 {
-		return "****"
-	}
-	return s[:4] + "..." + s[len(s)-4:]
-}
-
 // NewClient returns a new Bedrock plugin client.
 // Client initialization is deferred to configure() so that explicit credentials
 // from the .env file or --setup can be used when available.
@@ -229,40 +221,17 @@ func (c *BedrockClient) Setup() (err error) {
 	}
 
 	switch authChoice.Value {
+	// Ask shows a saved credential as a mask, and Enter keeps the saved value.
 	case "1":
-		// Show a saved key masked.
-		savedKey := c.bedrockAPIKey.Value
-		if savedKey != "" {
-			c.bedrockAPIKey.Value = maskSecret(savedKey)
-		}
 		if err = c.bedrockAPIKey.Ask("Bedrock"); err != nil {
 			return
 		}
-		// Enter keeps the masked value, so restore the saved key.
-		if c.bedrockAPIKey.Value == maskSecret(savedKey) {
-			c.bedrockAPIKey.Value = savedKey
-		}
 	case "2":
-		savedAccess := c.bedrockAccessKey.Value
-		if savedAccess != "" {
-			c.bedrockAccessKey.Value = maskSecret(savedAccess)
-		}
 		if err = c.bedrockAccessKey.Ask("Bedrock"); err != nil {
 			return
 		}
-		if c.bedrockAccessKey.Value == maskSecret(savedAccess) {
-			c.bedrockAccessKey.Value = savedAccess
-		}
-
-		savedSecret := c.bedrockSecretKey.Value
-		if savedSecret != "" {
-			c.bedrockSecretKey.Value = maskSecret(savedSecret)
-		}
 		if err = c.bedrockSecretKey.Ask("Bedrock"); err != nil {
 			return
-		}
-		if c.bedrockSecretKey.Value == maskSecret(savedSecret) {
-			c.bedrockSecretKey.Value = savedSecret
 		}
 	default:
 		return fmt.Errorf(i18n.T("bedrock_setup_invalid_auth_selection"), authChoice.Value)
@@ -420,8 +389,8 @@ func (c *BedrockClient) configure() error {
 // from AWS Bedrock that can be used with this plugin.
 // When using bearer token auth, the API may not be accessible, so a static
 // fallback list of common models is returned instead.
-func (c *BedrockClient) ListModels(_ context.Context) ([]string, error) {
-	models, err := c.listModelsFromAPI()
+func (c *BedrockClient) ListModels(ctx context.Context) ([]string, error) {
+	models, err := c.listModelsFromAPI(ctx)
 	if err != nil && c.bedrockAPIKey.Value != "" {
 		debuglog.Log(i18n.T("bedrock_listmodels_fallback")+": %v\n", err)
 		return defaultBedrockModels, nil
@@ -431,12 +400,11 @@ func (c *BedrockClient) ListModels(_ context.Context) ([]string, error) {
 
 // listModelsFromAPI returns the foundation model IDs and inference profile IDs
 // from the Bedrock control plane.
-func (c *BedrockClient) listModelsFromAPI() ([]string, error) {
+func (c *BedrockClient) listModelsFromAPI(ctx context.Context) ([]string, error) {
 	if c.controlPlaneClient == nil {
 		return nil, errors.New(i18n.T("bedrock_client_not_initialized"))
 	}
 	models := []string{}
-	ctx := context.Background()
 
 	foundationModels, err := c.controlPlaneClient.ListFoundationModels(ctx, &bedrock.ListFoundationModelsInput{})
 	if err != nil {
@@ -464,7 +432,7 @@ func (c *BedrockClient) listModelsFromAPI() ([]string, error) {
 }
 
 // SendStream sends the messages to the Bedrock ConverseStream API
-func (c *BedrockClient) SendStream(_ context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) (err error) {
+func (c *BedrockClient) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate) (err error) {
 	// Close the channel on every exit path, including a panic, so the reader does not block.
 	defer func() {
 		if r := recover(); r != nil {
@@ -479,17 +447,13 @@ func (c *BedrockClient) SendStream(_ context.Context, msgs []*chat.ChatCompletio
 
 	messages := c.toMessages(msgs)
 
-	// Some models, such as Claude, reject a request that sets both temperature
-	// and top_p. Send only temperature.
 	var converseInput = bedrockruntime.ConverseStreamInput{
-		ModelId:  aws.String(opts.Model),
-		Messages: messages,
-		InferenceConfig: &types.InferenceConfiguration{
-			Temperature: aws.Float32(float32(opts.Temperature)),
-		},
+		ModelId:         aws.String(opts.Model),
+		Messages:        messages,
+		InferenceConfig: inferenceConfig(opts),
 	}
 
-	response, err := c.runtimeClient.ConverseStream(context.Background(), &converseInput)
+	response, err := c.runtimeClient.ConverseStream(ctx, &converseInput)
 	if err != nil {
 		return fmt.Errorf(i18n.T("bedrock_conversestream_failed"), opts.Model, err)
 	}
@@ -513,7 +477,7 @@ func (c *BedrockClient) SendStream(_ context.Context, msgs []*chat.ChatCompletio
 				Type:    domain.StreamTypeContent,
 				Content: "\n",
 			}
-			return nil // The deferred func closes the channel.
+			// Keep reading: the usage arrives in the Metadata event after MessageStop.
 
 		case *types.ConverseStreamOutputMemberMetadata:
 			if v.Value.Usage != nil {
@@ -537,6 +501,12 @@ func (c *BedrockClient) SendStream(_ context.Context, msgs []*chat.ChatCompletio
 		}
 	}
 
+	// A stream cut short by an error ends the loop like a finished one: report it, so the
+	// partial answer is not taken for a complete one.
+	if streamErr := response.GetStream().Err(); streamErr != nil {
+		return fmt.Errorf(i18n.T("bedrock_conversestream_failed"), opts.Model, streamErr)
+	}
+
 	return nil
 }
 
@@ -549,8 +519,9 @@ func (c *BedrockClient) Send(ctx context.Context, msgs []*chat.ChatCompletionMes
 	messages := c.toMessages(msgs)
 
 	var converseInput = bedrockruntime.ConverseInput{
-		ModelId:  aws.String(opts.Model),
-		Messages: messages,
+		ModelId:         aws.String(opts.Model),
+		Messages:        messages,
+		InferenceConfig: inferenceConfig(opts),
 	}
 	response, err := c.runtimeClient.Converse(ctx, &converseInput)
 	if err != nil {
@@ -563,6 +534,18 @@ func (c *BedrockClient) Send(ctx context.Context, msgs []*chat.ChatCompletionMes
 	}
 
 	return responseTextFromContent(responseText.Value.Content)
+}
+
+// inferenceConfig returns the sampling settings for a Converse or ConverseStream request.
+// Claude models reject a request that sets both temperature and top_p, so the request
+// sends temperature only. Newer Claude models reject all sampling parameters and get none.
+func inferenceConfig(opts *domain.ChatOptions) *types.InferenceConfiguration {
+	if strings.Contains(opts.Model, "anthropic.claude") && !anthropicplugin.ModelAcceptsSamplingParams(opts.Model) {
+		return nil
+	}
+	return &types.InferenceConfiguration{
+		Temperature: aws.Float32(float32(opts.Temperature)),
+	}
 }
 
 func responseTextFromContent(content []types.ContentBlock) (string, error) {

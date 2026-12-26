@@ -20,6 +20,30 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
   fabric --setup
   ```
 
+- **Tapline API Key** (optional): Gets transcripts, comments, metadata and playlists over HTTPS, with no yt-dlp and no YouTube API key. Get a key at [tapline.sh](https://tapline.sh), then set it in `fabric --setup` (Tapline) or as `TAPLINE_API_KEY`. With the key set:
+  - Transcripts come from Tapline first. If Tapline fails, Fabric prints the error and uses yt-dlp as before.
+  - Comments, metadata and playlists come from Tapline first. If Tapline fails and a YouTube API key is set, Fabric uses the YouTube API.
+  - Each call spends credits. The [endpoint reference](https://api.tapline.sh/openapi.json) lists the cost of each call. The balance check (`/v1/account/credits`) is free.
+
+  When Tapline answers, these results differ from yt-dlp and the YouTube API:
+  - `--yt-dlp-args` has no effect on the transcript.
+  - The transcript can be in a different language from `-g` when the video has no track in that language. Fabric prints a message when this happens.
+  - `--comments` gives about 20 top-level comments, without replies.
+  - `--metadata` has an empty `categoryId`, and `publishedAt` is a date without a time when Tapline has no upload time for the video.
+
+  On a `fabric --serve` server with a Tapline key, every REST client can spend Tapline credits. Set a server API key with `--api-key`.
+
+  Remove the key to turn Tapline off.
+
+- **TranscriptFetch API Key** (optional): Gets transcripts over HTTPS, with no yt-dlp. Comments, metadata and playlists do not use it. Get a key at [transcriptfetch.com](https://transcriptfetch.com), then set it in `fabric --setup` (TranscriptFetch) or as `TRANSCRIPTFETCH_API_KEY`. With the key set:
+  - Fabric asks TranscriptFetch before yt-dlp. If it fails, Fabric prints the error and uses yt-dlp as before. If a Tapline key is set too, Tapline goes first.
+  - Each transcript spends one credit, and a failed request is free. Fabric only asks for captions the video already has, so it never pays for audio transcription. The [endpoint reference](https://transcriptfetch.com/api/v2/openapi.json) has the details.
+  - `--yt-dlp-args` has no effect on the transcript, and the transcript can be in a different language from `-g`, as with Tapline.
+
+  On a `fabric --serve` server with a TranscriptFetch key, every REST client can spend its credits. Set a server API key with `--api-key`.
+
+  Remove the key to turn TranscriptFetch off.
+
 ## Basic Usage
 
 ### Extract Transcript
@@ -105,6 +129,10 @@ fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist --patte
 # Save playlist videos to CSV
 fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist -o playlist.csv
 ```
+
+The CSV export runs only when the command has no pattern, workflow, context, session, attachment, input text, or `--print-prompt` flag. With one of these, `-o` gets the model response.
+
+If your config file has a `pattern:` key, each command has a pattern. To get the CSV, use `--config` with a file that has no `pattern:` key.
 
 ### Language Support
 
@@ -245,7 +273,7 @@ The REST API server (`fabric --serve`) also uses this value for the `/youtube/tr
 Set up your YouTube API key:
 
 ```bash
-export FABRIC_YOUTUBE_API_KEY="your_api_key_here"
+export YOUTUBE_API_KEY="your_api_key_here"
 ```
 
 ## Tips and Best Practices

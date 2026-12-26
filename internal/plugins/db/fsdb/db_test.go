@@ -1,6 +1,7 @@
 package fsdb
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -56,6 +57,30 @@ func TestDb_SaveEnv(t *testing.T) {
 	}
 	if _, err := os.Stat(db.EnvFilePath); os.IsNotExist(err) {
 		t.Errorf("expected .env file to be saved")
+	}
+	assertEnvMode(t, db.EnvFilePath)
+}
+
+// SaveEnv keeps an entry that is not a saved setting, for example the key of
+// the REST server, and removes an entry that the user reset in the setup.
+func TestDb_SaveEnv_KeepsOtherEntries(t *testing.T) {
+	db := NewDb(t.TempDir())
+	before := "FABRIC_API_KEY=server-key\nOPENAI_API_KEY=old\nYOUTUBE_API_KEY=reset-me\n"
+	if err := os.WriteFile(db.EnvFilePath, []byte(before), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("YOUTUBE_API_KEY", "") // what a reset in the setup does
+
+	if err := db.SaveEnv("OPENAI_API_KEY=new\n"); err != nil {
+		t.Fatalf("SaveEnv() error = %v", err)
+	}
+	got, err := db.ReadEnvFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"FABRIC_API_KEY": "server-key", "OPENAI_API_KEY": "new"}
+	if !maps.Equal(got, want) {
+		t.Errorf("SaveEnv() wrote %v, want %v", got, want)
 	}
 	assertEnvMode(t, db.EnvFilePath)
 }
@@ -223,5 +248,54 @@ func TestWriteFileAtomic_Errors(t *testing.T) {
 	}
 	if tmps, _ := filepath.Glob(filepath.Join(dir, ".tmp-*")); len(tmps) != 0 {
 		t.Errorf("temporary files stay: %v", tmps)
+	}
+}
+
+// TestDb_ConfigureMakesExistingSessionsAndContextsPrivate checks that
+// Configure removes the group and other bits that earlier versions left on
+// session and context folders and files, and never widens a mode.
+func TestDb_ConfigureMakesExistingSessionsAndContextsPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no Unix file modes")
+	}
+	dir := t.TempDir()
+	db := NewDb(dir)
+	if err := os.WriteFile(db.EnvFilePath, []byte("KEY=VALUE\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"sessions", "contexts"} {
+		folder := filepath.Join(dir, name)
+		if err := os.Mkdir(folder, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(folder, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, "old.json"), []byte("[]"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(filepath.Join(folder, "old.json"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, "own.json"), []byte("[]"), 0400); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := db.Configure(); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+
+	for _, name := range []string{"sessions", "contexts"} {
+		folder := filepath.Join(dir, name)
+		if got := filePerm(t, folder); got != 0o700 {
+			t.Errorf("%s folder mode: got %v, want 0700", name, got)
+		}
+		if got := filePerm(t, filepath.Join(folder, "old.json")); got != 0o600 {
+			t.Errorf("%s/old.json mode: got %v, want 0600", name, got)
+		}
+		if got := filePerm(t, filepath.Join(folder, "own.json")); got != 0o400 {
+			t.Errorf("%s/own.json mode: got %v, want 0400 (never widened)", name, got)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package restapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -90,7 +91,7 @@ func (h *ChatHandler) HandleChat(c *gin.Context) {
 		}
 	}
 
-	log.Printf("Received chat request - Language: '%s', Prompts: %d", request.Language, len(request.Prompts))
+	log.Printf("Received chat request - Language: %q, Prompts: %d", request.Language, len(request.Prompts))
 
 	// Set headers for SSE
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
@@ -128,28 +129,17 @@ func (h *ChatHandler) HandleChat(c *gin.Context) {
 				)
 				if err != nil {
 					log.Printf("Error creating chatter: %v", err)
-					streamChan <- domain.StreamUpdate{Type: domain.StreamTypeError, Content: fmt.Sprintf(i18n.T("server_chat_error"), err)}
+					sendErrChan <- err
 					return
 				}
 
 				chatReq := buildPromptChatRequest(p, request.Language)
 
-				opts := &domain.ChatOptions{
-					Model:            p.Model,
-					Temperature:      request.Temperature,
-					TopP:             request.TopP,
-					FrequencyPenalty: request.FrequencyPenalty,
-					PresencePenalty:  request.PresencePenalty,
-					Thinking:         request.Thinking,
-					Search:           request.Search,
-					SearchLocation:   request.SearchLocation,
-					UpdateChan:       streamChan,
-					Quiet:            true,
-				}
+				opts := buildPromptChatOptions(p, request, streamChan)
 
 				_, err = chatter.Send(c.Request.Context(), chatReq, opts)
 				if err != nil {
-					log.Printf("Error from chatter.Send: %v", err)
+					log.Printf("Error from chatter.Send: %s", publicError(err))
 					sendErrChan <- err
 					return
 				}
@@ -175,11 +165,12 @@ func (h *ChatHandler) HandleChat(c *gin.Context) {
 							Usage: update.Usage,
 						}
 					case domain.StreamTypeError:
+						// Only a provider sends an error update to streamChan.
 						sawError = true
 						response = StreamResponse{
 							Type:    "error",
 							Format:  "plain",
-							Content: update.Content,
+							Content: publicError(&domain.ProviderError{Err: errors.New(update.Content)}),
 						}
 					}
 
@@ -236,10 +227,28 @@ func unreportedSendError(sendErrChan <-chan error, sawError bool) (StreamRespons
 		return StreamResponse{
 			Type:    "error",
 			Format:  "plain",
-			Content: fmt.Sprintf(i18n.T("server_chat_error"), sendErr),
+			Content: fmt.Sprintf(i18n.T("server_chat_error"), publicError(sendErr)),
 		}, true
 	default:
 		return StreamResponse{}, false
+	}
+}
+
+func buildPromptChatOptions(p PromptRequest, request ChatRequest, updateChan chan domain.StreamUpdate) *domain.ChatOptions {
+	return &domain.ChatOptions{
+		Model:            p.Model,
+		Temperature:      request.Temperature,
+		TopP:             request.TopP,
+		FrequencyPenalty: request.FrequencyPenalty,
+		PresencePenalty:  request.PresencePenalty,
+		Raw:              request.Raw,
+		Seed:             request.Seed,
+		MaxTokens:        request.MaxTokens,
+		Thinking:         request.Thinking,
+		Search:           request.Search,
+		SearchLocation:   request.SearchLocation,
+		UpdateChan:       updateChan,
+		Quiet:            true,
 	}
 }
 

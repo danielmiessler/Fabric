@@ -296,6 +296,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - DropRouter",
+			provider: "DropRouter",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Flatkey",
 			provider: "Flatkey",
 			exists:   true,
@@ -522,6 +527,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		responses     bool
 	}{
 		{"Anubis Router", "https://api.anubisrouter.com/v1", false},
+		{"DropRouter", "https://droprouter.com/v1", false},
 		{"Flatkey", "https://router.flatkey.ai/v1", false},
 		{"Kitool", "https://kitool.ai/v1", false},
 		{"Scenepond", "https://open.scenepond.ai/v1", false},

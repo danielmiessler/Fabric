@@ -446,6 +446,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"DropRouter": {
+		Name:                "DropRouter",
+		BaseURL:             "https://droprouter.com/v1",
+		ImplementsResponses: false,
+	},
 	"Flatkey": {
 		Name:                "Flatkey",
 		BaseURL:             "https://router.flatkey.ai/v1",

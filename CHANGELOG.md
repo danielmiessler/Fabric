@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.656 (2026-12-26)
+
+### PR [#2488](https://github.com/danielmiessler/Fabric/pull/2488) by [pcaarvalho](https://github.com/pcaarvalho) and [ksylvan](https://github.com/ksylvan): fix(codex): return the error of a failed response without streaming
+
+- Fix(codex): return the error of a failed response without streaming
+Without `-s`, a Codex response that fails on the server now returns its
+error, instead of an empty or partial answer.
+
 ## v1.4.655 (2026-12-26)
 
 ### PR [#2487](https://github.com/danielmiessler/Fabric/pull/2487) by [ksylvan](https://github.com/ksylvan): test: remove fixed waits from four slow tests

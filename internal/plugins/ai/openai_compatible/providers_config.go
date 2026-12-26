@@ -425,6 +425,12 @@ var ProviderMap = map[string]ProviderConfig{
 		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
+	"Dory2-Metal": {
+		Name:                "Dory2-Metal",
+		BaseURL:             "http://localhost:8427/v1",
+		ImplementsResponses: true,
+		ApiKeyOptional:      true,
+	},
 	"Eden AI": {
 		Name:                "Eden AI",
 		BaseURL:             "https://api.edenai.run/v3",

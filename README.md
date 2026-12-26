@@ -385,6 +385,7 @@ Fabric supports a wide range of AI providers:
 - DeepSeek
 - DemonRoute
 - DigitalOcean
+- Dory2-Metal
 - Eden AI
 - Flatkey
 - Fluence

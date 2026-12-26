@@ -383,6 +383,7 @@ Fabric 支持广泛的 AI 供应商：
 - DarkAPI
 - DeepSeek
 - DigitalOcean
+- Dory2-Metal
 - Eden AI
 - Flatkey
 - Fluence

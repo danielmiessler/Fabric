@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.654 (2026-12-26)
+
+### PR [#2486](https://github.com/danielmiessler/Fabric/pull/2486) by [ksylvan](https://github.com/ksylvan): ci: run the Nix formatting check in parallel with the Go tests
+
+- CI: the `Go Build` workflow runs the Nix formatting check in its own job, in parallel with the Go tests. The `Run tests` check fails if the Go job or the formatting job does not succeed.
+
 ## v1.4.653 (2026-12-26)
 
 ### PR [#2485](https://github.com/danielmiessler/Fabric/pull/2485) by [ksylvan](https://github.com/ksylvan): chore(web): migrate to SvelteKit 3 and TypeScript 6

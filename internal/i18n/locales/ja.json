@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "予期しないステータスコード: プロバイダー %s から %d (レスポンス本文の読み取りに失敗: %v)",
   "openai_unexpected_status_code_with_body": "予期しないステータスコード: プロバイダー %s から %d、レスポンス本文: %s",
   "openai_warning_model_no_image_generation": "警告: モデル '%s' は画像生成をサポートしていません。サポートされているモデル: %s。画像生成には -m gpt-5.2 の使用を検討してください。\n",
+  "openai_warning_reasoning_mandatory": "警告: モデル '%s' は推論をオフにできません。Fabric は --thinking=off を無視します。\n",
+  "openai_warning_reasoning_off_unknown": "警告: モデル '%s' (%s) が推論をオフにできるかどうかを確認できません。Fabric は --thinking=off を無視し、プロバイダーの既定値を使用します。\n",
   "optional_marker": "(オプション)",
   "options_placeholder": "[オプション]",
   "output_entire_session": "セッション全体（一時的なものも含む）を出力ファイルに出力",

@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "unexpected status code: %d from provider %s (failed to read response body: %v)",
   "openai_unexpected_status_code_with_body": "unexpected status code: %d from provider %s, response body: %s",
   "openai_warning_model_no_image_generation": "Warning: Model '%s' does not support image generation. Supported models: %s. Consider using -m gpt-5.2 for image generation.\n",
+  "openai_warning_reasoning_mandatory": "Warning: Model '%s' does not support turning reasoning off. Fabric ignores --thinking=off.\n",
+  "openai_warning_reasoning_off_unknown": "Warning: Fabric cannot verify that model '%s' from %s supports turning reasoning off. Fabric ignores --thinking=off and uses the provider default.\n",
   "optional_marker": "(optional)",
   "options_placeholder": "[OPTIONS]",
   "output_entire_session": "Output the entire session (also a temporary one) to the output file",

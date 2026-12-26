@@ -3,8 +3,10 @@ package openai_compatible
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -70,4 +72,99 @@ func TestThinkingOffRequestBody(t *testing.T) {
 			assert.Equal(t, want, body[key])
 		})
 	}
+}
+
+// OpenRouter tells the capability of each model in its model list. The warning
+// must go to stderr, because pipelines read stdout.
+func TestOpenRouterThinkingOff(t *testing.T) {
+	const models = `{"data":[
+		{"id":"lab/optional","reasoning":{"mandatory":false,"supported_efforts":["high","none"]}},
+		{"id":"lab/toggle","reasoning":{"mandatory":false}},
+		{"id":"lab/mandatory","reasoning":{"mandatory":true,"supported_efforts":["high","low"]}},
+		{"id":"lab/plain"}]}`
+	tests := []struct {
+		model, warning string
+		want           map[string]any
+	}{
+		{"lab/optional", "", map[string]any{"reasoning_effort": "none"}},
+		{"lab/toggle", "", map[string]any{"reasoning": map[string]any{"enabled": false}}},
+		{"lab/mandatory", "does not support turning reasoning off", map[string]any{}},
+		{"lab/plain", "cannot verify", map[string]any{}},
+	}
+	for _, tt := range tests {
+		for _, stream := range []bool{false, true} {
+			t.Run(tt.model, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("USERPROFILE", os.Getenv("HOME"))
+				var body map[string]any
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/models" {
+						w.Header().Set("Content-Type", "application/json")
+						_, _ = io.WriteString(w, models)
+						return
+					}
+					assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+					if stream {
+						w.Header().Set("Content-Type", "text/event-stream")
+						_, _ = io.WriteString(w, "data: [DONE]\n\n")
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"4"}}]}`)
+				}))
+				defer server.Close()
+
+				client, found := CreateClient("OpenRouter")
+				require.True(t, found)
+				client.ApiKey.Value = "test-key"
+				client.ApiBaseURL.Value = server.URL
+				require.NoError(t, client.Configure())
+
+				msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "What is 2 + 2?"}}
+				opts := &domain.ChatOptions{Model: tt.model, Thinking: domain.ThinkingOff}
+				stdout, stderr := captureOutput(t, func() {
+					if stream {
+						assert.NoError(t, client.SendStream(context.Background(), msgs, opts, make(chan domain.StreamUpdate, 10)))
+						return
+					}
+					answer, err := client.Send(context.Background(), msgs, opts)
+					assert.NoError(t, err)
+					assert.Equal(t, "4", answer)
+				})
+
+				got := map[string]any{}
+				for _, key := range []string{"reasoning_effort", "reasoning"} {
+					if value, ok := body[key]; ok {
+						got[key] = value
+					}
+				}
+				assert.Equal(t, tt.want, got)
+				assert.Empty(t, stdout)
+				if tt.warning == "" {
+					assert.Empty(t, stderr)
+				} else {
+					assert.Contains(t, stderr, tt.warning)
+				}
+			})
+		}
+	}
+}
+
+func captureOutput(t *testing.T, run func()) (stdout, stderr string) {
+	t.Helper()
+	outFile, err := os.CreateTemp(t.TempDir(), "stdout")
+	require.NoError(t, err)
+	errFile, err := os.CreateTemp(t.TempDir(), "stderr")
+	require.NoError(t, err)
+	origOut, origErr := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = outFile, errFile
+	defer func() { os.Stdout, os.Stderr = origOut, origErr }()
+	run()
+	for file, text := range map[*os.File]*string{outFile: &stdout, errFile: &stderr} {
+		require.NoError(t, file.Close())
+		data, err := os.ReadFile(file.Name())
+		require.NoError(t, err)
+		*text = string(data)
+	}
+	return
 }

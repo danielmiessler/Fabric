@@ -111,8 +111,14 @@ func (o *Client) buildChatCompletionParams(
 			ret.Seed = openai.Int(int64(opts.Seed))
 		}
 	}
-	if eff, ok := o.reasoningEffort(opts); ok {
+	if eff, ok := parseReasoningEffort(opts.Thinking); ok {
 		ret.ReasoningEffort = eff
+	}
+	switch o.resolveReasoningOff(opts) {
+	case reasoningOffEffortNone:
+		ret.ReasoningEffort = shared.ReasoningEffortNone
+	case reasoningOffDisabled:
+		ret.SetExtraFields(map[string]any{"reasoning": map[string]any{"enabled": false}})
 	}
 	return
 }

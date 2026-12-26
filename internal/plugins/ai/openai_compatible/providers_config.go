@@ -52,6 +52,9 @@ type ProviderConfig struct {
 	// EffortNone marks a provider that documents the reasoning effort "none"
 	// for all of its models. --thinking=off then sends that effort.
 	EffortNone bool
+	// ReasoningMetadata marks a provider that documents the "reasoning" object
+	// of OpenRouter in its model list. --thinking=off then uses that object.
+	ReasoningMetadata bool
 }
 
 // Client is the common structure for all OpenAI-compatible providers
@@ -80,6 +83,9 @@ func NewClient(providerConfig ProviderConfig) *Client {
 	client.Client.ApiKey.Required = !providerConfig.ApiKeyOptional
 	if providerConfig.EffortNone {
 		client.Client.EnableEffortNone()
+	}
+	if providerConfig.ReasoningMetadata {
+		client.Client.EnableReasoningMetadata()
 	}
 	return client
 }
@@ -436,7 +442,8 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "http://localhost:8427/v1",
 		ImplementsResponses: true,
 		ApiKeyOptional:      true,
-		EffortNone:          true,
+		// https://github.com/maralski/dory2-metal/blob/main/docs/api.md#reasoning
+		EffortNone: true,
 	},
 	"Eden AI": {
 		Name:                "Eden AI",
@@ -645,6 +652,7 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "OpenRouter",
 		BaseURL:             "https://openrouter.ai/api/v1",
 		ImplementsResponses: false,
+		ReasoningMetadata:   true,
 	},
 	"Opper": {
 		Name:                "Opper",

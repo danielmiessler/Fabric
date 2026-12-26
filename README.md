@@ -367,32 +367,39 @@ Fabric supports a wide range of AI providers:
 - AIML
 - airub
 - AIStupidLevel
+- Anubis Router
 - API Route
 - Apple Foundation Models (local, macOS 27 or later: run `sudo fm license` once, then `fm serve --port 1976`; no API key; select it once in `fabric -S` to enable it)
 - Atlara
 - AtlasCloud
 - AtmoRouter
+- BeatAPI
 - BF16
 - Brocoding
 - BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- CommentLLM
 - DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
+- Dory2-Metal
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
 - Inference.net
+- Kitool
 - Kunavo
 - Langdock
 - LiteLLM
@@ -418,7 +425,9 @@ Fabric supports a wide range of AI providers:
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scenepond
 - Scrokroad
+- Sidehop
 - SiliconCloud
 - StandardCompute
 - Straitly
@@ -433,10 +442,13 @@ Fabric supports a wide range of AI providers:
 - Vuto
 - Wiro
 - WorldRouter
+- Xindu (Responses API, select a model available to your key group)
 - Y-API
 - Z AI
 
 Run `fabric --setup` to configure your preferred provider(s), or use `fabric --listvendors` to see all available vendors.
+
+For Anubis Router, create an API key at <https://anubisrouter.com/console/keys>, set `ANUBIS_ROUTER_API_KEY`, and select Anubis Router in `fabric --setup`. The base URL is `https://api.anubisrouter.com/v1`, and model names use the `provider/model` format (for example, `anthropic/claude-sonnet-5.5`).
 
 ### Per-Pattern Model Mapping
 
@@ -785,6 +797,9 @@ Application Options:
       --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
       --contextdev_search=          Search the web using Context.dev and return relevant passages
       --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
+      --perplexity_search=          Search with Perplexity and print the results or send them to chat
+      --exa_search=                 Search the web using Exa (requires EXA_API_KEY) and return relevant passages
+      --olostep_search=             Search the web using Olostep (requires OLOSTEP_API_KEY) and send the top pages to chat as Markdown
       --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context
@@ -849,20 +864,51 @@ Use the `--debug` flag to control runtime logging:
 - `3`: trace level
 - `4`: wire level (full request and response bodies)
 
-### Optional Parallel web search
+### Optional web search
 
-Use `fabric --parallel_search "golang generics tutorial"` to print source URLs and
-excerpts without an inference provider. Add `-p summarize` to send the results to
-a configured model. This option connects to [Parallel's Unified MCP server](https://docs.parallel.ai/integrations/mcp/quickstart)
-and uses its default Fast search mode. Anonymous access is free with rate limits.
-It makes no requests unless `--parallel_search` is supplied; existing Jina,
-Serply, Firecrawl, and model-native `--search` behavior stays the same.
+These flags search the web and print the results without a model. Add `-p summarize` (or another pattern) to send the results to a configured model.
 
-An optional `PARALLEL_API_KEY` in the environment or Fabric's `.env` uses your
-Parallel account and its billing. You can also set it via `fabric --setup`.
-Authentication and rate-limit errors are returned directly, without switching
-providers or retrying anonymously. Fabric exposes only the MCP search tool,
-not fetch, research, or other server tools.
+```bash
+# No key needed: Keenable's public endpoint
+fabric --keenable_search "golang generics tutorial"
+
+# Send the same results to a configured model
+fabric --keenable_search "golang generics tutorial" -p summarize
+```
+
+| Flag | Provider | Key | Environment variable | Notes |
+|---|---|---|---|---|
+| `--serply_search` | [Serply](https://serply.io/docs) | Required | `SERPLY_API_KEY` | Google results: titles, URLs and snippets |
+| `--firecrawl_search` | [Firecrawl](https://docs.firecrawl.dev/features/search?utm_source=fabric&utm_medium=integration) | Required | `FIRECRAWL_API_KEY` | Full pages as Markdown. [Get a key](https://www.firecrawl.dev/signin?utm_source=fabric&utm_medium=integration) |
+| `--parallel_search` | [Parallel](https://docs.parallel.ai/integrations/mcp/quickstart) | Optional | `PARALLEL_API_KEY` | Source URLs and excerpts. Anonymous use needs no key. A key bills your Parallel account |
+| `--searchapi_search` | [SearchApi](https://www.searchapi.io/docs/google) | Required | `SEARCHAPI_API_KEY` | Google organic results. [Get a key](https://www.searchapi.io) |
+| `--sofya_search` | [Sofya](https://sofya.co/docs) | Required | `SOFYA_API_KEY` | Full pages as Markdown. [Get a key](https://sofya.co) |
+| `--specstream_search` | [SpecStream](https://specstream.ai/agents.md) | Required | `SPECSTREAM_API_KEY` | Top results with page passages. [Get a key](https://specstream.ai/workspace) |
+| `--contextdev_search` | [Context.dev](https://docs.context.dev) | Required | `CONTEXT_DEV_API_KEY` | Relevant passages |
+| `--tinyfish_search` | [TinyFish](https://docs.tinyfish.ai) | Required | `TINYFISH_API_KEY` | Top results. [Get a key](https://agent.tinyfish.ai/api-keys) |
+| `--perplexity_search` | [Perplexity Search](https://docs.perplexity.ai/api-reference/search-post) | Required | `PERPLEXITY_SEARCH_API_KEY` | Separate from the Perplexity model vendor, which uses `PERPLEXITY_API_KEY` |
+| `--exa_search` | [Exa](https://exa.ai/docs/reference/search) | Required | `EXA_API_KEY` | Relevant passages with source URLs. [Get a key](https://dashboard.exa.ai/api-keys?utm_source=fabric&utm_medium=github&utm_campaign=oss_integrations) |
+| `--olostep_search` | [Olostep](https://docs.olostep.com/features/search) | Required | `OLOSTEP_API_KEY` | Full pages as Markdown. [Get a key](https://www.olostep.com/dashboard/api-keys) |
+| `--keenable_search` | [Keenable](https://keenable.ai) | Optional | `KEENABLE_API_KEY` | Works without a key. A key uses the keyed endpoint |
+| `-q`, `--scrape_question` | [Jina AI](https://jina.ai) | Optional | `JINA_AI_API_KEY` | Answers a search question through `s.jina.ai`. `-u` scrapes one URL with the same key |
+
+**Common setup**
+
+- Set the key in your shell, in `~/.config/fabric/.env`, or with `fabric --setup`. Use the environment variable names in scripts, because the setup menu order can change. If you need encrypted storage, load the key from a secret manager at runtime.
+- Run one search flag per standalone run. Fabric runs the first search flag it finds and prints its results. With `-p` or another chat option, Fabric sends the results of every search flag you set.
+- Results print to stdout. Add `-o FILE` to save them as well.
+- A search flag whose key is missing fails with a "not configured" error and sends no request.
+- Search-only runs need no configured model and no existing `.env` file.
+- Model-native `--search` is separate from these flags. It uses the search built into Anthropic, OpenAI, Gemini or Grok models. `--search-location` applies only to it.
+- Each provider bills its own account. Full-page providers (Firecrawl, Sofya, Olostep) return page text. With `-p`, that text uses your model's context window and counts toward its cost.
+- Search results and pages come from the web. Sanitize them before you show them on a web page, and allow only HTTP and HTTPS links.
+
+**Provider notes**
+
+- **Parallel:** uses [Parallel's Unified MCP server](https://docs.parallel.ai/integrations/mcp/quickstart) in its default Fast mode. Fabric exposes only the search tool, not fetch, research, or other server tools. Anonymous access is rate-limited. Authentication and rate-limit errors are returned directly, and Fabric does not retry anonymously.
+- **Olostep:** new accounts get 500 free credits. A 5-result search uses about 20 credits.
+- **Perplexity:** the search key is separate from `PERPLEXITY_API_KEY`, which the Perplexity model vendor uses.
+- **Keenable:** with `KEENABLE_API_KEY`, Fabric uses the keyed endpoint. Without it, Fabric uses the public endpoint.
 
 ### Dry Run Mode
 
@@ -963,7 +1009,7 @@ Now let's look at some things you can do with Fabric.
     pbpaste | fabric --stream --pattern analyze_claims
     ```
 
-3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      Youtube video (much like in the original introduction video).
+3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      YouTube video (much like in the original introduction video).
 
     ```bash
     fabric -y "https://youtube.com/watch?v=uXs-zPc63kM" --stream --pattern extract_wisdom

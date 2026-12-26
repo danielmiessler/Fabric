@@ -44,18 +44,27 @@ type ProviderConfig struct {
 	// ApiKeyOptional makes the API key not required at setup. Local servers
 	// such as Apple's fm serve accept requests without a key.
 	ApiKeyOptional bool
+	// KeyScopedModels marks a provider whose model list changes with the API
+	// key. ListModels then gets the list from the API with the active key each
+	// time. It does not read or write the model cache, because that cache uses
+	// only the URL. An empty list or an error goes back to the caller as it is.
+	KeyScopedModels bool
+	// ReasoningOff tells how --thinking=off finds the reasoning capability of a model.
+	ReasoningOff openai.ReasoningOffSource
 }
 
 // Client is the common structure for all OpenAI-compatible providers
 type Client struct {
 	*openai.Client
-	modelsURL string // endpoint URL or a "static:" key
+	modelsURL       string // endpoint URL or a "static:" key
+	keyScopedModels bool
 }
 
 // NewClient creates a new OpenAI-compatible client for the specified provider
 func NewClient(providerConfig ProviderConfig) *Client {
 	client := &Client{
-		modelsURL: providerConfig.ModelsURL,
+		modelsURL:       providerConfig.ModelsURL,
+		keyScopedModels: providerConfig.KeyScopedModels,
 	}
 	client.Client = openai.NewClientCompatibleWithResponses(
 		providerConfig.Name,
@@ -68,6 +77,7 @@ func NewClient(providerConfig ProviderConfig) *Client {
 	client.Client.SetSessionHeaderName(providerConfig.SessionHeader)
 	client.Client.SetUserAgent(providerConfig.UserAgent)
 	client.Client.ApiKey.Required = !providerConfig.ApiKeyOptional
+	client.Client.SetReasoningOffSource(providerConfig.ReasoningOff)
 	return client
 }
 
@@ -86,6 +96,9 @@ func (c *Client) IsConfigured() bool {
 func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	if c.GetName() == "Kunavo" {
 		return c.kunavoChatModels(ctx)
+	}
+	if c.keyScopedModels {
+		return c.keyScopedModelList(ctx)
 	}
 	if c.modelsURL != "" {
 		if c.modelsURL == "static:abacus" {
@@ -108,6 +121,24 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	}
 
 	return c.DirectlyGetModels(ctx)
+}
+
+// keyScopedModelList asks the SDK client for the models of the active key. It
+// does not fall back to the direct fetch, because that fetch uses the model
+// cache.
+func (c *Client) keyScopedModelList(ctx context.Context) ([]string, error) {
+	if c.ApiClient == nil {
+		return nil, fmt.Errorf(i18n.T("vendor_not_configured"), c.GetName())
+	}
+	page, err := c.ApiClient.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		ids = append(ids, model.ID)
+	}
+	return ids, nil
 }
 
 // Kunavo lists chat and media models together. Filter before the shared
@@ -290,6 +321,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://dashscope.aliyuncs.com/compatible-mode/v1",
 		ImplementsResponses: false,
 	},
+	"Anubis Router": {
+		Name:                "Anubis Router",
+		BaseURL:             "https://api.anubisrouter.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Apple Foundation Models": {
 		Name:                "Apple Foundation Models",
 		BaseURL:             "http://localhost:1976/v1",
@@ -299,6 +336,7 @@ var ProviderMap = map[string]ProviderConfig{
 	"API Route": {
 		Name:                "API Route",
 		BaseURL:             "https://global.api-route.com/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"Atlara": {
@@ -316,6 +354,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://atmorouter.dev/v1",
 		ImplementsResponses: false,
 	},
+	"BeatAPI": {
+		Name:                "BeatAPI",
+		BaseURL:             "https://api.beatapi.io/v1",
+		ImplementsResponses: false,
+	},
 	"ByteDance Ark": {
 		Name:                "ByteDance Ark",
 		BaseURL:             "https://ark.cn-beijing.volces.com/api/v3",
@@ -329,6 +372,7 @@ var ProviderMap = map[string]ProviderConfig{
 	"Brocoding": {
 		Name:                "Brocoding",
 		BaseURL:             "https://brocod.ing/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"BullModel": {
@@ -344,6 +388,7 @@ var ProviderMap = map[string]ProviderConfig{
 	"cheapaimodel": {
 		Name:                "cheapaimodel",
 		BaseURL:             "https://api.cheapaimodel.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"llmbuzz": {
@@ -354,12 +399,18 @@ var ProviderMap = map[string]ProviderConfig{
 	"Cheaper Inference": {
 		Name:                "Cheaper Inference",
 		BaseURL:             "https://api.cheaperinference.com/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"CloudGPU": {
 		Name:                "CloudGPU",
 		BaseURL:             "https://cloudgpu.app/v1",
 		ImplementsResponses: false,
+	},
+	"CommentLLM": {
+		Name:                "CommentLLM",
+		BaseURL:             "https://api.commentllm.com/v1",
+		ImplementsResponses: true,
 	},
 	"DarkAPI": {
 		Name:                "DarkAPI",
@@ -374,7 +425,16 @@ var ProviderMap = map[string]ProviderConfig{
 	"DemonRoute": {
 		Name:                "DemonRoute",
 		BaseURL:             "https://api.demonroute.com/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
+	},
+	"Dory2-Metal": {
+		Name:                "Dory2-Metal",
+		BaseURL:             "http://localhost:8427/v1",
+		ImplementsResponses: true,
+		ApiKeyOptional:      true,
+		// https://github.com/maralski/dory2-metal/blob/main/docs/api.md#reasoning
+		ReasoningOff: openai.ReasoningOffAllModels,
 	},
 	"Eden AI": {
 		Name:                "Eden AI",
@@ -386,6 +446,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Flatkey": {
+		Name:                "Flatkey",
+		BaseURL:             "https://router.flatkey.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Fluence": {
 		Name:                "Fluence",
 		BaseURL:             "https://api.fluence.cloud/v1",
@@ -394,6 +460,7 @@ var ProviderMap = map[string]ProviderConfig{
 	"FuturMix": {
 		Name:                "FuturMix",
 		BaseURL:             "https://futurmix.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"GenMagic": {
@@ -404,6 +471,11 @@ var ProviderMap = map[string]ProviderConfig{
 	"GMI Cloud": {
 		Name:                "GMI Cloud",
 		BaseURL:             "https://api.gmi-serving.com/v1",
+		ImplementsResponses: false,
+	},
+	"Guts Verse": {
+		Name:                "Guts Verse",
+		BaseURL:             "https://api.gutsverse.com/v1",
 		ImplementsResponses: false,
 	},
 	"Hopscotch": {
@@ -434,11 +506,13 @@ var ProviderMap = map[string]ProviderConfig{
 	"Infermatic": {
 		Name:                "Infermatic",
 		BaseURL:             "https://api.totalgpt.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"GrokAI": {
 		Name:                "GrokAI",
 		BaseURL:             "https://api.x.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: true,
 		// xAI's Responses API uses the "web_search" tool type, not "web_search_preview".
 		// It also accepts an "x_search" tool entry.
@@ -450,6 +524,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.groq.com/openai/v1",
 		ImplementsResponses: false,
 	},
+	"Kitool": {
+		Name:                "Kitool",
+		BaseURL:             "https://kitool.ai/v1",
+		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
 	"Kunavo": {
 		Name:                "Kunavo",
 		BaseURL:             "https://api.kunavo.com/v1",
@@ -458,11 +538,13 @@ var ProviderMap = map[string]ProviderConfig{
 	"Langdock": {
 		Name:                "Langdock",
 		BaseURL:             "https://api.langdock.com/openai/{{REGION=us}}/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"LiteLLM": {
 		Name:                "LiteLLM",
 		BaseURL:             "http://localhost:4000",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"llm.buzz": {
@@ -504,6 +586,7 @@ var ProviderMap = map[string]ProviderConfig{
 	"Mistral": {
 		Name:                "Mistral",
 		BaseURL:             "https://api.mistral.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"Morse": {
@@ -553,12 +636,14 @@ var ProviderMap = map[string]ProviderConfig{
 	"OpenLux": {
 		Name:                "OpenLux",
 		BaseURL:             "https://api.openlux.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"OpenRouter": {
 		Name:                "OpenRouter",
 		BaseURL:             "https://openrouter.ai/api/v1",
 		ImplementsResponses: false,
+		ReasoningOff:        openai.ReasoningOffModelList,
 	},
 	"Opper": {
 		Name:                "Opper",
@@ -601,9 +686,20 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.runcrate.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Scenepond": {
+		Name:                "Scenepond",
+		BaseURL:             "https://open.scenepond.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Scrokroad": {
 		Name:                "Scrokroad",
 		BaseURL:             "https://api.scrokroad.com/v1",
+		ImplementsResponses: false,
+	},
+	"Sidehop": {
+		Name:                "Sidehop",
+		BaseURL:             "https://api.sidehop.com/v1",
 		ImplementsResponses: false,
 	},
 	"SiliconCloud": {
@@ -629,6 +725,7 @@ var ProviderMap = map[string]ProviderConfig{
 	"Synthorai": {
 		Name:                "Synthorai",
 		BaseURL:             "https://synthorai.io/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"TeamoRouter": {
@@ -684,11 +781,21 @@ var ProviderMap = map[string]ProviderConfig{
 	"WorldRouter": {
 		Name:                "WorldRouter",
 		BaseURL:             "https://inference-api.worldrouter.ai/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
+	},
+	// Xindu lists only the models of the active key's group. KeyScopedModels
+	// keeps that list out of the URL-keyed model cache.
+	"Xindu": {
+		Name:                "Xindu",
+		BaseURL:             "https://xindu.xyz/v1",
+		ImplementsResponses: true,
+		KeyScopedModels:     true,
 	},
 	"Y-API": {
 		Name:                "Y-API",
 		BaseURL:             "https://api.y-api.bestvirtualgoods.com/v1",
+		KeyScopedModels:     true,
 		ImplementsResponses: false,
 	},
 	"Z AI": {

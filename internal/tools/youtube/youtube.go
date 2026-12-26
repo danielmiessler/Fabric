@@ -5,11 +5,13 @@
 // - ffmpeg and tesseract: Required, with yt-dlp, for visual extraction
 // - YouTube API key: Optional, only needed for comments, metadata, duration, and playlists
 // - Tapline API key: Optional, gets transcripts, comments, metadata, and playlists over HTTPS
+// - TranscriptFetch API key: Optional, gets transcripts over HTTPS
 //
 // The implementation uses yt-dlp for transcript extraction and the YouTube API
 // for comments/metadata. When a Tapline API key is set, Tapline is asked first:
 // transcripts fall back to yt-dlp, and comments, metadata, and playlists fall
-// back to the YouTube API when its key is set.
+// back to the YouTube API when its key is set. TranscriptFetch, when its key is set, is asked
+// for a transcript after Tapline and before yt-dlp.
 package youtube
 
 import (
@@ -20,6 +22,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"os"
@@ -37,6 +40,7 @@ import (
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/danielmiessler/fabric/internal/tools/tapline"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
 	"github.com/kballard/go-shellquote"
 
 	"google.golang.org/api/option"
@@ -83,7 +87,8 @@ func NewYouTube() (ret *YouTube) {
 
 	ret.ApiKey = ret.AddSetupQuestion("API key", false)
 	ret.Tapline = tapline.NewClient()
-	ret.normalizeRegex = regexp.MustCompile(`[^a-zA-Z0-9]+`)
+	ret.TranscriptFetch = transcriptfetch.NewClient()
+	ret.normalizeRegex = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)
 
 	return
 }
@@ -97,6 +102,8 @@ type YouTube struct {
 	// Tapline, when its key is set, is asked first. On an error, transcripts fall back to yt-dlp,
 	// and comments, metadata, and playlists fall back to the YouTube API when its key is set.
 	Tapline *tapline.Client
+	// TranscriptFetch, when its key is set, is asked for transcripts after Tapline and before yt-dlp.
+	TranscriptFetch *transcriptfetch.Client
 
 	normalizeRegex *regexp.Regexp
 	service        *youtube.Service
@@ -155,28 +162,28 @@ func (o *YouTube) GrabTranscriptForUrl(url string, language string) (ret string,
 	return o.GrabTranscript(videoId, language)
 }
 
-// GrabTranscript retrieves the transcript for the specified video ID from Tapline when its
-// key is set, else (or when Tapline fails) with yt-dlp and the arguments in the YtDlpArgs field.
+// GrabTranscript retrieves the transcript for the specified video ID from the hosted sources
+// whose key is set, else (or when they fail) with yt-dlp and the arguments in the YtDlpArgs field.
 // The language parameter specifies the preferred subtitle language code (e.g., "en", "es").
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscript(videoId string, language string) (ret string, err error) {
 	return o.GrabTranscriptWithArgs(videoId, language, o.YtDlpArgs)
 }
 
-// GrabTranscriptWithArgs retrieves the transcript for the specified video ID from Tapline when its
-// key is set, else (or when Tapline fails) with yt-dlp and custom command-line arguments, which
-// Tapline does not use. The language parameter specifies the preferred subtitle
+// GrabTranscriptWithArgs retrieves the transcript for the specified video ID from the hosted sources
+// whose key is set, else (or when they fail) with yt-dlp and custom command-line arguments, which
+// the hosted sources do not use. The language parameter specifies the preferred subtitle
 // language code. The additionalArgs parameter allows passing extra yt-dlp options like
 // "--cookies-from-browser brave" for authentication.
 // It returns the transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
-	return o.grabTranscriptTaplineFirst(videoId, language, o.readAndCleanVTTFile, func() (string, error) {
+	return o.grabTranscriptHostedFirst(videoId, language, o.readAndCleanVTTFile, func() (string, error) {
 		return o.tryMethodYtDlp(videoId, language, additionalArgs)
 	})
 }
 
 // GrabTranscriptWithTimestamps retrieves the transcript with timestamps for the specified
-// video ID from Tapline when its key is set, else (or when Tapline fails) with yt-dlp and the
+// video ID from the hosted sources whose key is set, else (or when they fail) with yt-dlp and the
 // arguments in the YtDlpArgs field. The language parameter
 // specifies the preferred subtitle language code.
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
@@ -186,24 +193,30 @@ func (o *YouTube) GrabTranscriptWithTimestamps(videoId string, language string) 
 }
 
 // GrabTranscriptWithTimestampsWithArgs retrieves the transcript with timestamps for the specified
-// video ID from Tapline when its key is set, else (or when Tapline fails) with yt-dlp and custom
-// command-line arguments, which Tapline does not use. The language parameter specifies the
+// video ID from the hosted sources whose key is set, else (or when they fail) with yt-dlp and custom
+// command-line arguments, which the hosted sources do not use. The language parameter specifies the
 // preferred subtitle language code. The additionalArgs parameter allows passing extra yt-dlp options.
 // Each line in the returned transcript is prefixed with a timestamp in [HH:MM:SS] format.
 // It returns the timestamped transcript text or an error if the transcript cannot be retrieved.
 func (o *YouTube) GrabTranscriptWithTimestampsWithArgs(videoId string, language string, additionalArgs string) (ret string, err error) {
-	return o.grabTranscriptTaplineFirst(videoId, language, o.readAndFormatVTTWithTimestamps, func() (string, error) {
+	return o.grabTranscriptHostedFirst(videoId, language, o.readAndFormatVTTWithTimestamps, func() (string, error) {
 		return o.tryMethodYtDlpWithTimestamps(videoId, language, additionalArgs)
 	})
 }
 
+// detectError looks for a rate limit or a login request in the yt-dlp output.
+// Progress lines start with a "[youtube]" or "[download]" tag and can contain
+// the video ID, the title or a file size, so it does not search them.
 func detectError(ytOutput io.Reader) error {
 	scanner := bufio.NewScanner(ytOutput)
 	for scanner.Scan() {
 		curLine := scanner.Text()
 		debuglog.Debug(debuglog.Trace, "%s\n", curLine)
+		if strings.HasPrefix(strings.TrimSpace(curLine), "[") {
+			continue
+		}
 		errorMessages := map[string]string{
-			"429":                                 i18n.T("youtube_rate_limit_exceeded"),
+			"HTTP Error 429":                      i18n.T("youtube_rate_limit_exceeded"),
 			"Too Many Requests":                   i18n.T("youtube_rate_limit_exceeded"),
 			"Sign in to confirm you're not a bot": i18n.T("youtube_auth_required_bot_detection"),
 			"Use --cookies-from-browser":          i18n.T("youtube_auth_required_bot_detection"),
@@ -260,7 +273,7 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	defer os.RemoveAll(tempDir)
 
 	videoURL := "https://www.youtube.com/watch?v=" + videoId
-	outputPath := filepath.Join(tempDir, "%(title)s.%(ext)s")
+	outputPath := filepath.Join(tempDir, "%(id)s.%(ext)s")
 
 	baseArgs := []string{
 		"--write-auto-subs",
@@ -326,7 +339,7 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 			isCueIdentifier(lines, i) {
 			continue
 		}
-		line = removeVTTTags(line)
+		line = cleanVTTText(line)
 		if line != "" {
 			if _, exists := seenSegments[line]; !exists {
 				textBuilder.WriteString(line)
@@ -380,7 +393,7 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 		}
 
 		if line != "" {
-			cleanText := removeVTTTags(line)
+			cleanText := cleanVTTText(line)
 			if cleanText != "" && currentTimestamp != "" {
 				shouldInclude := true
 				if lastTimestamp, exists := seenSegments[cleanText]; exists {
@@ -422,8 +435,11 @@ func isCueIdentifier(lines []string, i int) bool {
 	return isTimeStamp(strings.TrimSpace(lines[i])) && i+1 < len(lines) && strings.Contains(lines[i+1], "-->")
 }
 
-func removeVTTTags(s string) string {
-	return vttTagRegex.ReplaceAllString(s, "")
+// cleanVTTText removes the tags from a caption line and decodes its character
+// references, such as the "&gt;&gt;" YouTube writes when the speaker changes.
+func cleanVTTText(s string) string {
+	s = html.UnescapeString(vttTagRegex.ReplaceAllString(s, ""))
+	return strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))
 }
 
 // shouldIncludeRepeat reports whether at least TimeGapForRepeats seconds
@@ -771,9 +787,17 @@ func (o *YouTube) FetchAndPrintPlaylist(playlistID string) (err error) {
 	return
 }
 
-func (o *YouTube) normalizeFileName(name string) string {
-	return o.normalizeRegex.ReplaceAllString(name, "_")
+// maxFileNameBytes leaves space for an extension in the 255 bytes that most file systems permit.
+const maxFileNameBytes = 240
 
+// normalizeFileName keeps the letters, marks and numbers of all scripts and replaces other text with "_".
+// It cuts a long name between two characters: a title of 100 Chinese characters has 300 bytes.
+func (o *YouTube) normalizeFileName(name string) string {
+	ret := o.normalizeRegex.ReplaceAllString(name, "_")
+	if len(ret) > maxFileNameBytes {
+		ret = strings.ToValidUTF8(ret[:maxFileNameBytes], "")
+	}
+	return ret
 }
 
 // findVTTFilesWithFallback returns one VTT file from dir. When requestedLanguage

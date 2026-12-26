@@ -1,5 +1,5 @@
 import { writable, get } from 'svelte/store';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import type { Frontmatter } from '$lib/utils/markdown';
 
 interface NoteState {

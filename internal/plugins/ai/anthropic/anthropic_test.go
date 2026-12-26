@@ -8,6 +8,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/stretchr/testify/require"
 )
 
 // Test generated using Keploy
@@ -298,7 +299,6 @@ func TestCitationFormatting(t *testing.T) {
 }
 
 func TestToMessages_MultiContentPDFAttachment(t *testing.T) {
-	client := NewClient()
 	msg := &chat.ChatCompletionMessage{
 		Role: chat.ChatMessageRoleUser,
 		MultiContent: []chat.ChatMessagePart{
@@ -315,7 +315,7 @@ func TestToMessages_MultiContentPDFAttachment(t *testing.T) {
 		},
 	}
 
-	messages := client.toMessages([]*chat.ChatCompletionMessage{msg})
+	messages := ToMessages([]*chat.ChatCompletionMessage{msg})
 	if len(messages) != 1 {
 		t.Fatalf("Expected 1 message, got %d", len(messages))
 	}
@@ -335,6 +335,52 @@ func TestToMessages_MultiContentPDFAttachment(t *testing.T) {
 	}
 	if document.Source.OfBase64.Data != "SGVsbG8=" {
 		t.Fatalf("Expected document data to match base64 payload, got %s", document.Source.OfBase64.Data)
+	}
+}
+
+// Each turn of a session can have a different pattern, context, strategy or
+// language. The model must get the system content of each turn, not only of the first.
+func TestToMessages_SystemContentInSession(t *testing.T) {
+	system := func(text string) *chat.ChatCompletionMessage {
+		return &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleSystem, Content: text}
+	}
+	user := func(text string) *chat.ChatCompletionMessage {
+		return &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text}
+	}
+	assistant := func(text string) *chat.ChatCompletionMessage {
+		return &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleAssistant, Content: text}
+	}
+
+	tests := []struct {
+		name string
+		msgs []*chat.ChatCompletionMessage
+		want []string
+	}{
+		{"a different pattern on the second turn",
+			[]*chat.ChatCompletionMessage{system("A"), user("q1"), assistant("r1"), system("B"), user("q2")},
+			[]string{"user: A\n\nq1", "assistant: r1", "user: B\n\nq2"}},
+		{"the same pattern on each turn is sent one time",
+			[]*chat.ChatCompletionMessage{system("A"), user("q1"), assistant("r1"), system("A"), user("q2")},
+			[]string{"user: A\n\nq1", "assistant: r1", "user: q2"}},
+		{"back to the first pattern",
+			[]*chat.ChatCompletionMessage{system("A"), user("q1"), assistant("r1"), system("B"), user("q2"), assistant("r2"), system("A"), user("q3")},
+			[]string{"user: A\n\nq1", "assistant: r1", "user: B\n\nq2", "assistant: r2", "user: A\n\nq3"}},
+		{"no pattern on the second turn",
+			[]*chat.ChatCompletionMessage{system("A"), user("q1"), assistant("r1"), user("q2")},
+			[]string{"user: A\n\nq1", "assistant: r1", "user: q2"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for _, m := range ToMessages(tt.msgs) {
+				if m.OfUser != nil {
+					got = append(got, "user: "+m.OfUser.Content[0].OfText.Text)
+				} else {
+					got = append(got, "assistant: "+m.OfAssistant.Content[0].OfText.Text)
+				}
+			}
+			require.Equal(t, tt.want, got)
+		})
 	}
 }
 

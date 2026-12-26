@@ -147,7 +147,7 @@ func (c *Client) sendClaude(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return "", errors.New(i18n.T("vertexai_client_not_initialized"))
 	}
 
-	anthropicMessages := c.toMessages(msgs)
+	anthropicMessages := anthropicplugin.ToMessages(msgs)
 	if len(anthropicMessages) == 0 {
 		return "", errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -192,7 +192,7 @@ func (c *Client) sendStreamClaude(ctx context.Context, msgs []*chat.ChatCompleti
 
 	defer close(channel)
 
-	anthropicMessages := c.toMessages(msgs)
+	anthropicMessages := anthropicplugin.ToMessages(msgs)
 	if len(anthropicMessages) == 0 {
 		return errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -375,60 +375,4 @@ func (c *Client) sendStreamGemini(ctx context.Context, msgs []*chat.ChatCompleti
 	}
 
 	return nil
-}
-
-func (c *Client) toMessages(msgs []*chat.ChatCompletionMessage) []anthropic.MessageParam {
-	// System content goes into the first user message. The code adds filler
-	// messages to keep user and assistant roles alternating.
-
-	var anthropicMessages []anthropic.MessageParam
-	var systemContent string
-
-	isFirstUserMessage := true
-	lastRoleWasUser := false
-
-	for _, msg := range msgs {
-		if strings.TrimSpace(msg.Content) == "" {
-			continue
-		}
-
-		switch msg.Role {
-		case chat.ChatMessageRoleSystem:
-			if systemContent != "" {
-				systemContent += "\\n" + msg.Content
-			} else {
-				systemContent = msg.Content
-			}
-		case chat.ChatMessageRoleUser:
-			userContent := msg.Content
-			if isFirstUserMessage && systemContent != "" {
-				userContent = systemContent + "\\n\\n" + userContent
-				isFirstUserMessage = false
-			}
-			if lastRoleWasUser {
-				anthropicMessages = append(anthropicMessages, anthropic.NewAssistantMessage(anthropic.NewTextBlock("Okay.")))
-			}
-			anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(userContent)))
-			lastRoleWasUser = true
-		case chat.ChatMessageRoleAssistant:
-			if isFirstUserMessage && systemContent != "" {
-				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(systemContent)))
-				lastRoleWasUser = true
-				isFirstUserMessage = false
-			} else if !lastRoleWasUser && len(anthropicMessages) > 0 {
-				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock("Hi")))
-				lastRoleWasUser = true
-			}
-			anthropicMessages = append(anthropicMessages, anthropic.NewAssistantMessage(anthropic.NewTextBlock(msg.Content)))
-			lastRoleWasUser = false
-		default:
-			continue
-		}
-	}
-
-	if len(anthropicMessages) == 0 && systemContent != "" {
-		anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(systemContent)))
-	}
-
-	return anthropicMessages
 }

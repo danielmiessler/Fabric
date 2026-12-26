@@ -1,0 +1,5 @@
+### PR [#2468](https://github.com/danielmiessler/Fabric/pull/2468) by [avirenusurya](https://github.com/avirenusurya): fix(anthropic): send the pattern of each session turn to Claude
+
+- Fix(anthropic): send the pattern of each session turn to Claude
+- Send the pattern, context, strategy and language of every turn in a `--session` to Claude models. Before, only those of the first turn were sent.
+- Use the same message conversion for Claude on Vertex AI, which also fixes literal `\n` text between pattern and input, and attachments that were dropped.

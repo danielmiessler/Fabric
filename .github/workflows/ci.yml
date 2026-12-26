@@ -13,8 +13,8 @@ on:
       - "**/*.md"
 
 jobs:
-  test:
-    name: Run tests
+  test-go:
+    name: Run Go tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -27,10 +27,22 @@ jobs:
       - name: Verify actions.lock
         uses: github/gh-actions-lock@verify/v0.5.1
 
+      # The release workflow does not build race objects. Hash this file into the
+      # cache key, so that a release cannot save its cache under the same key.
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@v6.5.0
         with:
           go-version-file: ./go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/workflows/ci.yml
+
+      # The go command deletes cache entries that are unused for 5 days. Without
+      # this step, the first go test deletes the race objects from an old cache.
+      - name: Keep restored build cache entries
+        if: steps.setup-go.outputs.cache-hit == 'true'
+        run: find "$(go env GOCACHE)" -type f -exec touch {} +
 
       - name: Run tests
         run: go test -v ./...
@@ -42,11 +54,38 @@ jobs:
         run: |
           go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest ./...
 
+  formatting:
+    name: Check formatting
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Check Formatting
         run: nix flake check
+
+  # This job keeps the check name "Run tests" and fails if a job in "needs" does
+  # not succeed. Keep always(): GitHub accepts a skipped required check as a pass.
+  test:
+    name: Run tests
+    if: always()
+    needs: [test-go, formatting]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail if a needed job did not succeed
+        if: needs.test-go.result != 'success' || needs.formatting.result != 'success'
+        run: exit 1
 
   test-windows:
     name: Run tests (Windows)

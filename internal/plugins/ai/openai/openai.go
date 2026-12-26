@@ -1,7 +1,6 @@
 package openai
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -23,10 +23,13 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 	"github.com/openai/openai-go/v3/shared"
 	"github.com/openai/openai-go/v3/shared/constant"
+	"golang.org/x/sync/singleflight"
 )
 
 func NewClient() (ret *Client) {
-	return NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
+	ret = NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
+	ret.reasoningSource = ReasoningOffOpenAIPages
+	return
 }
 
 func NewClientCompatible(vendorName string, defaultBaseUrl string, configureCustom func() error) (ret *Client) {
@@ -82,6 +85,13 @@ type Client struct {
 	headers []option.RequestOption
 	// responseParamsHook, when set, changes each Responses API request after Fabric builds it.
 	responseParamsHook func(*responses.ResponseNewParams)
+	// reasoningSource tells how --thinking=off finds the reasoning capability of a model.
+	reasoningSource ReasoningOffSource
+	// reasoningMu guards reasoningEntries. It is never held during a network request.
+	reasoningMu      sync.Mutex
+	reasoningEntries map[string]modelsCacheEntry
+	// reasoningCalls shares one discovery per cache key between concurrent callers.
+	reasoningCalls singleflight.Group
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API
@@ -149,8 +159,7 @@ func checkImageGenerationCompatibility(model string) {
 }
 
 func (o *Client) configure() (ret error) {
-	// With no base URL, the SDK reads OPENAI_BASE_URL from the environment.
-	if ret = plugins.RequireSecureBaseURL(cmp.Or(o.ApiBaseURL.Value, os.Getenv("OPENAI_BASE_URL"))); ret != nil {
+	if ret = plugins.RequireSecureBaseURL(o.baseURL()); ret != nil {
 		return
 	}
 	opts := []option.RequestOption{option.WithAPIKey(o.ApiKey.Value)}
@@ -174,6 +183,7 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 		for _, mod := range page.Data {
 			ret = append(ret, mod.ID)
 		}
+		o.recordReasoningMetadata(page.Data)
 		return ret, nil
 	}
 
@@ -185,6 +195,10 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 func (o *Client) SendStream(
 	ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate,
 ) (err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		close(channel)
+		return err
+	}
 	if o.supportsResponsesAPI() {
 		err = o.sendStreamResponses(ctx, msgs, opts, channel)
 	} else {
@@ -253,6 +267,9 @@ func (o *Client) sendStreamResponses(
 }
 
 func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		return "", err
+	}
 	if o.supportsResponsesAPI() {
 		ret, err = o.sendResponses(ctx, msgs, opts)
 	} else {
@@ -334,19 +351,6 @@ func (o *Client) NeedsRawMode(modelName string) bool {
 	return slices.Contains(openAIModelsNeedingRaw, modelName)
 }
 
-func parseReasoningEffort(level domain.ThinkingLevel) (shared.ReasoningEffort, bool) {
-	switch domain.ThinkingLevel(strings.ToLower(string(level))) {
-	case domain.ThinkingLow:
-		return shared.ReasoningEffortLow, true
-	case domain.ThinkingMedium:
-		return shared.ReasoningEffortMedium, true
-	case domain.ThinkingHigh:
-		return shared.ReasoningEffortHigh, true
-	default:
-		return "", false
-	}
-}
-
 func (o *Client) buildResponseParams(
 	inputMsgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions,
 ) (ret responses.ResponseNewParams) {
@@ -404,8 +408,12 @@ func (o *Client) buildResponseParams(
 		ret.Tools = tools
 	}
 
-	if eff, ok := parseReasoningEffort(opts.Thinking); ok {
-		ret.Reasoning = shared.ReasoningParam{Effort: eff}
+	reasoning := o.resolveReasoning(opts)
+	if reasoning.effort != "" {
+		ret.Reasoning.Effort = reasoning.effort
+	}
+	if reasoning.disabled {
+		ret.Reasoning.SetExtraFields(map[string]any{"enabled": false})
 	}
 
 	// Raw mode leaves out the sampling options. It keeps the output limit that the user asked for.

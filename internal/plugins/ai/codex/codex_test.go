@@ -647,6 +647,7 @@ func TestSendStreamClosesChannelAndMapsHTTPError(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
+		w.Header().Set("Retry-After-Ms", "1") // The SDK still retries, but with a short wait.
 		http.Error(w, `{"error":{"message":"usage limit reached"}}`, http.StatusTooManyRequests)
 	}))
 	defer apiServer.Close()

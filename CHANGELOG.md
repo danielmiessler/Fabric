@@ -1,5 +1,64 @@
 # Changelog
 
+## v1.4.655 (2026-12-26)
+
+### PR [#2487](https://github.com/danielmiessler/Fabric/pull/2487) by [ksylvan](https://github.com/ksylvan): test: remove fixed waits from four slow tests
+
+- Set a 1ms retry wait in the Codex HTTP error test, so the SDK still retries but does not use its default backoff.
+- Used `testing/synctest` for the one-second wait between YouTube playlist pages.
+- Replaced a fixed server delay and a sleep in the OpenAI reasoning tests with signals that show each caller joined the shared discovery.
+- Kept all tests, assertions and production code. Refs #2483.
+
+## v1.4.654 (2026-12-26)
+
+### PR [#2486](https://github.com/danielmiessler/Fabric/pull/2486) by [ksylvan](https://github.com/ksylvan): ci: run the Nix formatting check in parallel with the Go tests
+
+- CI: the `Go Build` workflow runs the Nix formatting check in its own job, in parallel with the Go tests. The `Run tests` check fails if the Go job or the formatting job does not succeed.
+
+## v1.4.653 (2026-12-26)
+
+### PR [#2485](https://github.com/danielmiessler/Fabric/pull/2485) by [ksylvan](https://github.com/ksylvan): chore(web): migrate to SvelteKit 3 and TypeScript 6
+
+- Migrated the web app to SvelteKit 3 and TypeScript 6, moving configuration from `svelte.config.js` into the `sveltekit()` plugin in `vite.config.ts`, since SvelteKit 3 no longer reads `svelte.config.js`.
+- Raised the minimum supported Node.js version to 22.17 (breaking change for older environments).
+- Replaced `$app/stores` with `$app/state` and `$app/environment` with `$app/env` to match the new SvelteKit APIs.
+- Removed the `cookie` dependency overrides, as SvelteKit 3 requires `cookie` 2.
+- Extended `$app/tsconfig`, preserved `$lib` imports via an alias, and deleted the unused `jsconfig.json`. Fixes #2349.
+
+## v1.4.652 (2026-12-26)
+
+### PR [#2484](https://github.com/danielmiessler/Fabric/pull/2484) by [ksylvan](https://github.com/ksylvan): ci: keep race objects in the Go build cache
+
+- CI: the `Go Build` job keeps the race test objects in its build cache when a restored cache is more than 5 days old. The `Go Build` cache key includes `ci.yml`, so the release workflow no longer shares that cache.
+
+## v1.4.651 (2026-12-26)
+
+### PR [#2482](https://github.com/danielmiessler/Fabric/pull/2482) by [ksylvan](https://github.com/ksylvan): feat(openai): discover how each model turns reasoning off
+
+- Feature: `--thinking=off` now finds the capability of the selected model instead of using a list of model names. Fabric reads the OpenRouter model list and the public OpenAI model pages, and keeps the result in the model cache for 24 hours. New models work without a Fabric release.
+- `--thinking=off` now works for OpenRouter models that let you turn reasoning off.
+- Fabric writes a warning to stderr if a model from OpenAI or an OpenAI-compatible provider cannot turn reasoning off, or if Fabric cannot verify it. The request then uses the provider default.
+
+## v1.4.650 (2026-12-26)
+
+### PR [#2480](https://github.com/danielmiessler/Fabric/pull/2480) by [ksylvan](https://github.com/ksylvan): fix(openai): send reasoning effort "none" for --thinking=off
+
+- Fix: `--thinking=off` turns reasoning off for Dory2-Metal and for the OpenAI models that support the effort `none`, for example `gpt-5.6-terra`. Fabric sends the setting in Chat Completions and in Responses. Other models and providers get the same requests as before. Reported by [maralski](https://github.com/maralski) in [#2477](https://github.com/danielmiessler/Fabric/pull/2477).
+
+## v1.4.649 (2026-12-26)
+
+### PR [#2477](https://github.com/danielmiessler/Fabric/pull/2477) by [maralski](https://github.com/maralski): feat(providers): add Dory2-Metal as a local OpenAI-compatible provider
+
+- Add Dory2-Metal, a local server for Nemotron-Labs-Dory2.0-4B on Apple silicon, as an OpenAI-compatible provider that needs no API key.
+
+## v1.4.648 (2026-12-26)
+
+### PR [#2478](https://github.com/danielmiessler/Fabric/pull/2478) by [ksylvan](https://github.com/ksylvan): fix(code2context): scan ".git" root paths and trim -ignore patterns
+
+- Fix: `code2context` returns the files of a project when its folder path contains ".git", for example `mysite.github.io`. Credit: [#2435](https://github.com/danielmiessler/Fabric/pull/2435) by [skssingh-source](https://github.com/skssingh-source).
+- Fix: `code2context -ignore` no longer skips the whole project for an empty pattern, and a space after a comma no longer stops a pattern from matching. Credit: [#2474](https://github.com/danielmiessler/Fabric/pull/2474) by [farisbasha](https://github.com/farisbasha).
+- Fix: `code2context` does not read git metadata when the root folder is a `.git` folder or is in one.
+
 ## v1.4.647 (2026-12-25)
 
 ### PR [#2473](https://github.com/danielmiessler/Fabric/pull/2473) by [clean99](https://github.com/clean99): fix(gemini): list all models, not only the first page

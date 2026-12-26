@@ -318,6 +318,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - DeepSeek
 - DemonRoute
 - DigitalOcean
+- Dory2-Metal
 - Eden AI
 - Flatkey
 - Fluence

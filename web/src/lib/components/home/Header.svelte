@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { Sun, Moon, Menu, X, Github, FileText } from 'lucide-svelte';
   import { fade } from 'svelte/transition';
   import { theme, cycleTheme, initTheme } from '$lib/store/theme-store';
@@ -23,7 +23,6 @@
     isMenuOpen = !isMenuOpen;
   }
 
-  $: currentPath = $page.url.pathname;
   $: isDarkMode = $theme === 'my-custom-theme';
 
   const navItems = [
@@ -60,7 +59,7 @@
           <li>
             <a
               {href}
-              class="text-sm font-medium transition-colors hover:text-primary {currentPath === href ? 'text-primary' : 'text-foreground/60'}"
+              class="text-sm font-medium transition-colors hover:text-primary {page.url.pathname === href ? 'text-primary' : 'text-foreground/60'}"
             >
               {label}
             </a>
@@ -145,7 +144,7 @@
         {#each navItems as { href, label }}
           <a
             {href}
-            class="text-base font-medium transition-colors hover:text-primary {currentPath === href ? 'text-primary' : 'text-foreground/60'}"
+            class="text-base font-medium transition-colors hover:text-primary {page.url.pathname === href ? 'text-primary' : 'text-foreground/60'}"
             on:click={() => (isMenuOpen = false)}
           >
             {label}

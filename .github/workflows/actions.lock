@@ -17,6 +17,7 @@ workflows:
         - 'actions/setup-go@v6.5.0'
         - 'goreleaser/goreleaser-action@v6.4.0'
     '.github/workflows/release.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-go@v6.5.0'
         - 'goreleaser/goreleaser-action@v6.4.0'

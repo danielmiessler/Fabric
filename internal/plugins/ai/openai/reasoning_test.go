@@ -20,9 +20,12 @@ import (
 // catalogServer is a models endpoint with a body and a status that a test can change.
 type catalogServer struct {
 	*httptest.Server
-	body   atomic.Value
-	status atomic.Int32
-	calls  atomic.Int32
+	body    atomic.Value
+	status  atomic.Int32
+	calls   atomic.Int32
+	delay   time.Duration // each request waits this long before it answers
+	arrived chan struct{} // when set, each request sends here before it waits on gate
+	gate    chan struct{} // when set, each request waits until it is closed
 }
 
 func newCatalogServer(t *testing.T, body string) *catalogServer {
@@ -32,6 +35,13 @@ func newCatalogServer(t *testing.T, body string) *catalogServer {
 	s.status.Store(http.StatusOK)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.calls.Add(1)
+		if s.arrived != nil {
+			s.arrived <- struct{}{}
+		}
+		if s.gate != nil {
+			<-s.gate
+		}
+		time.Sleep(s.delay)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(int(s.status.Load()))
 		_, _ = io.WriteString(w, s.body.Load().(string))
@@ -295,7 +305,6 @@ func TestReasoningDiscoveryConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	// No lock is held during a request, so a cold cache allows one discovery per lookup.
-	// The bound is 8 discoveries and 8 model lists.
-	assert.LessOrEqual(t, server.calls.Load(), int32(16))
+	// One metadata request for the eight lookups, plus one model list per ListModels call.
+	assert.LessOrEqual(t, server.calls.Load(), int32(9))
 }

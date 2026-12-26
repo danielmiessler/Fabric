@@ -107,6 +107,7 @@ func TestCanceledRequestMakesNoDocsRequest(t *testing.T) {
 func TestCanceledDiscoveryIsNotCached(t *testing.T) {
 	withTempModelsCache(t)
 	started := make(chan struct{}, 1)
+	release := make(chan struct{})
 	var hang atomic.Bool
 	hang.Store(true)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -117,9 +118,9 @@ func TestCanceledDiscoveryIsNotCached(t *testing.T) {
 			}
 			select {
 			case <-r.Context().Done():
-			case <-time.After(5 * time.Second):
+				return
+			case <-release:
 			}
-			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, modelWithReasoning("m", optionalReasoning))
@@ -136,7 +137,11 @@ func TestCanceledDiscoveryIsNotCached(t *testing.T) {
 	_, err := client.Send(ctx, regressionMessages(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
 	require.Error(t, err)
 
+	// The discovery keeps running after the caller left. Let it finish before the test ends,
+	// so that its cache write does not overlap the next test.
 	hang.Store(false)
+	close(release)
+	waitReasoningIdle(t, client)
 	assertEffortNone(t, metadataClient(t, server.URL, "key"), "m")
 }
 
@@ -213,4 +218,138 @@ func TestModelListRedirectDoesNotGetKey(t *testing.T) {
 	client := metadataClient(t, origin.URL, "secret-key")
 	_, _ = client.ListModels(context.Background())
 	assert.Zero(t, keyed.Load())
+}
+
+// Eight lookups on an empty cache share one discovery for their key.
+func TestConcurrentLookupsOneKeyShareOneDiscovery(t *testing.T) {
+	withTempModelsCache(t)
+	server := newCatalogServer(t, modelWithReasoning("m", optionalReasoning))
+	server.delay = 150 * time.Millisecond
+	client := metadataClient(t, server.URL, "key")
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for range 8 {
+		wg.Go(func() {
+			errs <- client.prepareReasoning(context.Background(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	assert.EqualValues(t, 1, server.calls.Load(), "eight lookups for one key must make one request")
+	assertEffortNone(t, client, "m")
+}
+
+// Lookups for different keys run at the same time. The gate holds both requests until both arrive.
+func TestDifferentKeysDiscoverConcurrently(t *testing.T) {
+	withTempModelsCache(t)
+	server := newCatalogServer(t, modelWithReasoning("m", optionalReasoning))
+	server.arrived = make(chan struct{}, 4)
+	server.gate = make(chan struct{})
+	t.Cleanup(func() { closeOnce(server.gate) })
+	a := metadataClient(t, server.URL, "key-a")
+	b := metadataClient(t, server.URL, "key-b")
+
+	done := make(chan error, 2)
+	for _, client := range []*Client{a, b} {
+		go func() {
+			done <- client.prepareReasoning(context.Background(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+		}()
+	}
+	waitArrivals(t, server, 2)
+	closeOnce(server.gate)
+	require.NoError(t, <-done)
+	require.NoError(t, <-done)
+	assert.EqualValues(t, 2, server.calls.Load())
+}
+
+// A waiter whose context ends returns at once. The discovery it waits for keeps running.
+func TestCanceledWaiterReturnsPromptly(t *testing.T) {
+	withTempModelsCache(t)
+	server := newCatalogServer(t, modelWithReasoning("m", optionalReasoning))
+	server.arrived = make(chan struct{}, 4)
+	server.gate = make(chan struct{})
+	t.Cleanup(func() { closeOnce(server.gate) })
+	client := metadataClient(t, server.URL, "key")
+
+	leader := make(chan error, 1)
+	go func() {
+		leader <- client.prepareReasoning(context.Background(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+	}()
+	waitArrivals(t, server, 1)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	waiterErr := client.prepareReasoning(ctx, &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+	require.ErrorIs(t, waiterErr, context.DeadlineExceeded)
+	assert.Less(t, time.Since(start), 2*time.Second, "the waiter must not wait for the discovery")
+
+	closeOnce(server.gate)
+	require.NoError(t, <-leader)
+	assert.EqualValues(t, 1, server.calls.Load())
+}
+
+// A leader that is canceled does not fail the discovery for the other callers.
+func TestCanceledLeaderDoesNotPoisonWaiters(t *testing.T) {
+	withTempModelsCache(t)
+	server := newCatalogServer(t, modelWithReasoning("m", optionalReasoning))
+	server.arrived = make(chan struct{}, 4)
+	server.gate = make(chan struct{})
+	t.Cleanup(func() { closeOnce(server.gate) })
+	client := metadataClient(t, server.URL, "key")
+
+	leaderCtx, cancelLeader := context.WithCancel(context.Background())
+	defer cancelLeader()
+	leader := make(chan error, 1)
+	go func() {
+		leader <- client.prepareReasoning(leaderCtx, &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+	}()
+	waitArrivals(t, server, 1)
+
+	waiter := make(chan error, 1)
+	go func() {
+		waiter <- client.prepareReasoning(context.Background(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+	}()
+	time.Sleep(50 * time.Millisecond) // give the waiter time to join the discovery
+
+	cancelLeader()
+	require.ErrorIs(t, <-leader, context.Canceled)
+	closeOnce(server.gate)
+	require.NoError(t, <-waiter)
+	assertEffortNone(t, client, "m")
+	assert.EqualValues(t, 1, server.calls.Load(), "the other caller must not start a second request")
+}
+
+// closeOnce closes a channel that a test may close twice, once by the test and once by Cleanup.
+func closeOnce(ch chan struct{}) {
+	select {
+	case <-ch:
+	default:
+		close(ch)
+	}
+}
+
+func waitArrivals(t *testing.T, server *catalogServer, n int) {
+	t.Helper()
+	for range n {
+		select {
+		case <-server.arrived:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only %d of %d requests arrived; the lookups did not run together", server.calls.Load(), n)
+		}
+	}
+}
+
+// waitReasoningIdle waits until no discovery is in progress for the client.
+func waitReasoningIdle(t *testing.T, client *Client) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		client.reasoningMu.Lock()
+		defer client.reasoningMu.Unlock()
+		return len(client.reasoningFlights) == 0
+	}, 5*time.Second, time.Millisecond)
 }

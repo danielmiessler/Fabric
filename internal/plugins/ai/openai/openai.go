@@ -86,9 +86,10 @@ type Client struct {
 	responseParamsHook func(*responses.ResponseNewParams)
 	// reasoningSource tells how --thinking=off finds the reasoning capability of a model.
 	reasoningSource ReasoningOffSource
-	// reasoningMu guards reasoningEntries. It is never held during a network request.
+	// reasoningMu guards reasoningEntries and reasoningFlights. It is never held during a network request.
 	reasoningMu      sync.Mutex
 	reasoningEntries map[string]modelsCacheEntry
+	reasoningFlights map[string]*reasoningFlight
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API
@@ -348,21 +349,6 @@ func (o *Client) NeedsRawMode(modelName string) bool {
 	return slices.Contains(openAIModelsNeedingRaw, modelName)
 }
 
-// parseReasoningEffort returns false for "off", because that depends on the model.
-// See resolveReasoningOff.
-func parseReasoningEffort(level domain.ThinkingLevel) (shared.ReasoningEffort, bool) {
-	switch domain.ThinkingLevel(strings.ToLower(string(level))) {
-	case domain.ThinkingLow:
-		return shared.ReasoningEffortLow, true
-	case domain.ThinkingMedium:
-		return shared.ReasoningEffortMedium, true
-	case domain.ThinkingHigh:
-		return shared.ReasoningEffortHigh, true
-	default:
-		return "", false
-	}
-}
-
 func (o *Client) buildResponseParams(
 	inputMsgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions,
 ) (ret responses.ResponseNewParams) {
@@ -420,13 +406,11 @@ func (o *Client) buildResponseParams(
 		ret.Tools = tools
 	}
 
-	if eff, ok := parseReasoningEffort(opts.Thinking); ok {
-		ret.Reasoning = shared.ReasoningParam{Effort: eff}
+	reasoning := o.resolveReasoning(opts)
+	if reasoning.effort != "" {
+		ret.Reasoning.Effort = reasoning.effort
 	}
-	switch o.resolveReasoningOff(opts) {
-	case reasoningOffEffortNone:
-		ret.Reasoning = shared.ReasoningParam{Effort: shared.ReasoningEffortNone}
-	case reasoningOffDisabled:
+	if reasoning.disabled {
 		ret.Reasoning.SetExtraFields(map[string]any{"enabled": false})
 	}
 

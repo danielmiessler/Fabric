@@ -74,9 +74,17 @@ func (o *Client) reasoningSourceFor(model string) (key string, fetch func(contex
 	return "", nil, false
 }
 
+// reasoningFetch asks the provider for the reasoning capability of each model it lists.
+type reasoningFetch = func(context.Context) (map[string]reasoningOff, error)
+
+// reasoningFlight is one discovery in progress for a cache key. Each caller for the key waits on done.
+type reasoningFlight struct {
+	done chan struct{}
+}
+
 // prepareReasoning finds the capability of the model before a request with --thinking=off.
 // Send and SendStream call it with the caller's context, before they build the request.
-// It returns an error only when ctx is canceled. Then it does no I/O and stores nothing.
+// It returns only ctx.Err(), and then it does no I/O and stores nothing.
 func (o *Client) prepareReasoning(ctx context.Context, opts *domain.ChatOptions) error {
 	if !isThinkingOff(opts.Thinking) {
 		return nil
@@ -91,38 +99,89 @@ func (o *Client) prepareReasoning(ctx context.Context, opts *domain.ChatOptions)
 	if _, fresh := o.freshReasoning(key); fresh {
 		return nil
 	}
-
-	fetchCtx, cancel := context.WithTimeout(ctx, reasoningRequestTimeout)
-	defer cancel()
-	models, err := fetch(fetchCtx)
-	if err != nil {
-		// The caller canceled the request. That is not a failed discovery, so nothing is cached.
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
-		debuglog.Debug(debuglog.Basic, "Reasoning discovery failed for %s: %v\n", o.GetName(), err)
-		o.storeReasoning(key, nil, true)
+	flight := o.joinReasoningFlight(key, fetch)
+	if flight == nil {
 		return nil
 	}
-	o.storeReasoning(key, models, false)
-	return nil
+	select {
+	case <-flight.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
-// resolveReasoningOff returns the setting for an explicit --thinking=off. It reads only the
-// caches and makes no request. It warns on stderr when the model cannot turn reasoning off,
-// or when Fabric cannot verify it.
-func (o *Client) resolveReasoningOff(opts *domain.ChatOptions) reasoningOff {
-	if !isThinkingOff(opts.Thinking) {
-		return reasoningOffUnknown
+// joinReasoningFlight returns the discovery in progress for key, or starts one. It returns nil when
+// memory already has a fresh entry. Callers for other keys never wait for this flight.
+func (o *Client) joinReasoningFlight(key string, fetch reasoningFetch) *reasoningFlight {
+	o.reasoningMu.Lock()
+	defer o.reasoningMu.Unlock()
+	if entry, ok := o.reasoningEntries[key]; ok && entry.reasoningFresh() {
+		return nil
 	}
-	ret := o.cachedReasoningOff(opts.Model)
-	switch ret {
+	if flight, ok := o.reasoningFlights[key]; ok {
+		return flight
+	}
+	if o.reasoningFlights == nil {
+		o.reasoningFlights = map[string]*reasoningFlight{}
+	}
+	flight := &reasoningFlight{done: make(chan struct{})}
+	o.reasoningFlights[key] = flight
+	go o.runReasoningFlight(key, flight, fetch)
+	return flight
+}
+
+// runReasoningFlight runs the fetch with its own timeout, not the context of any caller. A caller
+// that gives up therefore cannot fail the discovery for the others.
+func (o *Client) runReasoningFlight(key string, flight *reasoningFlight, fetch reasoningFetch) {
+	defer close(flight.done)
+	ctx, cancel := context.WithTimeout(context.Background(), reasoningRequestTimeout)
+	defer cancel()
+	models, err := fetch(ctx)
+	if err != nil {
+		debuglog.Debug(debuglog.Basic, "Reasoning discovery failed for %s: %v\n", o.GetName(), err)
+		o.storeReasoning(key, nil, true)
+	} else {
+		o.storeReasoning(key, models, false)
+	}
+	// The entry is stored before the flight is removed, so a later caller sees it in memory.
+	o.reasoningMu.Lock()
+	delete(o.reasoningFlights, key)
+	o.reasoningMu.Unlock()
+}
+
+// reasoningParams is the API-neutral reasoning request. Each builder writes it in its own shape.
+type reasoningParams struct {
+	effort   shared.ReasoningEffort // empty: send no effort
+	disabled bool                   // send reasoning.enabled=false
+}
+
+// resolveReasoning turns --thinking into the reasoning request for opts.Model. It is the only
+// place that maps a level to a setting. For an explicit off, it reads the caches and makes no
+// request. It warns on stderr when the model cannot turn reasoning off, or when Fabric cannot verify it.
+func (o *Client) resolveReasoning(opts *domain.ChatOptions) (p reasoningParams) {
+	if !isThinkingOff(opts.Thinking) {
+		switch domain.ThinkingLevel(strings.ToLower(string(opts.Thinking))) {
+		case domain.ThinkingLow:
+			p.effort = shared.ReasoningEffortLow
+		case domain.ThinkingMedium:
+			p.effort = shared.ReasoningEffortMedium
+		case domain.ThinkingHigh:
+			p.effort = shared.ReasoningEffortHigh
+		}
+		return
+	}
+	switch o.cachedReasoningOff(opts.Model) {
+	case reasoningOffEffortNone:
+		p.effort = shared.ReasoningEffortNone
+	case reasoningOffDisabled:
+		p.disabled = true
 	case reasoningOffUnsupported:
 		fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_mandatory"), opts.Model)
 	case reasoningOffUnknown:
 		fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_off_unknown"), opts.Model, o.GetName())
 	}
-	return ret
+	return
 }
 
 func (o *Client) cachedReasoningOff(model string) reasoningOff {

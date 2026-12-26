@@ -204,3 +204,57 @@ func TestScanDirectory_GitInRootPath(t *testing.T) {
 		})
 	}
 }
+
+// TestScanDirectory_GitMetadataRoot checks that a root folder that is a .git
+// folder, or is in one, does not put git metadata in the output.
+func TestScanDirectory_GitMetadataRoot(t *testing.T) {
+	repo := t.TempDir()
+	for _, name := range []string{".git/config", ".git/refs/heads/main"} {
+		path := filepath.Join(repo, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("git metadata"), 0o600))
+	}
+
+	for _, root := range []string{".git", filepath.Join(".git", "refs")} {
+		t.Run(root, func(t *testing.T) {
+			out, err := ScanDirectory(filepath.Join(repo, root), 3, "", nil)
+			require.NoError(t, err)
+			assert.NotContains(t, string(out), "git metadata")
+		})
+	}
+
+	t.Run("current folder in .git", func(t *testing.T) {
+		t.Chdir(filepath.Join(repo, ".git"))
+		out, err := ScanDirectory(".", 3, "", nil)
+		require.NoError(t, err)
+		assert.NotContains(t, string(out), "git metadata")
+	})
+}
+
+// TestScanDirectory_GitRootPathWithIgnoreList checks the root path fix and the
+// -ignore pattern fix together. The patterns stay substrings of the relative path.
+func TestScanDirectory_GitRootPathWithIgnoreList(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "mysite.github.io")
+	for _, name := range []string{
+		"index.html",
+		"dist/bundle.js",
+		"node_modules/pkg/index.js",
+		".git/config",
+	} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("text of "+name), 0o600))
+	}
+
+	out, err := ScanDirectory(root, 3, "", strings.Split(" modules , ,dist,", ","))
+	require.NoError(t, err)
+
+	assert.Contains(t, string(out), "text of index.html")
+	assert.NotContains(t, string(out), "text of dist")
+	assert.NotContains(t, string(out), "text of node_modules")
+	assert.NotContains(t, string(out), "text of .git")
+
+	var result []map[string]any
+	require.NoError(t, json.Unmarshal(out, &result))
+	assert.Equal(t, float64(1), result[1]["files"])
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -49,13 +50,20 @@ func ScanDirectory(rootDir string, maxDepth int, instructions string, ignoreList
 	}
 	ignoreList = patterns
 
+	// Do not read git metadata when rootDir is a .git folder or is in one.
+	absRoot, err := filepath.Abs(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	inGitDir := slices.Contains(strings.Split(absRoot, string(filepath.Separator)), ".git")
+
 	rootItem := FileItem{
 		Type:     "directory",
 		Name:     rootDir,
 		Contents: []FileItem{},
 	}
 
-	err := filepath.Walk(rootDir, func(path string, info os.FileInfo, err error) error {
+	err = filepath.Walk(rootDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
@@ -67,7 +75,7 @@ func ScanDirectory(rootDir string, maxDepth int, instructions string, ignoreList
 
 		// Skip every path in the project that contains ".git". This also matches
 		// .gitignore and .github. The path of rootDir itself does not count.
-		if strings.Contains(relPath, ".git") {
+		if inGitDir || strings.Contains(relPath, ".git") {
 			if info.IsDir() {
 				return filepath.SkipDir
 			}

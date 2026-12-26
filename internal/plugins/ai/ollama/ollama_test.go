@@ -126,14 +126,14 @@ func TestLoadImageBytes_RefusesLargeImage(t *testing.T) {
 	require.NoError(t, err)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write(make([]byte, maxImageSize+1))
+		_, _ = w.Write(make([]byte, util.MaxAttachmentSize+1))
 	}))
 	t.Cleanup(server.Close)
 	allowTestServer(t, server)
 
 	img, err := (&Client{}).loadImageBytes(context.Background(), server.URL+"/image.png")
 	assert.Nil(t, img)
-	assert.EqualError(t, err, fmt.Sprintf(i18n.T("ollama_image_too_large"), server.URL+"/image.png", maxImageSize))
+	assert.EqualError(t, err, fmt.Sprintf(i18n.T("ollama_image_too_large"), server.URL+"/image.png", util.MaxAttachmentSize))
 }
 
 func TestLoadImageBytes_DataURLSuccess(t *testing.T) {

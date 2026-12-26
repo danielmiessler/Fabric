@@ -1,5 +1,97 @@
 # Changelog
 
+## v1.4.653 (2026-12-26)
+
+### PR [#2485](https://github.com/danielmiessler/Fabric/pull/2485) by [ksylvan](https://github.com/ksylvan): chore(web): migrate to SvelteKit 3 and TypeScript 6
+
+- Migrated the web app to SvelteKit 3 and TypeScript 6, moving configuration from `svelte.config.js` into the `sveltekit()` plugin in `vite.config.ts`, since SvelteKit 3 no longer reads `svelte.config.js`.
+- Raised the minimum supported Node.js version to 22.17 (breaking change for older environments).
+- Replaced `$app/stores` with `$app/state` and `$app/environment` with `$app/env` to match the new SvelteKit APIs.
+- Removed the `cookie` dependency overrides, as SvelteKit 3 requires `cookie` 2.
+- Extended `$app/tsconfig`, preserved `$lib` imports via an alias, and deleted the unused `jsconfig.json`. Fixes #2349.
+
+## v1.4.652 (2026-12-26)
+
+### PR [#2484](https://github.com/danielmiessler/Fabric/pull/2484) by [ksylvan](https://github.com/ksylvan): ci: keep race objects in the Go build cache
+
+- CI: the `Go Build` job keeps the race test objects in its build cache when a restored cache is more than 5 days old. The `Go Build` cache key includes `ci.yml`, so the release workflow no longer shares that cache.
+
+## v1.4.651 (2026-12-26)
+
+### PR [#2482](https://github.com/danielmiessler/Fabric/pull/2482) by [ksylvan](https://github.com/ksylvan): feat(openai): discover how each model turns reasoning off
+
+- Feature: `--thinking=off` now finds the capability of the selected model instead of using a list of model names. Fabric reads the OpenRouter model list and the public OpenAI model pages, and keeps the result in the model cache for 24 hours. New models work without a Fabric release.
+- `--thinking=off` now works for OpenRouter models that let you turn reasoning off.
+- Fabric writes a warning to stderr if a model from OpenAI or an OpenAI-compatible provider cannot turn reasoning off, or if Fabric cannot verify it. The request then uses the provider default.
+
+## v1.4.650 (2026-12-26)
+
+### PR [#2480](https://github.com/danielmiessler/Fabric/pull/2480) by [ksylvan](https://github.com/ksylvan): fix(openai): send reasoning effort "none" for --thinking=off
+
+- Fix: `--thinking=off` turns reasoning off for Dory2-Metal and for the OpenAI models that support the effort `none`, for example `gpt-5.6-terra`. Fabric sends the setting in Chat Completions and in Responses. Other models and providers get the same requests as before. Reported by [maralski](https://github.com/maralski) in [#2477](https://github.com/danielmiessler/Fabric/pull/2477).
+
+## v1.4.649 (2026-12-26)
+
+### PR [#2477](https://github.com/danielmiessler/Fabric/pull/2477) by [maralski](https://github.com/maralski): feat(providers): add Dory2-Metal as a local OpenAI-compatible provider
+
+- Add Dory2-Metal, a local server for Nemotron-Labs-Dory2.0-4B on Apple silicon, as an OpenAI-compatible provider that needs no API key.
+
+## v1.4.648 (2026-12-26)
+
+### PR [#2478](https://github.com/danielmiessler/Fabric/pull/2478) by [ksylvan](https://github.com/ksylvan): fix(code2context): scan ".git" root paths and trim -ignore patterns
+
+- Fix: `code2context` returns the files of a project when its folder path contains ".git", for example `mysite.github.io`. Credit: [#2435](https://github.com/danielmiessler/Fabric/pull/2435) by [skssingh-source](https://github.com/skssingh-source).
+- Fix: `code2context -ignore` no longer skips the whole project for an empty pattern, and a space after a comma no longer stops a pattern from matching. Credit: [#2474](https://github.com/danielmiessler/Fabric/pull/2474) by [farisbasha](https://github.com/farisbasha).
+- Fix: `code2context` does not read git metadata when the root folder is a `.git` folder or is in one.
+
+## v1.4.647 (2026-12-25)
+
+### PR [#2473](https://github.com/danielmiessler/Fabric/pull/2473) by [clean99](https://github.com/clean99): fix(gemini): list all models, not only the first page
+
+- Read every page of the Gemini model list, so `fabric -L` and `-V Gemini -m <model>` also know the models after the first 50.
+
+## v1.4.646 (2026-12-25)
+
+### PR [#2472](https://github.com/danielmiessler/Fabric/pull/2472) by [anubisrouter](https://github.com/anubisrouter) and [ksylvan](https://github.com/ksylvan): Add Anubis Router as an OpenAI-compatible provider
+
+- List only the Anubis Router models available to the current API key and plan, without using the shared model cache.
+
+## v1.4.645 (2026-12-25)
+
+### PR [#2430](https://github.com/danielmiessler/Fabric/pull/2430) by [qirh](https://github.com/qirh) and [ksylvan](https://github.com/ksylvan): feat(perplexity): add X-Pplx-Integration header to Perplexity requests
+
+- Added the `X-Pplx-Integration` header to outgoing Perplexity API requests.
+
+## v1.4.644 (2026-12-25)
+
+### PR [#2461](https://github.com/danielmiessler/Fabric/pull/2461) by [chandlercasey13](https://github.com/chandlercasey13) and [ksylvan](https://github.com/ksylvan): feat(youtube): add TranscriptFetch as a second opt-in transcript source
+
+- Added TranscriptFetch (`TRANSCRIPTFETCH_API_KEY`) as an opt-in source for YouTube transcripts, asked after Tapline and before yt-dlp.
+- Added a `transcriptSource` interface that Tapline and TranscriptFetch share, so a hosted transcript goes through the same parsing and fallbacks whichever service serves it.
+- Made the transcript fallback messages name the source, in every locale.
+
+## v1.4.643 (2026-12-25)
+
+### PR [#2470](https://github.com/danielmiessler/Fabric/pull/2470) by [clean99](https://github.com/clean99): fix(youtube): get the transcript of videos with a long non-Latin title
+
+- Name the temporary subtitle file after the video ID instead of the title, so the transcript of a video with a long Thai, Hindi, Chinese or Japanese title no longer fails with "no VTT files found in directory" on Linux.
+
+## v1.4.642 (2026-12-25)
+
+### PR [#2471](https://github.com/danielmiessler/Fabric/pull/2471) by [clean99](https://github.com/clean99): fix(jina): send the whole question when it contains #, ? or %
+
+- Encode the question that `-q` puts into the `s.jina.ai` URL, so a question with `#`, `?` or `%` is no longer cut or refused.
+
+## v1.4.641 (2026-12-25)
+
+### PR [#2469](https://github.com/danielmiessler/Fabric/pull/2469) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix: send PDF and other attachments to OpenAI Responses and Gemini
+
+- Send PDF attachments to the OpenAI Responses API as `input_file` parts, from a local file or a `.pdf` URL. Before, the API stopped with a 400 error. From [#2465](https://github.com/danielmiessler/Fabric/pull/2465) by [socaseinpoint](https://github.com/socaseinpoint).
+- Send attachments to Gemini and Vertex AI Gemini models as inline data, with and without `--stream`. Before, Fabric dropped them with no error. From [#2464](https://github.com/danielmiessler/Fabric/pull/2464) by [socaseinpoint](https://github.com/socaseinpoint).
+- Share one safe attachment loader, `util.LoadAttachment`, between Ollama and Gemini. It reads only public addresses and stops at 20 MB.
+- Share the PDF URL check, `util.IsPDFURL`, between the Anthropic and OpenAI vendors.
+- Add tests for the request body of `Send` and `SendStream`, for Chat Completions, which does not change, and for remote, cancelled and unreadable Gemini attachments.
+
 ## v1.4.640 (2026-12-25)
 
 ### PR [#2467](https://github.com/danielmiessler/Fabric/pull/2467) by [shakeebshams](https://github.com/shakeebshams): feat(providers): add CommentLLM as an OpenAI-compatible provider

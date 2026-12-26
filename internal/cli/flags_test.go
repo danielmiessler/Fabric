@@ -131,6 +131,27 @@ func TestBuildChatOptionsSuppressThink(t *testing.T) {
 	assert.Equal(t, "[[/t]]", options.ThinkEndTag)
 }
 
+// The vendors must be able to tell an explicit "off" from a flag that is not set.
+func TestThinkingFlagReachesChatOptions(t *testing.T) {
+	oldArgs := os.Args
+	defer func() { os.Args = oldArgs }()
+
+	for arg, want := range map[string]domain.ThinkingLevel{
+		"--thinking=off":  domain.ThinkingOff,
+		"--thinking=high": domain.ThinkingHigh,
+		"--stream":        "",
+	} {
+		os.Args = []string{"cmd", arg}
+		flags, err := Init()
+		if !assert.NoError(t, err, arg) {
+			continue
+		}
+		options, err := flags.BuildChatOptions()
+		assert.NoError(t, err, arg)
+		assert.Equal(t, want, options.Thinking, arg)
+	}
+}
+
 func TestBuildChatOptionsExtractBuffersStream(t *testing.T) {
 	for _, flags := range []*Flags{{Extract: true}, {ExtractLast: true}} {
 		options, err := flags.BuildChatOptions()

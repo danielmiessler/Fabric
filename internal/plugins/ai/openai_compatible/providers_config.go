@@ -49,6 +49,8 @@ type ProviderConfig struct {
 	// time. It does not read or write the model cache, because that cache uses
 	// only the URL. An empty list or an error goes back to the caller as it is.
 	KeyScopedModels bool
+	// ReasoningOff tells how --thinking=off finds the reasoning capability of a model.
+	ReasoningOff openai.ReasoningOffSource
 }
 
 // Client is the common structure for all OpenAI-compatible providers
@@ -75,6 +77,7 @@ func NewClient(providerConfig ProviderConfig) *Client {
 	client.Client.SetSessionHeaderName(providerConfig.SessionHeader)
 	client.Client.SetUserAgent(providerConfig.UserAgent)
 	client.Client.ApiKey.Required = !providerConfig.ApiKeyOptional
+	client.Client.SetReasoningOffSource(providerConfig.ReasoningOff)
 	return client
 }
 
@@ -318,6 +321,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://dashscope.aliyuncs.com/compatible-mode/v1",
 		ImplementsResponses: false,
 	},
+	"Anubis Router": {
+		Name:                "Anubis Router",
+		BaseURL:             "https://api.anubisrouter.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Apple Foundation Models": {
 		Name:                "Apple Foundation Models",
 		BaseURL:             "http://localhost:1976/v1",
@@ -418,6 +427,14 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.demonroute.com/v1",
 		KeyScopedModels:     true,
 		ImplementsResponses: false,
+	},
+	"Dory2-Metal": {
+		Name:                "Dory2-Metal",
+		BaseURL:             "http://localhost:8427/v1",
+		ImplementsResponses: true,
+		ApiKeyOptional:      true,
+		// https://github.com/maralski/dory2-metal/blob/main/docs/api.md#reasoning
+		ReasoningOff: openai.ReasoningOffAllModels,
 	},
 	"Eden AI": {
 		Name:                "Eden AI",
@@ -626,6 +643,7 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "OpenRouter",
 		BaseURL:             "https://openrouter.ai/api/v1",
 		ImplementsResponses: false,
+		ReasoningOff:        openai.ReasoningOffModelList,
 	},
 	"Opper": {
 		Name:                "Opper",

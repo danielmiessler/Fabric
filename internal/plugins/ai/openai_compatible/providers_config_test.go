@@ -31,6 +31,11 @@ func TestCreateClient(t *testing.T) {
 		exists   bool
 	}{
 		{
+			name:     "Existing provider - Anubis Router",
+			provider: "Anubis Router",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Mistral",
 			provider: "Mistral",
 			exists:   true,
@@ -218,6 +223,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - Rapid-MLX",
 			provider: "Rapid-MLX",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Dory2-Metal",
+			provider: "Dory2-Metal",
 			exists:   true,
 		},
 		{
@@ -429,6 +439,7 @@ func TestIsConfiguredOptionalKey(t *testing.T) {
 		baseURL  string
 	}{
 		{"Apple Foundation Models", "APPLE_FOUNDATION_MODELS_API_BASE_URL", "http://localhost:1976/v1"},
+		{"Dory2-Metal", "DORY2_METAL_API_BASE_URL", "http://localhost:8427/v1"},
 		{"Rapid-MLX", "RAPID_MLX_API_BASE_URL", "http://localhost:8000/v1"},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
@@ -505,6 +516,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		name, baseURL string
 		responses     bool
 	}{
+		{"Anubis Router", "https://api.anubisrouter.com/v1", false},
 		{"Flatkey", "https://router.flatkey.ai/v1", false},
 		{"Kitool", "https://kitool.ai/v1", false},
 		{"Scenepond", "https://open.scenepond.ai/v1", false},
@@ -517,7 +529,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 			}
 			assert.Equal(t, tc.baseURL, cfg.BaseURL)
 			assert.Equal(t, tc.responses, cfg.ImplementsResponses)
-			checkKeyScopedModels(t, cfg, strings.ToUpper(tc.name))
+			checkKeyScopedModels(t, cfg, strings.ReplaceAll(strings.ToUpper(tc.name), " ", "_"))
 		})
 	}
 }

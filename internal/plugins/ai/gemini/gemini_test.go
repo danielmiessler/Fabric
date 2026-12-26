@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -197,7 +198,10 @@ func TestConvertMessagesRoles(t *testing.T) {
 		{Role: chat.ChatMessageRoleSystem, Content: "system"},
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(context.Background(), msgs)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	expected := []string{"user", "model", "user"}
 
@@ -337,5 +341,25 @@ func TestListModelsHonorsContextCancellation(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("ListModels kept waiting after its context was cancelled")
+	}
+}
+
+// The Gemini API sends the model list in pages; ListModels must return the models of all pages.
+func TestListModelsReadsAllPages(t *testing.T) {
+	client := newGeminiTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("pageToken") == "page-2" {
+			_, _ = w.Write([]byte(`{"models":[{"name":"models/gemini-c"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"models":[{"name":"models/gemini-a"},{"name":"models/gemini-b"}],"nextPageToken":"page-2"}`))
+	})
+
+	models, err := client.ListModels(context.Background())
+	if err != nil {
+		t.Fatalf("ListModels error = %v", err)
+	}
+	if want := []string{"gemini-a", "gemini-b", "gemini-c"}; !slices.Equal(models, want) {
+		t.Fatalf("ListModels = %v, want %v", models, want)
 	}
 }

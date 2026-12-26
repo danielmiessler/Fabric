@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "unexpected status code: %d from provider %s (failed to read response body: %v)",
   "openai_unexpected_status_code_with_body": "unexpected status code: %d from provider %s, response body: %s",
   "openai_warning_model_no_image_generation": "Uyarı: '%s' modeli görsel oluşturmayı desteklemiyor. Desteklenen modeller: %s. Görsel oluşturmak için -m gpt-5.2 kullanmayı düşünebilirsiniz.\n",
+  "openai_warning_reasoning_mandatory": "Uyarı: '%s' modeli akıl yürütmenin kapatılmasını desteklemiyor. Fabric --thinking=off seçeneğini yok sayar.\n",
+  "openai_warning_reasoning_off_unknown": "Uyarı: Fabric, '%s' modelinin (%s) akıl yürütmenin kapatılmasını desteklediğini doğrulayamıyor. Fabric --thinking=off seçeneğini yok sayar ve sağlayıcının varsayılanını kullanır.\n",
   "optional_marker": "(isteğe bağlı)",
   "options_placeholder": "[SEÇENEKLER]",
   "output_entire_session": "Tüm oturumu (geçici olanı da dahil) çıktı dosyasına yaz",

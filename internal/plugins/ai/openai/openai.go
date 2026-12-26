@@ -1,7 +1,6 @@
 package openai
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -23,11 +23,12 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 	"github.com/openai/openai-go/v3/shared"
 	"github.com/openai/openai-go/v3/shared/constant"
+	"golang.org/x/sync/singleflight"
 )
 
 func NewClient() (ret *Client) {
 	ret = NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
-	ret.supportsEffortNone = openAISupportsEffortNone
+	ret.reasoningSource = ReasoningOffOpenAIPages
 	return
 }
 
@@ -84,9 +85,13 @@ type Client struct {
 	headers []option.RequestOption
 	// responseParamsHook, when set, changes each Responses API request after Fabric builds it.
 	responseParamsHook func(*responses.ResponseNewParams)
-	// supportsEffortNone tells if a model accepts the reasoning effort "none".
-	// When it is nil, Fabric does not send "none" to the provider.
-	supportsEffortNone func(model string) bool
+	// reasoningSource tells how --thinking=off finds the reasoning capability of a model.
+	reasoningSource ReasoningOffSource
+	// reasoningMu guards reasoningEntries. It is never held during a network request.
+	reasoningMu      sync.Mutex
+	reasoningEntries map[string]modelsCacheEntry
+	// reasoningCalls shares one discovery per cache key between concurrent callers.
+	reasoningCalls singleflight.Group
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API
@@ -133,12 +138,6 @@ func (o *Client) SetResponseParamsHook(hook func(*responses.ResponseNewParams)) 
 	o.responseParamsHook = hook
 }
 
-// EnableEffortNone lets --thinking=off send the reasoning effort "none" for
-// all models of the provider. Use it only if the provider documents "none".
-func (o *Client) EnableEffortNone() {
-	o.supportsEffortNone = func(string) bool { return true }
-}
-
 // requestOptions returns per-request options that attach Fabric's session ID
 // and User-Agent headers when configured. Providers that do not set these
 // values get an empty slice, preserving default behavior.
@@ -160,8 +159,7 @@ func checkImageGenerationCompatibility(model string) {
 }
 
 func (o *Client) configure() (ret error) {
-	// With no base URL, the SDK reads OPENAI_BASE_URL from the environment.
-	if ret = plugins.RequireSecureBaseURL(cmp.Or(o.ApiBaseURL.Value, os.Getenv("OPENAI_BASE_URL"))); ret != nil {
+	if ret = plugins.RequireSecureBaseURL(o.baseURL()); ret != nil {
 		return
 	}
 	opts := []option.RequestOption{option.WithAPIKey(o.ApiKey.Value)}
@@ -185,6 +183,7 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 		for _, mod := range page.Data {
 			ret = append(ret, mod.ID)
 		}
+		o.recordReasoningMetadata(page.Data)
 		return ret, nil
 	}
 
@@ -196,6 +195,10 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 func (o *Client) SendStream(
 	ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate,
 ) (err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		close(channel)
+		return err
+	}
 	if o.supportsResponsesAPI() {
 		err = o.sendStreamResponses(ctx, msgs, opts, channel)
 	} else {
@@ -264,6 +267,9 @@ func (o *Client) sendStreamResponses(
 }
 
 func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		return "", err
+	}
 	if o.supportsResponsesAPI() {
 		ret, err = o.sendResponses(ctx, msgs, opts)
 	} else {
@@ -345,51 +351,6 @@ func (o *Client) NeedsRawMode(modelName string) bool {
 	return slices.Contains(openAIModelsNeedingRaw, modelName)
 }
 
-// openAIEffortNoneModels are the OpenAI models whose model page lists the
-// reasoning effort "none". Other models, for example gpt-5 and gpt-6-astra, do not list it.
-// See https://developers.openai.com/api/docs/models
-var openAIEffortNoneModels = []string{
-	"gpt-5.1",
-	"gpt-5.2",
-	"gpt-5.4",
-	"gpt-5.4-mini",
-	"gpt-5.4-nano",
-	"gpt-5.5",
-	"gpt-5.6",
-	"gpt-5.6-sol",
-	"gpt-5.6-terra",
-	"gpt-5.6-luna",
-	"gpt-6-sol",
-	"gpt-6-luna",
-	"gpt-6.1-terra",
-}
-
-func openAISupportsEffortNone(model string) bool {
-	// A snapshot name adds a date, for example gpt-5.1-2025-11-13.
-	name, _, _ := strings.Cut(model, "-20")
-	return slices.Contains(openAIEffortNoneModels, name)
-}
-
-// reasoningEffort changes the --thinking value into an effort for the model.
-// It returns false when the request must not have an effort.
-func (o *Client) reasoningEffort(opts *domain.ChatOptions) (shared.ReasoningEffort, bool) {
-	switch domain.ThinkingLevel(strings.ToLower(string(opts.Thinking))) {
-	case domain.ThinkingOff:
-		if o.supportsEffortNone != nil && o.supportsEffortNone(opts.Model) {
-			return shared.ReasoningEffortNone, true
-		}
-		return "", false
-	case domain.ThinkingLow:
-		return shared.ReasoningEffortLow, true
-	case domain.ThinkingMedium:
-		return shared.ReasoningEffortMedium, true
-	case domain.ThinkingHigh:
-		return shared.ReasoningEffortHigh, true
-	default:
-		return "", false
-	}
-}
-
 func (o *Client) buildResponseParams(
 	inputMsgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions,
 ) (ret responses.ResponseNewParams) {
@@ -447,8 +408,12 @@ func (o *Client) buildResponseParams(
 		ret.Tools = tools
 	}
 
-	if eff, ok := o.reasoningEffort(opts); ok {
-		ret.Reasoning = shared.ReasoningParam{Effort: eff}
+	reasoning := o.resolveReasoning(opts)
+	if reasoning.effort != "" {
+		ret.Reasoning.Effort = reasoning.effort
+	}
+	if reasoning.disabled {
+		ret.Reasoning.SetExtraFields(map[string]any{"enabled": false})
 	}
 
 	// Raw mode leaves out the sampling options. It keeps the output limit that the user asked for.

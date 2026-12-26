@@ -13,8 +13,8 @@ on:
       - "**/*.md"
 
 jobs:
-  test:
-    name: Run tests
+  test-go:
+    name: Run Go tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -54,11 +54,38 @@ jobs:
         run: |
           go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest ./...
 
+  formatting:
+    name: Check formatting
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Check Formatting
         run: nix flake check
+
+  # This job keeps the check name "Run tests" and fails if a job in "needs" does
+  # not succeed. Keep always(): GitHub accepts a skipped required check as a pass.
+  test:
+    name: Run tests
+    if: always()
+    needs: [test-go, formatting]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail if a needed job did not succeed
+        if: needs.test-go.result != 'success' || needs.formatting.result != 'success'
+        run: exit 1
 
   test-windows:
     name: Run tests (Windows)

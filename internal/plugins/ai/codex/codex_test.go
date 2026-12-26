@@ -929,6 +929,9 @@ func TestRunOAuthFlowIgnoresCallbackWithWrongState(t *testing.T) {
 	}
 }
 
+// failedResponseFrame is the SSE frame of a response that fails on the server.
+const failedResponseFrame = `data: {"type":"response.failed","response":{"error":{"code":"server_error","message":"The model failed to generate a response."}}}`
+
 func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -936,7 +939,7 @@ func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
 			"type":  string(constant.ResponseOutputTextDelta("").Default()),
 			"delta": "partial",
 		}))
-		writeSSE(w, "data: "+`{"type":"response.failed","sequence_number":2,"response":{"id":"resp_1","object":"response","created_at":0,"status":"failed","model":"gpt-5.4","output":[],"error":{"code":"server_error","message":"The model failed to generate a response."},"parallel_tool_calls":false,"tool_choice":"auto","tools":[]}}`)
+		writeSSE(w, failedResponseFrame)
 		writeSSE(w, "data: [DONE]")
 	}))
 	defer apiServer.Close()
@@ -952,6 +955,40 @@ func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "The model failed to generate a response.") {
 		t.Fatalf("SendStream() error = %q, want the message of the failed response", err.Error())
+	}
+}
+
+func TestSendReturnsTheErrorOfAFailedResponse(t *testing.T) {
+	const delta = `data: {"type":"response.output_text.delta","delta":"partial"}`
+
+	for name, frames := range map[string][]string{
+		"after some text": {delta, failedResponseFrame, "data: [DONE]"},
+		"before any text": {failedResponseFrame, "data: [DONE]"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for _, frame := range frames {
+					writeSSE(w, frame)
+				}
+			}))
+			defer apiServer.Close()
+
+			client := newConfiguredTestClient(t, apiServer.URL, "acct_failed", testJWT("acct_failed", time.Now().Add(time.Hour)))
+
+			text, err := client.Send(context.Background(), []*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+			}, &domain.ChatOptions{Model: "gpt-5.4"})
+			if err == nil {
+				t.Fatalf("Send() = %q with no error, want the error of the failed response", text)
+			}
+			if want := "The model failed to generate a response. (server_error)"; err.Error() != want {
+				t.Fatalf("Send() error = %q, want %q", err.Error(), want)
+			}
+			if text != "" {
+				t.Fatalf("Send() text = %q, want no text with the error", text)
+			}
+		})
 	}
 }
 

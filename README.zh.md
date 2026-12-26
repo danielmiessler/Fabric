@@ -367,29 +367,37 @@ Fabric 支持广泛的 AI 供应商：
 - AIML
 - airub
 - AIStupidLevel
+- Anubis Router
 - API Route
 - Apple Foundation Models（本地，macOS 27 或更高版本：运行一次 `sudo fm license`，然后运行 `fm serve --port 1976`；无需 API 密钥；在 `fabric -S` 中选择一次即可启用）
 - Atlara
 - AtlasCloud
+- BeatAPI
 - BF16
 - Brocoding
+- BullModel
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- CommentLLM
 - DarkAPI
 - DeepSeek
 - DigitalOcean
+- Dory2-Metal
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
 - Hopscotch
 - Hostinger Router
 - Impact Relay
 - Infer
 - Inference.net
+- Kitool
 - Kunavo
 - Langdock
 - LiteLLM
@@ -413,7 +421,9 @@ Fabric 支持广泛的 AI 供应商：
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scenepond
 - Scrokroad
+- Sidehop
 - SiliconCloud
 - Straitly
 - Synap
@@ -427,6 +437,7 @@ Fabric 支持广泛的 AI 供应商：
 - Vuto
 - Wiro
 - WorldRouter
+- 星渡 Xindu（Responses API，请选择当前密钥分组可用的模型）
 - Y-API
 - Z AI
 
@@ -693,7 +704,7 @@ fabric --serve
 Fabric 可以通过暴露 Ollama 兼容的 API 端点，作为 Ollama 的直接替代品：
 
 ```bash
-fabric --serve --serveOllama
+fabric --serveOllama
 ```
 
 这将启用以下 Ollama 兼容端点：

@@ -218,7 +218,8 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		message = domain.StripThinkBlocks(message, opts.ThinkStartTag, opts.ThinkEndTag)
 	}
 
-	if message == "" {
+	// Most vendors end a stream with a newline, so an empty reply is not always "".
+	if strings.TrimSpace(message) == "" {
 		session = nil
 		err = errors.New(i18n.T("chatter_error_empty_response"))
 		return

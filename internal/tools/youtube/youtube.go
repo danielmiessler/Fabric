@@ -329,11 +329,19 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 
 	lines := strings.Split(string(content), "\n")
 	var textBuilder strings.Builder
-	seenSegments := make(map[string]struct{})
+	var currentTimestamp string
+	// As in readAndFormatVTTWithTimestamps, only a repeat within
+	// TimeGapForRepeats seconds is a VTT duplicate.
+	seenSegments := make(map[string]string)
 
 	for i, line := range lines {
 		line = strings.TrimSpace(line)
-		if line == "" || line == "WEBVTT" || strings.Contains(line, "-->") ||
+		if strings.Contains(line, "-->") {
+			start, _, _ := strings.Cut(line, " --> ")
+			currentTimestamp = formatVTTTimestamp(start)
+			continue
+		}
+		if line == "" || line == "WEBVTT" ||
 			strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
 			strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:") ||
 			isCueIdentifier(lines, i) {
@@ -341,10 +349,11 @@ func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
 		}
 		line = cleanVTTText(line)
 		if line != "" {
-			if _, exists := seenSegments[line]; !exists {
+			lastTimestamp, exists := seenSegments[line]
+			if !exists || shouldIncludeRepeat(lastTimestamp, currentTimestamp) {
 				textBuilder.WriteString(line)
 				textBuilder.WriteString(" ")
-				seenSegments[line] = struct{}{}
+				seenSegments[line] = currentTimestamp
 			}
 		}
 	}

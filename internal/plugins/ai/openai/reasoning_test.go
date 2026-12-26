@@ -88,8 +88,8 @@ func offBodies(t *testing.T, client *Client, model string) (chatBody, responsesB
 	opts := &domain.ChatOptions{Model: model, Thinking: domain.ThinkingOff}
 	require.NoError(t, client.prepareReasoning(context.Background(), opts))
 	warnings = captureStderr(t, func() {
-		chatBody = requestJSON(t, client.buildChatCompletionParams(rawMaxTokensMessages(), opts))
-		responsesBody = requestJSON(t, client.buildResponseParams(rawMaxTokensMessages(), opts))
+		chatBody = requestJSON(t, client.buildChatCompletionParams(testUserMessages(), opts))
+		responsesBody = requestJSON(t, client.buildResponseParams(testUserMessages(), opts))
 	})
 	return
 }
@@ -272,8 +272,8 @@ func TestReasoningDiscoveryOnlyForExplicitOff(t *testing.T) {
 		opts := &domain.ChatOptions{Model: "m", Thinking: level}
 		var chatBody, responsesBody map[string]any
 		warnings := captureStderr(t, func() {
-			chatBody = requestJSON(t, client.buildChatCompletionParams(rawMaxTokensMessages(), opts))
-			responsesBody = requestJSON(t, client.buildResponseParams(rawMaxTokensMessages(), opts))
+			chatBody = requestJSON(t, client.buildChatCompletionParams(testUserMessages(), opts))
+			responsesBody = requestJSON(t, client.buildResponseParams(testUserMessages(), opts))
 		})
 		assert.Empty(t, warnings)
 		if level == "" || level == "1024" {
@@ -297,7 +297,7 @@ func TestReasoningDiscoveryConcurrent(t *testing.T) {
 		wg.Go(func() {
 			opts := &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff}
 			assert.NoError(t, client.prepareReasoning(context.Background(), opts))
-			assert.Equal(t, "none", string(client.buildChatCompletionParams(rawMaxTokensMessages(), opts).ReasoningEffort))
+			assert.Equal(t, "none", string(client.buildChatCompletionParams(testUserMessages(), opts).ReasoningEffort))
 		})
 		wg.Go(func() {
 			_, err := client.ListModels(context.Background())

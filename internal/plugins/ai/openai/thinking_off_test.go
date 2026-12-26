@@ -190,8 +190,8 @@ func TestReasoningEffortJSON(t *testing.T) {
 		opts := &domain.ChatOptions{Model: "gpt-5.6-terra", Thinking: tt.thinking}
 		client := openAIClient()
 		require.NoError(t, client.prepareReasoning(context.Background(), opts))
-		chatBody := requestJSON(t, client.buildChatCompletionParams(rawMaxTokensMessages(), opts))
-		responsesBody := requestJSON(t, client.buildResponseParams(rawMaxTokensMessages(), opts))
+		chatBody := requestJSON(t, client.buildChatCompletionParams(testUserMessages(), opts))
+		responsesBody := requestJSON(t, client.buildResponseParams(testUserMessages(), opts))
 		if tt.want == "" {
 			assert.NotContains(t, chatBody, "reasoning_effort")
 			assert.NotContains(t, responsesBody, "reasoning")

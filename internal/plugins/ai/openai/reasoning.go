@@ -77,11 +77,6 @@ func (o *Client) reasoningSourceFor(model string) (key string, fetch func(contex
 // reasoningFetch asks the provider for the reasoning capability of each model it lists.
 type reasoningFetch = func(context.Context) (map[string]reasoningOff, error)
 
-// reasoningFlight is one discovery in progress for a cache key. Each caller for the key waits on done.
-type reasoningFlight struct {
-	done chan struct{}
-}
-
 // prepareReasoning finds the capability of the model before a request with --thinking=off.
 // Send and SendStream call it with the caller's context, before they build the request.
 // It returns only ctx.Err(), and then it does no I/O and stores nothing.
@@ -99,55 +94,30 @@ func (o *Client) prepareReasoning(ctx context.Context, opts *domain.ChatOptions)
 	if _, fresh := o.freshReasoning(key); fresh {
 		return nil
 	}
-	flight := o.joinReasoningFlight(key, fetch)
-	if flight == nil {
-		return nil
-	}
+	// singleflight runs one discovery per key. The fetch uses its own timeout, not this caller's
+	// context, so a caller that gives up does not fail the discovery for the others.
+	result := o.reasoningCalls.DoChan(key, func() (any, error) {
+		// Recheck inside the shared call. A caller that just missed the cache may find a fresh entry.
+		if _, fresh := o.freshReasoning(key); fresh {
+			return nil, nil
+		}
+		fetchCtx, cancel := context.WithTimeout(context.Background(), reasoningRequestTimeout)
+		defer cancel()
+		models, err := fetch(fetchCtx)
+		if err != nil {
+			debuglog.Debug(debuglog.Basic, "Reasoning discovery failed for %s: %v\n", o.GetName(), err)
+			o.storeReasoning(key, nil, true)
+		} else {
+			o.storeReasoning(key, models, false)
+		}
+		return nil, nil
+	})
 	select {
-	case <-flight.done:
+	case <-result:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-// joinReasoningFlight returns the discovery in progress for key, or starts one. It returns nil when
-// memory already has a fresh entry. Callers for other keys never wait for this flight.
-func (o *Client) joinReasoningFlight(key string, fetch reasoningFetch) *reasoningFlight {
-	o.reasoningMu.Lock()
-	defer o.reasoningMu.Unlock()
-	if entry, ok := o.reasoningEntries[key]; ok && entry.reasoningFresh() {
-		return nil
-	}
-	if flight, ok := o.reasoningFlights[key]; ok {
-		return flight
-	}
-	if o.reasoningFlights == nil {
-		o.reasoningFlights = map[string]*reasoningFlight{}
-	}
-	flight := &reasoningFlight{done: make(chan struct{})}
-	o.reasoningFlights[key] = flight
-	go o.runReasoningFlight(key, flight, fetch)
-	return flight
-}
-
-// runReasoningFlight runs the fetch with its own timeout, not the context of any caller. A caller
-// that gives up therefore cannot fail the discovery for the others.
-func (o *Client) runReasoningFlight(key string, flight *reasoningFlight, fetch reasoningFetch) {
-	defer close(flight.done)
-	ctx, cancel := context.WithTimeout(context.Background(), reasoningRequestTimeout)
-	defer cancel()
-	models, err := fetch(ctx)
-	if err != nil {
-		debuglog.Debug(debuglog.Basic, "Reasoning discovery failed for %s: %v\n", o.GetName(), err)
-		o.storeReasoning(key, nil, true)
-	} else {
-		o.storeReasoning(key, models, false)
-	}
-	// The entry is stored before the flight is removed, so a later caller sees it in memory.
-	o.reasoningMu.Lock()
-	delete(o.reasoningFlights, key)
-	o.reasoningMu.Unlock()
 }
 
 // reasoningParams is the API-neutral reasoning request. Each builder writes it in its own shape.

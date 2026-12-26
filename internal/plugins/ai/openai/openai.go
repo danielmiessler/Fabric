@@ -23,6 +23,7 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 	"github.com/openai/openai-go/v3/shared"
 	"github.com/openai/openai-go/v3/shared/constant"
+	"golang.org/x/sync/singleflight"
 )
 
 func NewClient() (ret *Client) {
@@ -86,10 +87,11 @@ type Client struct {
 	responseParamsHook func(*responses.ResponseNewParams)
 	// reasoningSource tells how --thinking=off finds the reasoning capability of a model.
 	reasoningSource ReasoningOffSource
-	// reasoningMu guards reasoningEntries and reasoningFlights. It is never held during a network request.
+	// reasoningMu guards reasoningEntries. It is never held during a network request.
 	reasoningMu      sync.Mutex
 	reasoningEntries map[string]modelsCacheEntry
-	reasoningFlights map[string]*reasoningFlight
+	// reasoningCalls shares one discovery per cache key between concurrent callers.
+	reasoningCalls singleflight.Group
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API

@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/plugins/ai/dryrun"
@@ -445,10 +446,19 @@ func TestYouTubePlaylistPaginationAndEmpty(t *testing.T) {
 			}
 		})
 
+		// An idle connection stops the fake clock, so close each connection after its response.
+		http.DefaultTransport.(*http.Transport).DisableKeepAlives = true
+
 		flags, registry, _ := newPlaylistTestRun(t, "summary.md")
 		flags.Pattern = "summarize"
 
-		input, handled, err := handleToolProcessing(flags, registry)
+		var input string
+		var handled bool
+		var err error
+		// The wait between pages uses the fake clock. The test server stays outside the bubble.
+		synctest.Test(t, func(*testing.T) {
+			input, handled, err = handleToolProcessing(flags, registry)
+		})
 		require.NoError(t, err)
 		require.False(t, handled)
 		assert.Equal(t, 2, pages)

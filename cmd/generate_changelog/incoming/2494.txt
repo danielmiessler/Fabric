@@ -1,0 +1,5 @@
+### PR [#2494](https://github.com/danielmiessler/Fabric/pull/2494) by [ksylvan](https://github.com/ksylvan): ci: seed a release build cache and reuse it on a nearby commit
+
+- Added a CI benchmark that runs three jobs for a seed commit and a target commit: the seed job saves a dedicated GOCACHE, the baseline job builds the target using the setup-go cache, and the reuse job restores the seed cache before building the target.
+- Made both target jobs read-only, and added `seed` and `target` inputs that accept commit SHAs.
+- Extended the benchmark report to show per-step times along with total job times.

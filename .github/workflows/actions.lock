@@ -11,6 +11,11 @@ workflows:
     '.github/workflows/patterns.yaml':
         - 'actions/checkout@v6.1.0'
         - 'actions/upload-artifact@v6.0.0'
+    '.github/workflows/release-benchmark.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v6.1.0'
+        - 'actions/setup-go@v6.5.0'
+        - 'goreleaser/goreleaser-action@v6.4.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-go@v6.5.0'
@@ -19,6 +24,11 @@ workflows:
         - 'actions/checkout@v6.1.0'
         - 'determinatesystems/nix-installer-action@v23'
 dependencies:
+    'actions/cache@v6.1.0':
+        ref: 'v6.1.0'
+        commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
+        owner_id: 44036562
+        repo_id: 215566462
     'actions/checkout@v6.1.0':
         ref: 'v6.1.0'
         commit: 'sha1-d23441a48e516b6c34aea4fa41551a30e30af803'

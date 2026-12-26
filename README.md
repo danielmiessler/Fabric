@@ -367,6 +367,7 @@ Fabric supports a wide range of AI providers:
 - AIML
 - airub
 - AIStupidLevel
+- Anubis Router
 - API Route
 - Apple Foundation Models (local, macOS 27 or later: run `sudo fm license` once, then `fm serve --port 1976`; no API key; select it once in `fabric -S` to enable it)
 - Atlara
@@ -379,11 +380,14 @@ Fabric supports a wide range of AI providers:
 - Cerebras
 - cheapaimodel
 - Cheaper Inference
+- CommentLLM
 - DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
+- Dory2-Metal
 - Eden AI
+- Flatkey
 - Fluence
 - GenMagic
 - GMI Cloud
@@ -395,6 +399,7 @@ Fabric supports a wide range of AI providers:
 - Impact Relay
 - Infer
 - Inference.net
+- Kitool
 - Kunavo
 - Langdock
 - LiteLLM
@@ -420,6 +425,7 @@ Fabric supports a wide range of AI providers:
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Scenepond
 - Scrokroad
 - Sidehop
 - SiliconCloud
@@ -441,6 +447,8 @@ Fabric supports a wide range of AI providers:
 - Z AI
 
 Run `fabric --setup` to configure your preferred provider(s), or use `fabric --listvendors` to see all available vendors.
+
+For Anubis Router, create an API key at <https://anubisrouter.com/console/keys>, set `ANUBIS_ROUTER_API_KEY`, and select Anubis Router in `fabric --setup`. The base URL is `https://api.anubisrouter.com/v1`, and model names use the `provider/model` format (for example, `anthropic/claude-sonnet-5.5`).
 
 ### Per-Pattern Model Mapping
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	neturl "net/url"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/util"
 )
 
 const (
@@ -614,7 +614,7 @@ func contentBlockFromAttachmentURL(url string) (anthropic.ContentBlockParamUnion
 		debuglog.Debug(debuglog.Basic, "contentBlockFromAttachmentURL: unsupported MIME type %s", mimeType)
 		return anthropic.ContentBlockParamUnion{}, false
 	}
-	if isPDFURL(url) {
+	if util.IsPDFURL(url) {
 		return anthropic.NewDocumentBlock(anthropic.URLPDFSourceParam{URL: url}), true
 	}
 	return anthropic.NewImageBlock(anthropic.URLImageSourceParam{URL: url}), true
@@ -672,15 +672,4 @@ func normalizeImageMimeType(mimeType string) string {
 	default:
 		return ""
 	}
-}
-
-// isPDFURL returns true if the URL path has a .pdf extension. It does not send a
-// request to read the Content-Type header, so it does not find a PDF at a path
-// with no extension, such as /documents/12345.
-func isPDFURL(url string) bool {
-	parsedURL, err := neturl.Parse(url)
-	if err != nil {
-		return false
-	}
-	return strings.EqualFold(path.Ext(parsedURL.Path), ".pdf")
 }

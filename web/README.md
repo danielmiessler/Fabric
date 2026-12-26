@@ -23,7 +23,7 @@ A user-friendly web interface for [Fabric](https://github.com/danielmiessler/Fab
 ## Installation
 
 > [!NOTE]
-> Requires Node.js ≥18 and Fabric installed globally (`fabric --version` to check).
+> Requires Node.js ≥22.17 and Fabric installed globally (`fabric --version` to check).
 
 From the `web/` directory:
 

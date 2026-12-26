@@ -83,6 +83,20 @@ func TestFetchPlaylistVideos(t *testing.T) {
 	})
 }
 
+func TestNormalizeFileName(t *testing.T) {
+	yt := NewYouTube()
+	for title, want := range map[string]string{
+		"First Video!":           "First_Video_",
+		"../a\\b:c":              "_a_b_c",
+		"Урок 1: Введение":       "Урок_1_Введение",
+		"日本語の動画":                 "日本語の動画",
+		"हिन्दी":                 "हिन्दी",
+		strings.Repeat("語", 100): strings.Repeat("語", 80),
+	} {
+		assert.Equal(t, want, yt.normalizeFileName(title), title)
+	}
+}
+
 func TestSaveVideosToCSV(t *testing.T) {
 	yt := NewYouTube()
 

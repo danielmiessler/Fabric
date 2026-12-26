@@ -288,6 +288,8 @@ func (c *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, o
 		case "response.completed":
 			resp := event.AsResponseCompleted().Response
 			completedResp = &resp
+		case string(constant.ResponseFailed("").Default()):
+			return "", failedResponseError(event.AsResponseFailed().Response)
 		}
 	}
 
@@ -348,11 +350,7 @@ func (c *Client) SendStream(
 				}
 			}
 		case string(constant.ResponseFailed("").Default()):
-			e := event.AsResponseFailed().Response.Error
-			if e.Code != "" {
-				return fmt.Errorf("%s (%s)", e.Message, e.Code)
-			}
-			return errors.New(e.Message)
+			return failedResponseError(event.AsResponseFailed().Response)
 		}
 	}
 
@@ -366,6 +364,14 @@ func (c *Client) SendStream(
 	}
 
 	return c.mapRequestError(stream.Err())
+}
+
+// failedResponseError is the error that a response.failed event carries.
+func failedResponseError(resp responses.Response) error {
+	if resp.Error.Code != "" {
+		return fmt.Errorf("%s (%s)", resp.Error.Message, resp.Error.Code)
+	}
+	return errors.New(resp.Error.Message)
 }
 
 func sendStreamUpdate(ctx context.Context, channel chan domain.StreamUpdate, update domain.StreamUpdate) error {

@@ -679,6 +679,8 @@
   "strategy_path_traversal": "اسم الاستراتيجية %q يشير إلى موقع خارج مجلد الاستراتيجيات",
   "stream_help": "بث",
   "suppress_thinking_tags": "إخفاء النص المحاط بوسوم التفكير",
+  "suprsonic_label": "Suprsonic",
+  "suprsonic_setup_description": "Suprsonic - لجلب نصوص الفيديو من YouTube عبر HTTPS، دون yt-dlp (احصل على مفتاح من https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup)",
   "tapline_label": "Tapline",
   "tapline_setup_description": "Tapline - لجلب نصوص الفيديو والتعليقات والبيانات الوصفية وقوائم التشغيل من YouTube عبر HTTPS، دون yt-dlp أو مفتاح YouTube API (احصل على مفتاح من https://tapline.sh)",
   "template_datetime_error_invalid_number": "رقم غير صالح في الوقت النسبي: %q",

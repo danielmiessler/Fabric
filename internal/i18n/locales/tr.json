@@ -679,6 +679,8 @@
   "strategy_path_traversal": "desen adı %q desen dizininin dışına çözümleniyor",
   "stream_help": "Akış",
   "suppress_thinking_tags": "Düşünme etiketleri arasına alınmış metni gizle",
+  "suprsonic_label": "Suprsonic",
+  "suprsonic_setup_description": "Suprsonic - YouTube transkriptlerini yt-dlp olmadan HTTPS üzerinden almak için (anahtar: https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup)",
   "tapline_label": "Tapline",
   "tapline_setup_description": "Tapline - YouTube transkriptlerini, yorumlarını, meta verilerini ve oynatma listelerini yt-dlp veya YouTube API anahtarı olmadan HTTPS üzerinden almak için (anahtar: https://tapline.sh)",
   "template_datetime_error_invalid_number": "göreceli zamanda geçersiz sayı: %q",

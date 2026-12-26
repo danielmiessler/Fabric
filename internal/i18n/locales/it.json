@@ -679,6 +679,8 @@
   "strategy_path_traversal": "il nome della strategia %q si risolve al di fuori della directory delle strategie",
   "stream_help": "Streaming",
   "suppress_thinking_tags": "Sopprimi testo racchiuso in tag di pensiero",
+  "suprsonic_label": "Suprsonic",
+  "suprsonic_setup_description": "Suprsonic - per ottenere trascrizioni di YouTube via HTTPS, senza yt-dlp (chiave su https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup)",
   "tapline_label": "Tapline",
   "tapline_setup_description": "Tapline - per ottenere trascrizioni, commenti, metadati e playlist di YouTube via HTTPS, senza yt-dlp né chiave API YouTube (chiave su https://tapline.sh)",
   "template_datetime_error_invalid_number": "numero non valido nel tempo relativo: %q",

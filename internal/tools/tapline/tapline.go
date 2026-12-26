@@ -3,10 +3,8 @@ package tapline
 // see https://api.tapline.sh/openapi.json for more information
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -15,34 +13,24 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 )
 
 const (
 	defaultBaseURL = "https://api.tapline.sh"
 	userAgent      = "fabric-youtube-tapline"
-	// maxResponseBytes bounds a successful response before it is decoded.
-	maxResponseBytes = 16 << 20
-	// maxErrorBodyBytes bounds how much of an error response goes into the error text.
-	maxErrorBodyBytes = 2 << 10
 	// maxPlaylistPages stops a cursor walk that does not end; 200 pages hold about 20,000 videos.
 	maxPlaylistPages = 200
 )
 
 var (
-	errResponseTooLarge     = fmt.Errorf("Tapline: response body exceeds %d bytes", maxResponseBytes)
 	errEmptyMetadata        = errors.New("Tapline: metadata response has no video_id or title")
 	errPlaylistCursorRepeat = errors.New("Tapline: playlist cursor did not change")
 	errPlaylistTooManyPages = fmt.Errorf("Tapline: playlist has more than %d pages", maxPlaylistPages)
 	errPlaylistDepthLimit   = errors.New("Tapline: playlist stopped at its depth limit before the last video")
 )
 
-// The client never follows redirects: following one could send X-API-Key to another host.
-var httpClient = &http.Client{
-	Timeout: 60 * time.Second,
-	CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
-}
+var httpClient = transcriptutil.NewHTTPClient(60 * time.Second)
 
 type Client struct {
 	*plugins.PluginBase
@@ -199,29 +187,10 @@ func (c *Client) getJSON(path string, params url.Values, target any) (err error)
 	req.Header.Set("X-API-Key", c.ApiKey.Value)
 	req.Header.Set("User-Agent", userAgent)
 
-	var resp *http.Response
-	if resp, err = httpClient.Do(req); err != nil {
-		err = fmt.Errorf("Tapline: "+i18n.T("search_failed_execute_request"), err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-		err = fmt.Errorf("Tapline: "+i18n.T("search_api_request_failed"), resp.StatusCode, strconv.Quote(string(body)))
-		return
-	}
-
-	var body []byte
-	if body, err = io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1)); err != nil {
-		err = fmt.Errorf("Tapline: "+i18n.T("search_failed_decode_response"), err)
-		return
-	}
-	if len(body) > maxResponseBytes {
-		return errResponseTooLarge
-	}
-	if err = json.Unmarshal(body, target); err != nil {
-		err = fmt.Errorf("Tapline: "+i18n.T("search_failed_decode_response"), err)
+	status, errorBody, err := transcriptutil.Fetch("Tapline", httpClient, req, target)
+	if err == nil && status != http.StatusOK {
+		errorBody = errorBody[:min(len(errorBody), transcriptutil.MaxErrorTextBytes)]
+		err = fmt.Errorf("Tapline: "+i18n.T("search_api_request_failed"), status, strconv.Quote(string(errorBody)))
 	}
 	return
 }

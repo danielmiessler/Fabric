@@ -679,6 +679,8 @@
   "strategy_path_traversal": "戦略名 %q が戦略ディレクトリの外部に解決されます",
   "stream_help": "ストリーミング",
   "suppress_thinking_tags": "思考タグで囲まれたテキストを抑制",
+  "suprsonic_label": "Suprsonic",
+  "suprsonic_setup_description": "Suprsonic - yt-dlp なしで、HTTPS 経由で YouTube の転写を取得 (キーは https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup で取得)",
   "tapline_label": "Tapline",
   "tapline_setup_description": "Tapline - yt-dlp や YouTube API キーなしで、HTTPS 経由で YouTube の転写、コメント、メタデータ、プレイリストを取得 (キーは https://tapline.sh で取得)",
   "template_datetime_error_invalid_number": "相対時間の数値が無効です: %q",

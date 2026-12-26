@@ -56,6 +56,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/sofya"
 	"github.com/danielmiessler/fabric/internal/tools/specstream"
 	"github.com/danielmiessler/fabric/internal/tools/spotify"
+	"github.com/danielmiessler/fabric/internal/tools/suprsonic"
 	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/danielmiessler/fabric/internal/tools/tinyfish"
 	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
@@ -90,6 +91,7 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 	}
 	ret.Tapline = ret.YouTube.Tapline
 	ret.TranscriptFetch = ret.YouTube.TranscriptFetch
+	ret.Suprsonic = ret.YouTube.Suprsonic
 
 	var homedir string
 	if homedir, err = os.UserHomeDir(); err != nil {
@@ -178,6 +180,7 @@ type PluginRegistry struct {
 	YouTube            *youtube.YouTube
 	Tapline            *tapline.Client
 	TranscriptFetch    *transcriptfetch.Client
+	Suprsonic          *suprsonic.Client
 	Language           *lang.Language
 	Jina               *jina.Client
 	Keenable           *keenable.Client
@@ -212,6 +215,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	o.YouTube.SetupFillEnvFileContent(&envFileContent)
 	o.Tapline.SetupFillEnvFileContent(&envFileContent)
 	o.TranscriptFetch.SetupFillEnvFileContent(&envFileContent)
+	o.Suprsonic.SetupFillEnvFileContent(&envFileContent)
 	o.Jina.SetupFillEnvFileContent(&envFileContent)
 	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
@@ -383,7 +387,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Suprsonic, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -573,6 +577,7 @@ func (o *PluginRegistry) Configure() (err error) {
 	_ = o.YouTube.Configure()
 	_ = o.Tapline.Configure()
 	_ = o.TranscriptFetch.Configure()
+	_ = o.Suprsonic.Configure()
 	_ = o.Jina.Configure()
 	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()

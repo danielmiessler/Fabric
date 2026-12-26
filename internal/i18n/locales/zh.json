@@ -679,6 +679,8 @@
   "strategy_path_traversal": "策略名称 %q 解析到策略目录之外",
   "stream_help": "流式传输",
   "suppress_thinking_tags": "抑制包含在思考标签中的文本",
+  "suprsonic_label": "Suprsonic",
+  "suprsonic_setup_description": "Suprsonic - 通过 HTTPS 获取 YouTube 转录，无需 yt-dlp（在 https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup 获取密钥）",
   "tapline_label": "Tapline",
   "tapline_setup_description": "Tapline - 通过 HTTPS 获取 YouTube 转录、评论、元数据和播放列表，无需 yt-dlp 或 YouTube API 密钥（在 https://tapline.sh 获取密钥）",
   "template_datetime_error_invalid_number": "相对时间中的数字无效：%q",

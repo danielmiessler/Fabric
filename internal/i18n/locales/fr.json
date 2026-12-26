@@ -679,6 +679,8 @@
   "strategy_path_traversal": "le nom de stratégie %q se résout en dehors du répertoire des stratégies",
   "stream_help": "Streaming",
   "suppress_thinking_tags": "Supprimer le texte encadré par les balises de réflexion",
+  "suprsonic_label": "Suprsonic",
+  "suprsonic_setup_description": "Suprsonic - pour récupérer les transcriptions YouTube via HTTPS, sans yt-dlp (clé sur https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup)",
   "tapline_label": "Tapline",
   "tapline_setup_description": "Tapline - pour récupérer les transcriptions, commentaires, métadonnées et playlists YouTube via HTTPS, sans yt-dlp ni clé d'API YouTube (clé sur https://tapline.sh)",
   "template_datetime_error_invalid_number": "nombre invalide dans le temps relatif : %q",

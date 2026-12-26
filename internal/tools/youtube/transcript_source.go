@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
+	"github.com/danielmiessler/fabric/internal/tools/suprsonic"
 	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
 )
@@ -45,9 +46,19 @@ func (s transcriptFetchSource) grabVTT(videoId string, language string, fallback
 	return subtitles.VTT, subtitles.Language, nil
 }
 
+type suprsonicSource struct{ *suprsonic.Client }
+
+func (s suprsonicSource) grabVTT(videoId string, language string, fallbackLanguages []string) (vtt string, trackLanguage string, err error) {
+	var subtitles *suprsonic.Subtitles
+	if subtitles, err = s.GrabSubtitlesVTT(videoId, language, fallbackLanguages); err != nil {
+		return
+	}
+	return subtitles.VTT, subtitles.Language, nil
+}
+
 // configuredTranscriptSources returns the hosted sources whose key is set, in the order Fabric asks them.
 func (o *YouTube) configuredTranscriptSources() (ret []transcriptSource) {
-	for _, source := range []transcriptSource{taplineSource{o.Tapline}, transcriptFetchSource{o.TranscriptFetch}} {
+	for _, source := range []transcriptSource{taplineSource{o.Tapline}, transcriptFetchSource{o.TranscriptFetch}, suprsonicSource{o.Suprsonic}} {
 		if source.IsConfigured() {
 			ret = append(ret, source)
 		}

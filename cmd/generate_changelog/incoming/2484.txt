@@ -1,0 +1,3 @@
+### PR [#2484](https://github.com/danielmiessler/Fabric/pull/2484) by [ksylvan](https://github.com/ksylvan): ci: keep race objects in the Go build cache
+
+- CI: keep the race objects in the Go build cache when the cache is more than 5 days old. The race step does not compile all its packages again after a cache hit. The `Go Build` cache now has its own key, so that a release cannot replace it with a cache that has no race objects.

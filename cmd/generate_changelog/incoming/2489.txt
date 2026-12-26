@@ -1,3 +1,0 @@
-### PR [#2489](https://github.com/danielmiessler/Fabric/pull/2489) by [olivervr3](https://github.com/olivervr3): feat(providers): add Lebrel as an OpenAI-compatible provider
-
-- Feat(providers): add Lebrel as an OpenAI-compatible provider

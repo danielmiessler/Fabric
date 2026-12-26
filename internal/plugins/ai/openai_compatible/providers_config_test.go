@@ -226,6 +226,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Dory2-Metal",
+			provider: "Dory2-Metal",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Straitly",
 			provider: "Straitly",
 			exists:   true,
@@ -434,6 +439,7 @@ func TestIsConfiguredOptionalKey(t *testing.T) {
 		baseURL  string
 	}{
 		{"Apple Foundation Models", "APPLE_FOUNDATION_MODELS_API_BASE_URL", "http://localhost:1976/v1"},
+		{"Dory2-Metal", "DORY2_METAL_API_BASE_URL", "http://localhost:8427/v1"},
 		{"Rapid-MLX", "RAPID_MLX_API_BASE_URL", "http://localhost:8000/v1"},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {

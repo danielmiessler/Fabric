@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "کد وضعیت غیرمنتظره: %d از ارائه‌دهنده %s (خطا در خواندن پاسخ: %v)",
   "openai_unexpected_status_code_with_body": "کد وضعیت غیرمنتظره: %d از ارائه‌دهنده %s، پاسخ: %s",
   "openai_warning_model_no_image_generation": "هشدار: مدل '%s' از تولید تصویر پشتیبانی نمی‌کند. مدل‌های پشتیبانی شده: %s. استفاده از -m gpt-5.2 برای تولید تصویر را در نظر بگیرید.\n",
+  "openai_warning_reasoning_mandatory": "هشدار: مدل '%s' از خاموش کردن استدلال پشتیبانی نمی‌کند. Fabric گزینه --thinking=off را نادیده می‌گیرد.\n",
+  "openai_warning_reasoning_off_unknown": "هشدار: Fabric نمی‌تواند تأیید کند که مدل '%s' از %s از خاموش کردن استدلال پشتیبانی می‌کند. Fabric گزینه --thinking=off را نادیده می‌گیرد و از پیش‌فرض ارائه‌دهنده استفاده می‌کند.\n",
   "optional_marker": "(اختیاری)",
   "options_placeholder": "[گزینه‌ها]",
   "output_entire_session": "خروجی کل جلسه (حتی موقت) به فایل خروجی",

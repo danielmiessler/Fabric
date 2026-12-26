@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "nieoczekiwany kod statusu: %d od dostawcy %s (nie udało się odczytać treści odpowiedzi: %v)",
   "openai_unexpected_status_code_with_body": "nieoczekiwany kod statusu: %d od dostawcy %s, treść odpowiedzi: %s",
   "openai_warning_model_no_image_generation": "Ostrzeżenie: Model '%s' nie obsługuje generowania obrazów. Obsługiwane modele: %s. Rozważ użycie -m gpt-5.2 do generowania obrazów.\n",
+  "openai_warning_reasoning_mandatory": "Ostrzeżenie: Model '%s' nie pozwala wyłączyć rozumowania. Fabric ignoruje --thinking=off.\n",
+  "openai_warning_reasoning_off_unknown": "Ostrzeżenie: Fabric nie może sprawdzić, czy model '%s' od %s pozwala wyłączyć rozumowanie. Fabric ignoruje --thinking=off i używa ustawienia domyślnego dostawcy.\n",
   "optional_marker": "(opcjonalne)",
   "options_placeholder": "[OPCJE]",
   "output_entire_session": "Wyprowadź całą sesję (również tymczasową) do pliku wyjściowego",

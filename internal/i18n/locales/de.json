@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "unerwarteter Statuscode: %d von Anbieter %s (Fehler beim Lesen der Antwort: %v)",
   "openai_unexpected_status_code_with_body": "unerwarteter Statuscode: %d von Anbieter %s, Antwort: %s",
   "openai_warning_model_no_image_generation": "Warnung: Modell '%s' unterstützt keine Bildgenerierung. Unterstützte Modelle: %s. Erwägen Sie die Verwendung von -m gpt-5.2 für Bildgenerierung.\n",
+  "openai_warning_reasoning_mandatory": "Warnung: Modell '%s' unterstützt das Abschalten des Reasonings nicht. Fabric ignoriert --thinking=off.\n",
+  "openai_warning_reasoning_off_unknown": "Warnung: Fabric kann nicht prüfen, ob sich das Reasoning von Modell '%s' bei %s abschalten lässt. Fabric ignoriert --thinking=off und verwendet die Voreinstellung des Anbieters.\n",
   "optional_marker": "(optional)",
   "options_placeholder": "[OPTIONEN]",
   "output_entire_session": "Gesamte Sitzung (auch eine temporäre) in die Ausgabedatei ausgeben",

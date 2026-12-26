@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "رمز حالة غير متوقع: %d من المزوّد %s (فشل قراءة نص الاستجابة: %v)",
   "openai_unexpected_status_code_with_body": "رمز حالة غير متوقع: %d من المزوّد %s، نص الاستجابة: %s",
   "openai_warning_model_no_image_generation": "تحذير: النموذج '%s' لا يدعم توليد الصور. النماذج المدعومة: %s. يُنصح باستخدام -m gpt-5.2 لتوليد الصور.\n",
+  "openai_warning_reasoning_mandatory": "تحذير: النموذج '%s' لا يدعم إيقاف الاستدلال. يتجاهل Fabric الخيار --thinking=off.\n",
+  "openai_warning_reasoning_off_unknown": "تحذير: لا يستطيع Fabric التحقق من أن النموذج '%s' من %s يدعم إيقاف الاستدلال. يتجاهل Fabric الخيار --thinking=off ويستخدم الإعداد الافتراضي للمزوّد.\n",
   "optional_marker": "(اختياري)",
   "options_placeholder": "[خيارات]",
   "output_entire_session": "إخراج الجلسة بالكامل (حتى المؤقتة) إلى ملف الإخراج",

@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "意外的状态码：来自供应商 %s 的 %d（读取响应主体失败：%v)",
   "openai_unexpected_status_code_with_body": "意外的状态码：来自供应商 %s 的 %d，响应主体：%s",
   "openai_warning_model_no_image_generation": "警告：模型 '%s' 不支持图像生成。支持的模型：%s。请考虑使用 -m gpt-5.2 进行图像生成。\n",
+  "openai_warning_reasoning_mandatory": "警告：模型 '%s' 不支持关闭推理。Fabric 将忽略 --thinking=off。\n",
+  "openai_warning_reasoning_off_unknown": "警告：Fabric 无法确认模型 '%s'（%s）是否支持关闭推理。Fabric 将忽略 --thinking=off，并使用提供商的默认设置。\n",
   "optional_marker": "(可选)",
   "options_placeholder": "[选项]",
   "output_entire_session": "将整个会话（包括临时会话）输出到输出文件",

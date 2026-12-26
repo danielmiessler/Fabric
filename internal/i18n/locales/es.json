@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "código de estado inesperado: %d del proveedor %s (error al leer cuerpo de respuesta: %v)",
   "openai_unexpected_status_code_with_body": "código de estado inesperado: %d del proveedor %s, cuerpo de respuesta: %s",
   "openai_warning_model_no_image_generation": "Advertencia: El modelo '%s' no soporta generación de imágenes. Modelos soportados: %s. Considere usar -m gpt-5.2 para generación de imágenes.\n",
+  "openai_warning_reasoning_mandatory": "Advertencia: El modelo '%s' no permite desactivar el razonamiento. Fabric ignora --thinking=off.\n",
+  "openai_warning_reasoning_off_unknown": "Advertencia: Fabric no puede verificar si el modelo '%s' de %s permite desactivar el razonamiento. Fabric ignora --thinking=off y usa el valor predeterminado del proveedor.\n",
   "optional_marker": "(opcional)",
   "options_placeholder": "[OPCIONES]",
   "output_entire_session": "Salida de toda la sesión (también una temporal) al archivo de salida",

@@ -429,6 +429,8 @@
   "openai_unexpected_status_code_read_error": "code d'état inattendu : %d du fournisseur %s (échec de lecture du corps de réponse : %v)",
   "openai_unexpected_status_code_with_body": "code d'état inattendu : %d du fournisseur %s, corps de réponse : %s",
   "openai_warning_model_no_image_generation": "Avertissement : Le modèle '%s' ne prend pas en charge la génération d'images. Modèles pris en charge : %s. Envisagez d'utiliser -m gpt-5.2 pour la génération d'images.\n",
+  "openai_warning_reasoning_mandatory": "Avertissement : Le modèle '%s' ne permet pas de désactiver le raisonnement. Fabric ignore --thinking=off.\n",
+  "openai_warning_reasoning_off_unknown": "Avertissement : Fabric ne peut pas vérifier si le modèle '%s' de %s permet de désactiver le raisonnement. Fabric ignore --thinking=off et utilise la valeur par défaut du fournisseur.\n",
   "optional_marker": "(optionnel)",
   "options_placeholder": "[OPTIONS]",
   "output_entire_session": "Sortie de toute la session (même temporaire) vers le fichier de sortie",

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.658 (2026-12-26)
+
+### PR [#2491](https://github.com/danielmiessler/Fabric/pull/2491) by [ksylvan](https://github.com/ksylvan): ci: add a manual benchmark for a dedicated release build cache
+
+- Added a manually triggered CI workflow to benchmark release build caching, comparing the current release cache against cold and warm dedicated GOCACHE runs
+- Built a GoReleaser v2.20.7 snapshot during the benchmark without publishing any artifacts
+
 ## v1.4.657 (2026-12-26)
 
 ### PR [#2489](https://github.com/danielmiessler/Fabric/pull/2489) by [olivervr3](https://github.com/olivervr3): feat(providers): add Lebrel as an OpenAI-compatible provider

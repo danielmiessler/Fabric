@@ -1,0 +1,162 @@
+name: Release Build Benchmark
+
+# This workflow compares three Go build cache cases for the release build:
+#   baseline  the cache that release.yml restores now
+#   cold      an empty build cache that only this workflow uses
+#   warm      the build cache that the cold job saved
+#
+# It builds a snapshot. It does not make a tag or a release. The run summary
+# shows the times. Start a new run for each sample. Do not use "Re-run jobs",
+# because a cache key can be saved only one time.
+#
+# The first run after a go.sum change also downloads the Go modules in the cold
+# job. The warm job builds the same commit as the cold job, so its time is the
+# best case. A release that changes Go code compiles more.
+#
+# Each run saves a build cache of approximately 2 GB. If the repository is over
+# its cache limit, GitHub deletes the caches that were not used for the longest
+# time.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: baseline
+    runs-on: ubuntu-latest
+    # Do not let the benchmark save a cache under the key that release.yml uses.
+    cache-mode: read
+    env:
+      CASE: baseline
+    outputs: &outputs
+      compile: ${{ steps.snapshot.outputs.compile }}
+    steps: &steps
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        id: setup-go
+        uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: ./go.mod
+          cache: ${{ env.CASE == 'baseline' }}
+
+      - name: Cache Go modules
+        if: env.CASE != 'baseline'
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: release-benchmark-mod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}
+
+      # A change of the Go version, the dependencies, or the build configuration
+      # changes the key. The run ID keeps the samples apart.
+      - name: Restore build cache
+        if: env.CASE == 'warm'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.GOCACHE }}
+          key: &build-key release-benchmark-build-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum', '.goreleaser.yaml') }}-${{ github.run_id }}
+          fail-on-cache-miss: true
+
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@v6.4.0
+        with:
+          version: v2.20.7
+          install-only: true
+
+      - name: Build snapshot
+        id: snapshot
+        shell: bash
+        run: |
+          goreleaser release --snapshot --clean 2>&1 | while IFS= read -r line; do
+            printf '%s\n' "$line"
+            case "$line" in
+              *"building binaries"*) start=$SECONDS ;;
+              *archives*) echo "compile=$((SECONDS - start))" >> "$GITHUB_OUTPUT" ;;
+            esac
+          done
+
+      - name: Verify archives and checksums
+        shell: bash
+        run: |
+          diff - <(jq -r '.[] | select(.type == "Archive") | "\(.goos)/\(.goarch) \(.name)"' dist/artifacts.json | sort) <<'EXPECTED'
+          darwin/amd64 fabric_Darwin_x86_64.tar.gz
+          darwin/arm64 fabric_Darwin_arm64.tar.gz
+          linux/386 fabric_Linux_i386.tar.gz
+          linux/amd64 fabric_Linux_x86_64.tar.gz
+          linux/arm64 fabric_Linux_arm64.tar.gz
+          windows/386 fabric_Windows_i386.zip
+          windows/amd64 fabric_Windows_x86_64.zip
+          windows/arm64 fabric_Windows_arm64.zip
+          EXPECTED
+          cd dist
+          for f in *.tar.gz; do tar -tzf "$f" fabric; done
+          for f in *.zip; do unzip -tq "$f" fabric.exe; done
+          diff <(sha256sum -- *.tar.gz *.zip | sort) <(sort ./*_checksums.txt)
+
+      - name: Save build cache
+        if: env.CASE == 'cold'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.GOCACHE }}
+          key: *build-key
+
+      - name: Record conditions
+        env:
+          SETUP_GO_HIT: ${{ steps.setup-go.outputs.cache-hit }}
+        run: |
+          echo "- $CASE: $(nproc) x $(lscpu | sed -n 's/^Model name: *//p'), build cache $(du -sh "$(go env GOCACHE)" | cut -f1), setup-go cache hit: ${SETUP_GO_HIT:-not used}" >> "$GITHUB_STEP_SUMMARY"
+
+  cold:
+    name: cold
+    runs-on: ubuntu-latest
+    cache-mode: write
+    env:
+      CASE: cold
+      GOCACHE: /home/runner/.cache/release-benchmark-go-build
+    outputs: *outputs
+    steps: *steps
+
+  warm:
+    name: warm
+    needs: cold
+    runs-on: ubuntu-latest
+    cache-mode: read
+    env:
+      CASE: warm
+      GOCACHE: /home/runner/.cache/release-benchmark-go-build
+    outputs: *outputs
+    steps: *steps
+
+  report:
+    name: Report times
+    needs: [baseline, cold, warm]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Write the time table
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPILE: ${{ needs.baseline.outputs.compile }} | ${{ needs.cold.outputs.compile }} | ${{ needs.warm.outputs.compile }}
+        run: |
+          # shellcheck disable=SC2016 # jq expands these variables, not the shell
+          {
+            echo '| Seconds | baseline | cold | warm |'
+            echo '| --- | ---: | ---: | ---: |'
+            echo "| **Compile (part of Build snapshot)** | $COMPILE |"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
+              def secs: (.completed_at | fromdate) - (.started_at | fromdate);
+              (.jobs | map({key: .name, value: .}) | from_entries) as $j
+              | [$j.baseline, $j.cold, $j.warm] as $cases
+              | ($j.cold.steps[].name as $n
+                  | [$n, ($cases[] | [.steps[] | select(.name == $n and .conclusion != "skipped") | secs][0] // "-")]),
+                ["**Total job**", ($cases[] | secs)]
+              | "| " + (map(tostring) | join(" | ")) + " |"'
+          } >> "$GITHUB_STEP_SUMMARY"

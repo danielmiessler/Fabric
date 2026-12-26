@@ -402,6 +402,7 @@ Fabric supports a wide range of AI providers:
 - Kitool
 - Kunavo
 - Langdock
+- Lebrel
 - LiteLLM
 - llm.buzz
 - LLMTR

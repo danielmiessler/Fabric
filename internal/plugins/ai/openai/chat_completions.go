@@ -111,7 +111,7 @@ func (o *Client) buildChatCompletionParams(
 			ret.Seed = openai.Int(int64(opts.Seed))
 		}
 	}
-	if eff, ok := parseReasoningEffort(opts.Thinking); ok {
+	if eff, ok := o.reasoningEffort(opts); ok {
 		ret.ReasoningEffort = eff
 	}
 	return

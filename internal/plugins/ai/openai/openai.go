@@ -26,7 +26,9 @@ import (
 )
 
 func NewClient() (ret *Client) {
-	return NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
+	ret = NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
+	ret.supportsEffortNone = openAISupportsEffortNone
+	return
 }
 
 func NewClientCompatible(vendorName string, defaultBaseUrl string, configureCustom func() error) (ret *Client) {
@@ -82,6 +84,9 @@ type Client struct {
 	headers []option.RequestOption
 	// responseParamsHook, when set, changes each Responses API request after Fabric builds it.
 	responseParamsHook func(*responses.ResponseNewParams)
+	// supportsEffortNone tells if a model accepts the reasoning effort "none".
+	// When it is nil, Fabric does not send "none" to the provider.
+	supportsEffortNone func(model string) bool
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API
@@ -126,6 +131,12 @@ func (o *Client) AddHeader(name, value string) {
 // request after Fabric builds it. Perplexity uses it to select presets.
 func (o *Client) SetResponseParamsHook(hook func(*responses.ResponseNewParams)) {
 	o.responseParamsHook = hook
+}
+
+// EnableEffortNone lets --thinking=off send the reasoning effort "none" for
+// all models of the provider. Use it only if the provider documents "none".
+func (o *Client) EnableEffortNone() {
+	o.supportsEffortNone = func(string) bool { return true }
 }
 
 // requestOptions returns per-request options that attach Fabric's session ID
@@ -334,8 +345,40 @@ func (o *Client) NeedsRawMode(modelName string) bool {
 	return slices.Contains(openAIModelsNeedingRaw, modelName)
 }
 
-func parseReasoningEffort(level domain.ThinkingLevel) (shared.ReasoningEffort, bool) {
-	switch domain.ThinkingLevel(strings.ToLower(string(level))) {
+// openAIEffortNoneModels are the OpenAI models whose model page lists the
+// reasoning effort "none". Other models, for example gpt-5 and gpt-6-astra, do not list it.
+// See https://developers.openai.com/api/docs/models
+var openAIEffortNoneModels = []string{
+	"gpt-5.1",
+	"gpt-5.2",
+	"gpt-5.4",
+	"gpt-5.4-mini",
+	"gpt-5.4-nano",
+	"gpt-5.5",
+	"gpt-5.6",
+	"gpt-5.6-sol",
+	"gpt-5.6-terra",
+	"gpt-5.6-luna",
+	"gpt-6-sol",
+	"gpt-6-luna",
+	"gpt-6.1-terra",
+}
+
+func openAISupportsEffortNone(model string) bool {
+	// A snapshot name adds a date, for example gpt-5.1-2025-11-13.
+	name, _, _ := strings.Cut(model, "-20")
+	return slices.Contains(openAIEffortNoneModels, name)
+}
+
+// reasoningEffort changes the --thinking value into an effort for the model.
+// It returns false when the request must not have an effort.
+func (o *Client) reasoningEffort(opts *domain.ChatOptions) (shared.ReasoningEffort, bool) {
+	switch domain.ThinkingLevel(strings.ToLower(string(opts.Thinking))) {
+	case domain.ThinkingOff:
+		if o.supportsEffortNone != nil && o.supportsEffortNone(opts.Model) {
+			return shared.ReasoningEffortNone, true
+		}
+		return "", false
 	case domain.ThinkingLow:
 		return shared.ReasoningEffortLow, true
 	case domain.ThinkingMedium:
@@ -404,7 +447,7 @@ func (o *Client) buildResponseParams(
 		ret.Tools = tools
 	}
 
-	if eff, ok := parseReasoningEffort(opts.Thinking); ok {
+	if eff, ok := o.reasoningEffort(opts); ok {
 		ret.Reasoning = shared.ReasoningParam{Effort: eff}
 	}
 

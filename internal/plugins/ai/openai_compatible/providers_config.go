@@ -49,6 +49,9 @@ type ProviderConfig struct {
 	// time. It does not read or write the model cache, because that cache uses
 	// only the URL. An empty list or an error goes back to the caller as it is.
 	KeyScopedModels bool
+	// EffortNone marks a provider that documents the reasoning effort "none"
+	// for all of its models. --thinking=off then sends that effort.
+	EffortNone bool
 }
 
 // Client is the common structure for all OpenAI-compatible providers
@@ -75,6 +78,9 @@ func NewClient(providerConfig ProviderConfig) *Client {
 	client.Client.SetSessionHeaderName(providerConfig.SessionHeader)
 	client.Client.SetUserAgent(providerConfig.UserAgent)
 	client.Client.ApiKey.Required = !providerConfig.ApiKeyOptional
+	if providerConfig.EffortNone {
+		client.Client.EnableEffortNone()
+	}
 	return client
 }
 
@@ -430,6 +436,7 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "http://localhost:8427/v1",
 		ImplementsResponses: true,
 		ApiKeyOptional:      true,
+		EffortNone:          true,
 	},
 	"Eden AI": {
 		Name:                "Eden AI",

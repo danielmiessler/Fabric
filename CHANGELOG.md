@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.4.656 (2026-12-26)
+
+### PR [#2488](https://github.com/danielmiessler/Fabric/pull/2488) by [pcaarvalho](https://github.com/pcaarvalho) and [ksylvan](https://github.com/ksylvan): fix(codex): return the error of a failed response without streaming
+
+- Fix(codex): return the error of a failed response without streaming
+Without `-s`, a Codex response that fails on the server now returns its
+error, instead of an empty or partial answer.
+
+## v1.4.655 (2026-12-26)
+
+### PR [#2487](https://github.com/danielmiessler/Fabric/pull/2487) by [ksylvan](https://github.com/ksylvan): test: remove fixed waits from four slow tests
+
+- Set a 1ms retry wait in the Codex HTTP error test, so the SDK still retries but does not use its default backoff.
+- Used `testing/synctest` for the one-second wait between YouTube playlist pages.
+- Replaced a fixed server delay and a sleep in the OpenAI reasoning tests with signals that show each caller joined the shared discovery.
+- Kept all tests, assertions and production code. Refs #2483.
+
+## v1.4.654 (2026-12-26)
+
+### PR [#2486](https://github.com/danielmiessler/Fabric/pull/2486) by [ksylvan](https://github.com/ksylvan): ci: run the Nix formatting check in parallel with the Go tests
+
+- CI: the `Go Build` workflow runs the Nix formatting check in its own job, in parallel with the Go tests. The `Run tests` check fails if the Go job or the formatting job does not succeed.
+
 ## v1.4.653 (2026-12-26)
 
 ### PR [#2485](https://github.com/danielmiessler/Fabric/pull/2485) by [ksylvan](https://github.com/ksylvan): chore(web): migrate to SvelteKit 3 and TypeScript 6

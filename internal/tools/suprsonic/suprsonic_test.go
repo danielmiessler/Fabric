@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -158,11 +159,11 @@ func TestTheClientDoesNotFollowARedirect(t *testing.T) {
 
 func TestTheClientRejectsAResponseAboveTheSizeLimit(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(strings.Repeat(" ", maxResponseBytes+1)))
+		_, _ = w.Write([]byte(strings.Repeat(" ", transcriptutil.MaxResponseBytes+1)))
 	})
 
 	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
-	require.ErrorIs(t, err, errResponseTooLarge)
+	require.ErrorIs(t, err, transcriptutil.ErrResponseTooLarge)
 }
 
 func TestIsConfiguredNeedsAKey(t *testing.T) {

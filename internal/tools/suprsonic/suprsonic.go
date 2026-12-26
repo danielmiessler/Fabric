@@ -4,10 +4,10 @@ package suprsonic
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 )
 
 const (
@@ -25,29 +26,16 @@ const (
 	anyLanguage = "*"
 	// originalLanguage is how Suprsonic names the language spoken in the video.
 	originalLanguage = "original"
-	// maxResponseBytes bounds a successful response before it is decoded.
-	maxResponseBytes = 16 << 20
-	// maxErrorBodyBytes bounds an error response before its title and detail are read.
-	maxErrorBodyBytes = 64 << 10
-	// maxErrorTextBytes bounds how much of a title, detail or language list goes into the error text.
-	maxErrorTextBytes = 2 << 10
 )
 
 var (
-	errResponseTooLarge = fmt.Errorf("Suprsonic: response body exceeds %d bytes", maxResponseBytes)
-	errNoSegments       = errors.New("Suprsonic: transcript has no segments")
-	errNoCaptions       = errors.New("Suprsonic: this video has no captions")
+	errNoSegments = errors.New("Suprsonic: transcript has no segments")
+	errNoCaptions = errors.New("Suprsonic: this video has no captions")
 	// errLanguageUnavailable reports a video without a track in the requested language.
 	errLanguageUnavailable = errors.New("language_unavailable")
 )
 
-// The client never follows redirects: following one could send the API key to another host.
-var httpClient = &http.Client{
-	Timeout: 90 * time.Second,
-	CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
-}
+var httpClient = transcriptutil.NewHTTPClient(90 * time.Second)
 
 type Client struct {
 	*plugins.PluginBase
@@ -145,7 +133,7 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 			if len(found.Lines) == 0 {
 				return nil, errNoSegments
 			}
-			return &Subtitles{VTT: segmentsToVTT(found.Lines), Language: found.Language}, nil
+			return &Subtitles{VTT: transcriptutil.VTT(found.Lines, func(s segment) (float64, float64, string) { return s.Start, s.End, s.Text }), Language: found.Language}, nil
 		}
 		// A video without any captions has none in the next language either.
 		if len(response.Data.CaptionsLanguages) == 0 {
@@ -153,7 +141,7 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 		}
 		available := strings.Join(response.Data.CaptionsLanguages, ", ")
 		err = fmt.Errorf("Suprsonic: %w: %s", errLanguageUnavailable,
-			strconv.Quote(available[:min(len(available), maxErrorTextBytes)]))
+			strconv.Quote(available[:min(len(available), transcriptutil.MaxErrorTextBytes)]))
 	}
 	return nil, err
 }
@@ -172,38 +160,20 @@ func (c *Client) fetch(request infoRequest) (ret *infoResponse, err error) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
 
-	var resp *http.Response
-	if resp, err = httpClient.Do(req); err != nil {
-		return nil, fmt.Errorf("Suprsonic: "+i18n.T("search_failed_execute_request"), err)
+	ret = &infoResponse{}
+	status, errorBody, err := transcriptutil.Fetch("Suprsonic", httpClient, req, ret)
+	if err != nil {
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
+	if status != http.StatusOK {
 		var decoded infoResponse
 		// A body that is not the JSON envelope leaves the error with its status alone.
-		_ = json.Unmarshal(body, &decoded)
-		return nil, responseError(resp.StatusCode, decoded.Error)
-	}
-
-	var body []byte
-	if body, err = io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1)); err != nil {
-		return nil, fmt.Errorf("Suprsonic: "+i18n.T("search_failed_decode_response"), err)
-	}
-	if len(body) > maxResponseBytes {
-		return nil, errResponseTooLarge
-	}
-	ret = &infoResponse{}
-	if err = json.Unmarshal(body, ret); err != nil {
-		return nil, fmt.Errorf("Suprsonic: "+i18n.T("search_failed_decode_response"), err)
+		_ = json.Unmarshal(errorBody, &decoded)
+		return nil, responseError(status, decoded.Error)
 	}
 	// A request can fail with HTTP 200; the status is then in the error.
 	if !ret.Success {
-		status := ret.Error.Status
-		if status == 0 {
-			status = resp.StatusCode
-		}
-		return nil, responseError(status, ret.Error)
+		return nil, responseError(cmp.Or(ret.Error.Status, status), ret.Error)
 	}
 	return
 }
@@ -218,25 +188,9 @@ func responseError(status int, failure apiError) error {
 	if text == "" {
 		text = http.StatusText(status)
 	}
-	text = strconv.Quote(text[:min(len(text), maxErrorTextBytes)])
+	text = strconv.Quote(text[:min(len(text), transcriptutil.MaxErrorTextBytes)])
 	if status == http.StatusPaymentRequired {
 		text += " " + plansURL
 	}
 	return fmt.Errorf("Suprsonic: "+i18n.T("search_api_request_failed"), status, text)
-}
-
-// segmentsToVTT writes each segment as one cue with its text on one line, so no text can end a cue early.
-func segmentsToVTT(segments []segment) string {
-	var vtt strings.Builder
-	vtt.WriteString("WEBVTT\n")
-	for _, s := range segments {
-		fmt.Fprintf(&vtt, "\n%s --> %s\n%s\n", vttTime(s.Start), vttTime(s.End), strings.Join(strings.Fields(s.Text), " "))
-	}
-	return vtt.String()
-}
-
-// vttTime formats seconds as HH:MM:SS.mmm.
-func vttTime(seconds float64) string {
-	ms := int64(seconds*1000 + 0.5)
-	return fmt.Sprintf("%02d:%02d:%02d.%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)
 }

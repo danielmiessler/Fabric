@@ -207,16 +207,19 @@ func TestModelListRedirectDoesNotGetKey(t *testing.T) {
 func TestConcurrentLookupsOneKeyShareOneDiscovery(t *testing.T) {
 	withTempModelsCache(t)
 	server := newCatalogServer(t, modelWithReasoning("m", optionalReasoning))
-	server.delay = 150 * time.Millisecond
+	release := gateCatalog(t, server)
 	client := metadataClient(t, server.URL, "key")
+	ctx := joinContext{context.Background(), make(chan struct{}, 8)}
 
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
 	for range 8 {
 		wg.Go(func() {
-			errs <- client.prepareReasoning(context.Background(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+			errs <- client.prepareReasoning(ctx, &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
 		})
 	}
+	ctx.waitJoins(t, 8)
+	release()
 	wg.Wait()
 	close(errs)
 	for err := range errs {
@@ -287,11 +290,12 @@ func TestCanceledLeaderDoesNotPoisonWaiters(t *testing.T) {
 	}()
 	waitArrivals(t, server, 1)
 
+	waiterCtx := joinContext{context.Background(), make(chan struct{}, 1)}
 	waiter := make(chan error, 1)
 	go func() {
-		waiter <- client.prepareReasoning(context.Background(), &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
+		waiter <- client.prepareReasoning(waiterCtx, &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff})
 	}()
-	time.Sleep(50 * time.Millisecond) // give the waiter time to join the discovery
+	waiterCtx.waitJoins(t, 1)
 
 	cancelLeader()
 	require.ErrorIs(t, <-leader, context.Canceled)
@@ -299,6 +303,29 @@ func TestCanceledLeaderDoesNotPoisonWaiters(t *testing.T) {
 	require.NoError(t, <-waiter)
 	assertEffortNone(t, client, "m")
 	assert.EqualValues(t, 1, server.calls.Load(), "the other caller must not start a second request")
+}
+
+// joinContext reports each call of Done. prepareReasoning calls Done only after it joins the
+// shared discovery, so a report shows that the caller waits for the result.
+type joinContext struct {
+	context.Context
+	joined chan struct{}
+}
+
+func (c joinContext) Done() <-chan struct{} {
+	c.joined <- struct{}{}
+	return c.Context.Done()
+}
+
+func (c joinContext) waitJoins(t *testing.T, n int) {
+	t.Helper()
+	for i := range n {
+		select {
+		case <-c.joined:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only %d of %d callers joined the discovery", i, n)
+		}
+	}
 }
 
 // gateCatalog holds each request of the server until the returned release runs. It runs once,

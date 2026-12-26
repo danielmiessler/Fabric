@@ -319,6 +319,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - DemonRoute
 - DigitalOcean
 - Dory2-Metal
+- DropRouter
 - Eden AI
 - Flatkey
 - Fluence

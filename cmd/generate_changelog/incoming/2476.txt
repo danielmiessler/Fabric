@@ -1,0 +1,4 @@
+### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot): feat(youtube): add Suprsonic as an opt-in transcript source
+
+- Added Suprsonic (`SUPRSONIC_API_KEY`) as an opt-in source for YouTube transcripts, asked after Tapline and TranscriptFetch and before yt-dlp.
+- It reads YouTube's own captions and never transcribes audio. When the video has no track in the requested language, it asks for the language spoken in the video.

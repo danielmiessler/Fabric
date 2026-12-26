@@ -49,12 +49,8 @@ type ProviderConfig struct {
 	// time. It does not read or write the model cache, because that cache uses
 	// only the URL. An empty list or an error goes back to the caller as it is.
 	KeyScopedModels bool
-	// EffortNone marks a provider that documents the reasoning effort "none"
-	// for all of its models. --thinking=off then sends that effort.
-	EffortNone bool
-	// ReasoningMetadata marks a provider that documents the "reasoning" object
-	// of OpenRouter in its model list. --thinking=off then uses that object.
-	ReasoningMetadata bool
+	// ReasoningOff tells how --thinking=off finds the reasoning capability of a model.
+	ReasoningOff openai.ReasoningOffSource
 }
 
 // Client is the common structure for all OpenAI-compatible providers
@@ -81,12 +77,7 @@ func NewClient(providerConfig ProviderConfig) *Client {
 	client.Client.SetSessionHeaderName(providerConfig.SessionHeader)
 	client.Client.SetUserAgent(providerConfig.UserAgent)
 	client.Client.ApiKey.Required = !providerConfig.ApiKeyOptional
-	if providerConfig.EffortNone {
-		client.Client.EnableEffortNone()
-	}
-	if providerConfig.ReasoningMetadata {
-		client.Client.EnableReasoningMetadata()
-	}
+	client.Client.SetReasoningOffSource(providerConfig.ReasoningOff)
 	return client
 }
 
@@ -443,7 +434,7 @@ var ProviderMap = map[string]ProviderConfig{
 		ImplementsResponses: true,
 		ApiKeyOptional:      true,
 		// https://github.com/maralski/dory2-metal/blob/main/docs/api.md#reasoning
-		EffortNone: true,
+		ReasoningOff: openai.ReasoningOffAllModels,
 	},
 	"Eden AI": {
 		Name:                "Eden AI",
@@ -652,7 +643,7 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "OpenRouter",
 		BaseURL:             "https://openrouter.ai/api/v1",
 		ImplementsResponses: false,
-		ReasoningMetadata:   true,
+		ReasoningOff:        openai.ReasoningOffModelList,
 	},
 	"Opper": {
 		Name:                "Opper",

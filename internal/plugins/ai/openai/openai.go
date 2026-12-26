@@ -27,7 +27,7 @@ import (
 
 func NewClient() (ret *Client) {
 	ret = NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
-	ret.findReasoningOff = ret.openAIReasoningOff
+	ret.reasoningSource = ReasoningOffOpenAIPages
 	return
 }
 
@@ -84,13 +84,11 @@ type Client struct {
 	headers []option.RequestOption
 	// responseParamsHook, when set, changes each Responses API request after Fabric builds it.
 	responseParamsHook func(*responses.ResponseNewParams)
-	// findReasoningOff tells how a model accepts --thinking=off. When it is nil,
-	// the capability is unknown.
-	findReasoningOff func(model string) reasoningOff
-	// reasoningMetadata makes ListModels keep the reasoning capabilities of the models.
-	reasoningMetadata bool
-	reasoningMu       sync.Mutex
-	reasoningEntries  map[string]modelsCacheEntry
+	// reasoningSource tells how --thinking=off finds the reasoning capability of a model.
+	reasoningSource ReasoningOffSource
+	// reasoningMu guards reasoningEntries. It is never held during a network request.
+	reasoningMu      sync.Mutex
+	reasoningEntries map[string]modelsCacheEntry
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API
@@ -194,6 +192,10 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 func (o *Client) SendStream(
 	ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate,
 ) (err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		close(channel)
+		return err
+	}
 	if o.supportsResponsesAPI() {
 		err = o.sendStreamResponses(ctx, msgs, opts, channel)
 	} else {
@@ -262,6 +264,9 @@ func (o *Client) sendStreamResponses(
 }
 
 func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		return "", err
+	}
 	if o.supportsResponsesAPI() {
 		ret, err = o.sendResponses(ctx, msgs, opts)
 	} else {

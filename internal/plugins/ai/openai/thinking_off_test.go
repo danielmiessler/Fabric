@@ -1,11 +1,13 @@
 package openai
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -22,6 +24,8 @@ var openAIPages = map[string]string{
 	"gpt-5.1":       "Learn more in our [GPT-5.1 model guidance](/api/docs/guides/latest-model?model=gpt-5.1). Reasoning.effort supports: none (default), low, medium, and high.\n\n## Snapshots\n\n- `gpt-5.1-2025-11-13` — Deprecated\n",
 	"gpt-5.4-mini":  "Reasoning.effort supports: none (default), low, medium, high and xhigh.\n\n- `gpt-5.4-mini-2026-03-17`\n",
 	"gpt-5.6-terra": "Reasoning.effort supports: none, low, medium (default), high, xhigh, and max.\n",
+	"gpt-5.6-sol":   "Reasoning.effort supports: none, low, medium (default), high, xhigh, and max.\n",
+	"gpt-slow":      "`reasoning.effort` supports `none` and `high`.\n",
 	"gpt-6.1-terra": "`reasoning.effort` supports `none`, `low`, `medium` (default), `high`,\n`xhigh`, and `max`.\n\nTool calling requires the Responses API.\n",
 	"gpt-next":      "`reasoning.effort` supports `none` and `high`.\n",
 
@@ -35,33 +39,50 @@ var openAIPages = map[string]string{
 }
 
 type docsServer struct {
-	pages map[string]string
-	calls atomic.Int32
-	down  atomic.Bool
+	*httptest.Server
+	pages     map[string]string
+	redirects map[string]string        // page name to the path that it redirects to
+	gates     map[string]chan struct{} // page name to a channel that holds the response until it closes
+	reached   chan string              // receives the name of each page that a gate holds
+	calls     atomic.Int32
+	down      atomic.Bool
 }
 
-// withOpenAIDocs replaces the OpenAI documentation site with a local server.
+// withOpenAIDocs replaces the OpenAI documentation site with a local HTTPS server.
 func withOpenAIDocs(t *testing.T) *docsServer {
 	t.Helper()
 	withTempModelsCache(t)
-	docs := &docsServer{pages: maps.Clone(openAIPages)}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	docs := &docsServer{
+		pages:     maps.Clone(openAIPages),
+		redirects: map[string]string{},
+		gates:     map[string]chan struct{}{},
+		reached:   make(chan string, 16),
+	}
+	docs.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		docs.calls.Add(1)
 		assert.Empty(t, r.Header.Get("Authorization"), "the documentation site must not get the API key")
 		assert.Empty(t, r.URL.RawQuery)
-		page, ok := docs.pages[strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/"), ".md")]
+		name := strings.TrimSuffix(path.Base(r.URL.Path), ".md")
+		if gate, ok := docs.gates[name]; ok {
+			docs.reached <- name
+			<-gate
+		}
+		if target, ok := docs.redirects[name]; ok {
+			http.Redirect(w, r, target, http.StatusMovedPermanently)
+			return
+		}
+		page, ok := docs.pages[name]
 		if !ok || docs.down.Load() {
 			http.NotFound(w, r)
 			return
 		}
 		_, _ = io.WriteString(w, page)
 	}))
-	orig := openAIModelPagesURL
-	openAIModelPagesURL = server.URL
-	t.Cleanup(func() {
-		openAIModelPagesURL = orig
-		server.Close()
-	})
+	t.Cleanup(docs.Close)
+	origURL, origTransport := openAIModelPagesURL, openAIDocsTransport
+	openAIModelPagesURL = docs.URL + "/api/docs/models"
+	openAIDocsTransport = docs.Client().Transport
+	t.Cleanup(func() { openAIModelPagesURL, openAIDocsTransport = origURL, origTransport })
 	return docs
 }
 
@@ -168,6 +189,7 @@ func TestReasoningEffortJSON(t *testing.T) {
 	} {
 		opts := &domain.ChatOptions{Model: "gpt-5.6-terra", Thinking: tt.thinking}
 		client := openAIClient()
+		require.NoError(t, client.prepareReasoning(context.Background(), opts))
 		chatBody := requestJSON(t, client.buildChatCompletionParams(rawMaxTokensMessages(), opts))
 		responsesBody := requestJSON(t, client.buildResponseParams(rawMaxTokensMessages(), opts))
 		if tt.want == "" {

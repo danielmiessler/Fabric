@@ -7,11 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -24,7 +20,22 @@ import (
 	"github.com/openai/openai-go/v3/shared"
 )
 
-// reasoningOff tells how a model accepts a request to turn reasoning off.
+// ReasoningOffSource tells how a client learns whether a model accepts --thinking=off.
+// A client has exactly one source.
+type ReasoningOffSource int
+
+const (
+	// ReasoningOffNoSource: Fabric does not ask. --thinking=off warns and sends nothing.
+	ReasoningOffNoSource ReasoningOffSource = iota
+	// ReasoningOffAllModels: the provider documents "none" for every model (Dory2-Metal).
+	ReasoningOffAllModels
+	// ReasoningOffModelList: each model in the model list has a "reasoning" object (OpenRouter).
+	ReasoningOffModelList
+	// ReasoningOffOpenAIPages: OpenAI's public model pages. Used only for api.openai.com.
+	ReasoningOffOpenAIPages
+)
+
+// reasoningOff is the setting that turns reasoning off for one model.
 type reasoningOff string
 
 const (
@@ -35,82 +46,125 @@ const (
 )
 
 const (
-	// reasoningRetryDelay is the time between two tries after a failed discovery.
-	reasoningRetryDelay      = time.Hour
-	reasoningRequestTimeout  = 10 * time.Second
-	maxOpenAIModelPageLength = 1024 * 1024
+	// reasoningRetryDelay is the wait after a failed discovery before the next try.
+	reasoningRetryDelay     = time.Hour
+	reasoningRequestTimeout = 10 * time.Second
 )
 
-// EnableEffortNone lets --thinking=off send the reasoning effort "none" for
-// all models of the provider. Use it only if the provider documents "none"
-// for its full API.
-func (o *Client) EnableEffortNone() {
-	o.findReasoningOff = func(string) reasoningOff { return reasoningOffEffortNone }
+// SetReasoningOffSource sets how the client learns the reasoning capability of its models.
+func (o *Client) SetReasoningOffSource(source ReasoningOffSource) {
+	o.reasoningSource = source
 }
 
-// EnableReasoningMetadata reads the reasoning capabilities from the models
-// endpoint of the provider. Use it only if the provider documents the
-// "reasoning" object of OpenRouter.
-func (o *Client) EnableReasoningMetadata() {
-	o.reasoningMetadata = true
-	o.findReasoningOff = o.metadataReasoningOff
+// reasoningSourceFor is the one place that maps the source to a cache key and a fetch function.
+// found is false when the source does not apply to the model.
+func (o *Client) reasoningSourceFor(model string) (key string, fetch func(context.Context) (map[string]reasoningOff, error), found bool) {
+	switch o.reasoningSource {
+	case ReasoningOffModelList:
+		return o.metadataCacheKey(), o.fetchModelListReasoning, true
+	case ReasoningOffOpenAIPages:
+		pageURL, name, ok := openAIPageFor(o.baseURL(), model)
+		if !ok {
+			return "", nil, false
+		}
+		return pageURL, func(ctx context.Context) (map[string]reasoningOff, error) {
+			return fetchOpenAIPageReasoning(ctx, pageURL, name)
+		}, true
+	}
+	return "", nil, false
 }
 
-// resolveReasoningOff finds the setting for an explicit --thinking=off.
-// It writes a warning to stderr when the request cannot turn reasoning off.
-func (o *Client) resolveReasoningOff(opts *domain.ChatOptions) (ret reasoningOff) {
-	if !strings.EqualFold(string(opts.Thinking), string(domain.ThinkingOff)) {
+// prepareReasoning finds the capability of the model before a request with --thinking=off.
+// Send and SendStream call it with the caller's context, before they build the request.
+// It returns an error only when ctx is canceled. Then it does no I/O and stores nothing.
+func (o *Client) prepareReasoning(ctx context.Context, opts *domain.ChatOptions) error {
+	if !isThinkingOff(opts.Thinking) {
+		return nil
+	}
+	key, fetch, found := o.reasoningSourceFor(opts.Model)
+	if !found {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, fresh := o.freshReasoning(key); fresh {
+		return nil
+	}
+
+	fetchCtx, cancel := context.WithTimeout(ctx, reasoningRequestTimeout)
+	defer cancel()
+	models, err := fetch(fetchCtx)
+	if err != nil {
+		// The caller canceled the request. That is not a failed discovery, so nothing is cached.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		debuglog.Debug(debuglog.Basic, "Reasoning discovery failed for %s: %v\n", o.GetName(), err)
+		o.storeReasoning(key, nil, true)
+		return nil
+	}
+	o.storeReasoning(key, models, false)
+	return nil
+}
+
+// resolveReasoningOff returns the setting for an explicit --thinking=off. It reads only the
+// caches and makes no request. It warns on stderr when the model cannot turn reasoning off,
+// or when Fabric cannot verify it.
+func (o *Client) resolveReasoningOff(opts *domain.ChatOptions) reasoningOff {
+	if !isThinkingOff(opts.Thinking) {
 		return reasoningOffUnknown
 	}
-	if o.findReasoningOff != nil {
-		ret = o.findReasoningOff(opts.Model)
-	}
+	ret := o.cachedReasoningOff(opts.Model)
 	switch ret {
 	case reasoningOffUnsupported:
 		fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_mandatory"), opts.Model)
 	case reasoningOffUnknown:
 		fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_off_unknown"), opts.Model, o.GetName())
 	}
-	return
+	return ret
 }
 
-// cachedReasoningOff reads the capability of a model from the memory or from
-// the model cache. When the entry is expired, it calls fetch one time. It does
-// not use an expired entry after a failed fetch, because Fabric cannot verify it.
-func (o *Client) cachedReasoningOff(
-	key, model string, fetch func(context.Context) (map[string]reasoningOff, error),
-) reasoningOff {
-	// The lock stays during the fetch, so parallel requests cause only one fetch.
-	o.reasoningMu.Lock()
-	defer o.reasoningMu.Unlock()
-
-	entry, ok := o.reasoningEntries[key]
-	if !ok || !entry.reasoningFresh() {
-		entry, ok = readCacheEntry(o.GetName(), key, 0)
+func (o *Client) cachedReasoningOff(model string) reasoningOff {
+	if o.reasoningSource == ReasoningOffAllModels {
+		return reasoningOffEffortNone
 	}
-	if !ok || !entry.reasoningFresh() {
-		ctx, cancel := context.WithTimeout(context.Background(), reasoningRequestTimeout)
-		defer cancel()
-		models, err := fetch(ctx)
-		if err != nil {
-			debuglog.Debug(debuglog.Basic, "Reasoning discovery failed for %s: %v\n", o.GetName(), err)
-		}
-		entry = o.storeReasoning(key, models, err != nil)
+	key, _, found := o.reasoningSourceFor(model)
+	if !found {
+		return reasoningOffUnknown
+	}
+	entry, fresh := o.freshReasoning(key)
+	if !fresh {
+		return reasoningOffUnknown
 	}
 	return entry.Reasoning[model]
 }
 
-// storeReasoning must run with reasoningMu locked.
-func (o *Client) storeReasoning(key string, models map[string]reasoningOff, failed bool) modelsCacheEntry {
+// freshReasoning returns the newer of the memory entry and the disk entry. Another client
+// with the same account and endpoint can write the disk, so a long-running client sees a refresh.
+// Without a disk, the memory entry is used.
+func (o *Client) freshReasoning(key string) (modelsCacheEntry, bool) {
+	o.reasoningMu.Lock()
+	entry, found := o.reasoningEntries[key]
+	o.reasoningMu.Unlock()
+	if disk, ok := readCacheEntry(o.GetName(), key, 0); ok && (!found || disk.FetchedAt.After(entry.FetchedAt)) {
+		entry, found = disk, true
+	}
+	return entry, found && entry.reasoningFresh()
+}
+
+// storeReasoning updates memory and the disk. It holds the lock only for the map, never for I/O.
+func (o *Client) storeReasoning(key string, models map[string]reasoningOff, failed bool) {
 	entry := modelsCacheEntry{URL: key, FetchedAt: time.Now(), Reasoning: models, ReasoningFailed: failed}
+	o.reasoningMu.Lock()
 	if o.reasoningEntries == nil {
 		o.reasoningEntries = map[string]modelsCacheEntry{}
 	}
 	o.reasoningEntries[key] = entry
+	o.reasoningMu.Unlock()
 	if err := writeCacheEntry(o.GetName(), entry); err != nil {
 		debuglog.Debug(debuglog.Basic, "Cannot write the reasoning cache for %s: %v\n", o.GetName(), err)
 	}
-	return entry
 }
 
 func (e modelsCacheEntry) reasoningFresh() bool {
@@ -118,6 +172,29 @@ func (e modelsCacheEntry) reasoningFresh() bool {
 		return time.Since(e.FetchedAt) <= reasoningRetryDelay
 	}
 	return time.Since(e.FetchedAt) <= modelsCacheTTL
+}
+
+// recordReasoningMetadata keeps the capabilities from a model list that ListModels already has.
+func (o *Client) recordReasoningMetadata(models []openai.Model) {
+	if o.reasoningSource != ReasoningOffModelList || len(models) == 0 {
+		return
+	}
+	o.storeReasoning(o.metadataCacheKey(), parseReasoningMetadata(models), false)
+}
+
+func (o *Client) fetchModelListReasoning(ctx context.Context) (map[string]reasoningOff, error) {
+	if o.ApiClient == nil {
+		return nil, fmt.Errorf(i18n.T("vendor_not_configured"), o.GetName())
+	}
+	page, err := o.ApiClient.Models.List(ctx, option.WithMaxRetries(0))
+	if err != nil {
+		return nil, err
+	}
+	return parseReasoningMetadata(page.Data), nil
+}
+
+func isThinkingOff(level domain.ThinkingLevel) bool {
+	return strings.EqualFold(string(level), string(domain.ThinkingOff))
 }
 
 func (o *Client) baseURL() string {
@@ -130,29 +207,6 @@ func (o *Client) baseURL() string {
 func (o *Client) metadataCacheKey() string {
 	sum := sha256.Sum256([]byte(o.ApiKey.Value))
 	return o.baseURL() + "#" + hex.EncodeToString(sum[:])[:12]
-}
-
-func (o *Client) metadataReasoningOff(model string) reasoningOff {
-	if o.ApiClient == nil {
-		return reasoningOffUnknown
-	}
-	return o.cachedReasoningOff(o.metadataCacheKey(), model, func(ctx context.Context) (map[string]reasoningOff, error) {
-		page, err := o.ApiClient.Models.List(ctx, option.WithMaxRetries(0))
-		if err != nil {
-			return nil, err
-		}
-		return parseReasoningMetadata(page.Data), nil
-	})
-}
-
-// recordReasoningMetadata keeps the capabilities from a model list that Fabric already has.
-func (o *Client) recordReasoningMetadata(models []openai.Model) {
-	if !o.reasoningMetadata || len(models) == 0 {
-		return
-	}
-	o.reasoningMu.Lock()
-	defer o.reasoningMu.Unlock()
-	o.storeReasoning(o.metadataCacheKey(), parseReasoningMetadata(models), false)
 }
 
 // parseReasoningMetadata reads the "reasoning" object of each model.
@@ -186,93 +240,6 @@ func parseReasoningMetadata(models []openai.Model) map[string]reasoningOff {
 			ret[model.ID] = reasoningOffEffortNone
 		} else {
 			ret[model.ID] = reasoningOffDisabled
-		}
-	}
-	return ret
-}
-
-// openAIModelPagesURL is the location of the OpenAI model pages. The OpenAI models
-// endpoint has no reasoning metadata, but each page lists the efforts of its model.
-// It is a variable so that tests can use a local server.
-var openAIModelPagesURL = "https://developers.openai.com/api/docs/models"
-
-var (
-	// A fine-tuned model name has a colon and can have a private name in it.
-	// Fabric does not send such a name to the documentation site.
-	openAIPublicModelName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
-	openAISnapshotDate    = regexp.MustCompile(`-\d{4}-\d{2}-\d{2}$`)
-
-	// openAIListedSnapshot finds the list items of the Snapshots section.
-	openAIListedSnapshot = regexp.MustCompile("(?m)^- `([a-z0-9.-]+-\\d{4}-\\d{2}-\\d{2})`")
-
-	openAIEffortList    = regexp.MustCompile("(?i)reasoning\\.effort`?\\s+supports:?\\s+([^.]+)\\.")
-	openAIEffortListSep = regexp.MustCompile(`\s*,\s*and\s+|\s*,\s*|\s+and\s+`)
-	openAINoneRejected  = regexp.MustCompile("(?i)rejects\\s+requests\\s+that\\s+set\\s+reasoning\\s+effort\\s+to\\s+`none`")
-)
-
-func (o *Client) openAIReasoningOff(model string) reasoningOff {
-	// The pages describe only the OpenAI endpoint, not a proxy with the same model names.
-	// The regional hosts, for example eu.api.openai.com, are OpenAI endpoints too.
-	base, err := url.Parse(o.baseURL())
-	if err != nil || !strings.HasSuffix("."+strings.ToLower(base.Hostname()), ".api.openai.com") ||
-		!openAIPublicModelName.MatchString(model) {
-		return reasoningOffUnknown
-	}
-	name := openAISnapshotDate.ReplaceAllString(model, "")
-	pageURL := openAIModelPagesURL + "/" + name + ".md"
-	return o.cachedReasoningOff(pageURL, model, func(ctx context.Context) (map[string]reasoningOff, error) {
-		page, err := fetchOpenAIModelPage(ctx, pageURL)
-		if err != nil {
-			return nil, err
-		}
-		capability := parseOpenAIModelPage(page)
-		ret := map[string]reasoningOff{name: capability}
-		// A snapshot has no page of its own. The page of the model lists it.
-		for _, match := range openAIListedSnapshot.FindAllStringSubmatch(page, -1) {
-			ret[match[1]] = capability
-		}
-		return ret, nil
-	})
-}
-
-func fetchOpenAIModelPage(ctx context.Context, pageURL string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
-	if err != nil {
-		return "", err
-	}
-	client := &http.Client{CheckRedirect: refuseRedirect}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%s: %s", pageURL, resp.Status)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxOpenAIModelPageLength))
-	return string(body), err
-}
-
-// parseOpenAIModelPage accepts only the two statements that OpenAI uses for the
-// effort "none". For all other text, the result is unknown.
-func parseOpenAIModelPage(page string) reasoningOff {
-	if openAINoneRejected.MatchString(page) {
-		return reasoningOffUnsupported
-	}
-	match := openAIEffortList.FindStringSubmatch(page)
-	if match == nil {
-		return reasoningOffUnknown
-	}
-	list := strings.NewReplacer("`", "", "(default)", "").Replace(match[1])
-	ret := reasoningOffUnsupported
-	for _, effort := range openAIEffortListSep.Split(strings.TrimSpace(list), -1) {
-		switch shared.ReasoningEffort(strings.TrimSpace(effort)) {
-		case shared.ReasoningEffortNone:
-			ret = reasoningOffEffortNone
-		case shared.ReasoningEffortMinimal, shared.ReasoningEffortLow, shared.ReasoningEffortMedium,
-			shared.ReasoningEffortHigh, shared.ReasoningEffortXhigh, shared.ReasoningEffortMax:
-		default:
-			return reasoningOffUnknown
 		}
 	}
 	return ret

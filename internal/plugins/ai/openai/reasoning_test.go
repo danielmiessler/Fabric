@@ -43,7 +43,7 @@ func newCatalogServer(t *testing.T, body string) *catalogServer {
 func metadataClient(t *testing.T, baseURL, apiKey string) *Client {
 	t.Helper()
 	client := NewClientCompatible("OpenRouter", baseURL, nil)
-	client.EnableReasoningMetadata()
+	client.SetReasoningOffSource(ReasoningOffModelList)
 	client.ApiKey.Value = apiKey
 	require.NoError(t, client.configure())
 	return client
@@ -76,6 +76,7 @@ func captureStderr(t *testing.T, run func()) string {
 func offBodies(t *testing.T, client *Client, model string) (chatBody, responsesBody map[string]any, warnings string) {
 	t.Helper()
 	opts := &domain.ChatOptions{Model: model, Thinking: domain.ThinkingOff}
+	require.NoError(t, client.prepareReasoning(context.Background(), opts))
 	warnings = captureStderr(t, func() {
 		chatBody = requestJSON(t, client.buildChatCompletionParams(rawMaxTokensMessages(), opts))
 		responsesBody = requestJSON(t, client.buildResponseParams(rawMaxTokensMessages(), opts))
@@ -285,6 +286,7 @@ func TestReasoningDiscoveryConcurrent(t *testing.T) {
 	for range 8 {
 		wg.Go(func() {
 			opts := &domain.ChatOptions{Model: "m", Thinking: domain.ThinkingOff}
+			assert.NoError(t, client.prepareReasoning(context.Background(), opts))
 			assert.Equal(t, "none", string(client.buildChatCompletionParams(rawMaxTokensMessages(), opts).ReasoningEffort))
 		})
 		wg.Go(func() {
@@ -293,5 +295,7 @@ func TestReasoningDiscoveryConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	assert.LessOrEqual(t, server.calls.Load(), int32(9))
+	// No lock is held during a request, so a cold cache allows one discovery per lookup.
+	// The bound is 8 discoveries and 8 model lists.
+	assert.LessOrEqual(t, server.calls.Load(), int32(16))
 }

@@ -400,6 +400,7 @@ Fabric 支持广泛的 AI 供应商：
 - Kitool
 - Kunavo
 - Langdock
+- Lebrel
 - LiteLLM
 - llm.buzz
 - LLMTR

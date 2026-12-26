@@ -23,7 +23,6 @@ type catalogServer struct {
 	body    atomic.Value
 	status  atomic.Int32
 	calls   atomic.Int32
-	delay   time.Duration // each request waits this long before it answers
 	arrived chan struct{} // when set, each request sends here before it waits on gate
 	gate    chan struct{} // when set, each request waits until it is closed
 }
@@ -41,7 +40,6 @@ func newCatalogServer(t *testing.T, body string) *catalogServer {
 		if s.gate != nil {
 			<-s.gate
 		}
-		time.Sleep(s.delay)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(int(s.status.Load()))
 		_, _ = io.WriteString(w, s.body.Load().(string))

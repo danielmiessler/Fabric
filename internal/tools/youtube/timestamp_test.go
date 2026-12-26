@@ -227,3 +227,35 @@ func TestReadVTTDecodesCharacterReferences(t *testing.T) {
 		t.Errorf("readAndFormatVTTWithTimestamps = %q, want %q", timed, want)
 	}
 }
+
+// A line that comes back later is real speech. Only the copy that rolling captions
+// repeat in the next cues is a duplicate, as in the output with timestamps.
+func TestReadAndCleanVTTFileKeepsLaterRepeats(t *testing.T) {
+	vtt := `WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+Are you ready?
+
+00:00:03.000 --> 00:00:04.000
+Are you ready?
+Yes.
+
+00:01:00.000 --> 00:01:02.000
+And the next one?
+
+00:01:02.000 --> 00:01:04.000
+Yes.
+`
+	path := filepath.Join(t.TempDir(), "video.en.vtt")
+	if err := os.WriteFile(path, []byte(vtt), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := (&YouTube{}).readAndCleanVTTFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Are you ready? Yes. And the next one? Yes."; got != want {
+		t.Errorf("transcript = %q, want %q", got, want)
+	}
+}

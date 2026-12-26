@@ -468,6 +468,8 @@ For Anubis Router, create an API key at <https://anubisrouter.com/console/keys>,
 
 For Ainestra Cloud, create an API key at <https://ainestracloud.com/>, set `AINESTRA_CLOUD_API_KEY`, and select Ainestra Cloud in `fabric --setup`. The base URL is `https://api.ainestracloud.com/v1`, and listed models follow the active API key's group (including `<route_slug>/<model>` IDs for multi-group keys).
 
+For GMI Cloud, create an API key at <https://console.gmicloud.ai/> (Settings → API Keys), then set `GMI_CLOUD_API_KEY` or enter the key in `fabric --setup`. Fabric does not read `GMI_API_KEY`, the name used in GMI Cloud's own examples. The base URL is `https://api.gmi-serving.com/v1`; for example, `fabric -V "GMI Cloud" -m deepseek-ai/DeepSeek-V4-Pro -p summarize`.
+
 ### Per-Pattern Model Mapping
 
  You can configure specific models for individual patterns using environment variables

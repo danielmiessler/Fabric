@@ -345,7 +345,6 @@ func (o *Chatter) BuildSession(
 		if systemMessage != "" {
 			session.Append(&chat.ChatCompletionMessage{Role: chat.ChatMessageRoleSystem, Content: systemMessage})
 		}
-		session.Append(msg)
 	} else {
 		// Raw mode, a pattern that contains the input, or no input:
 		// send all of the text in one user message.
@@ -353,17 +352,17 @@ func (o *Chatter) BuildSession(
 		if !inputUsed {
 			text = joinPromptSections(systemMessage, msg.Content)
 		}
-		merged := &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text}
-		if len(msg.MultiContent) > 0 {
-			// Attachments: the text goes first, then the parts from the request.
-			merged.Content = ""
-			if text != "" {
-				merged.MultiContent = []chat.ChatMessagePart{{Type: chat.ChatMessagePartTypeText, Text: text}}
-			}
-			merged.MultiContent = append(merged.MultiContent, msg.MultiContent...)
-		}
-		session.Append(merged)
+		msg = &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text, MultiContent: msg.MultiContent}
 	}
+	if len(msg.MultiContent) > 0 && msg.Content != "" {
+		// Attachments: a message cannot have Content and parts, so the text becomes the first part.
+		withText := *msg
+		withText.MultiContent = append(
+			[]chat.ChatMessagePart{{Type: chat.ChatMessagePartTypeText, Text: msg.Content}}, msg.MultiContent...)
+		withText.Content = ""
+		msg = &withText
+	}
+	session.Append(msg)
 
 	if session.IsEmpty() {
 		session = nil

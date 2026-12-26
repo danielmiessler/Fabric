@@ -78,3 +78,77 @@ func TestGrabTranscriptReturnsEveryErrorWhenAllSourcesFail(t *testing.T) {
 		t.Fatalf("expected a message naming yt-dlp, got %q", log.String())
 	}
 }
+
+const suprsonicTestBody = `{"success":true,"data":{"captions":{"language":"en","lines":[` +
+	`{"start":1.36,"end":3.04,"text":"We're no strangers to love"},{"start":18.64,"end":21.88,"text":"You know the rules"}]}}}`
+
+// setSuprsonic sets the Suprsonic key of yt and sends its Suprsonic requests to handler.
+func setSuprsonic(t *testing.T, yt *YouTube, handler http.HandlerFunc) {
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	yt.Suprsonic.ApiKey.Value = "secret"
+	yt.Suprsonic.BaseURL = server.URL
+}
+
+func TestGrabTranscriptUsesSuprsonicWhenOnlyItsKeyIsSet(t *testing.T) {
+	yt := NewYouTube()
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(suprsonicTestBody)) })
+	installFakeYtDlp(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "We're no strangers to love You know the rules" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+	got, err = yt.GrabTranscriptWithTimestampsWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "[00:00:01] We're no strangers to love\n[00:00:18] You know the rules" {
+		t.Fatalf("unexpected timestamped transcript %q, error %v", got, err)
+	}
+}
+
+func TestTranscriptFetchGoesBeforeSuprsonic(t *testing.T) {
+	yt := NewYouTube()
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(transcriptFetchTestBody)) })
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("Suprsonic was called although TranscriptFetch answered")
+	})
+
+	if _, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", ""); err != nil {
+		t.Fatalf("GrabTranscriptWithArgs returned error: %v", err)
+	}
+}
+
+func TestSuprsonicAnswersWhenTheSourcesBeforeItFail(t *testing.T) {
+	yt := newTaplineYouTube(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusPaymentRequired) })
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(suprsonicTestBody)) })
+	installFakeYtDlp(t)
+	log := captureLog(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "We're no strangers to love You know the rules" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+	if !strings.Contains(log.String(), "TranscriptFetch transcript failed, falling back to Suprsonic") {
+		t.Fatalf("expected a message naming both sources, got %q", log.String())
+	}
+}
+
+func TestASuprsonicErrorIsReturnedWithTheYtDlpError(t *testing.T) {
+	yt := NewYouTube()
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	t.Setenv("PATH", t.TempDir())
+	log := captureLog(t)
+
+	_, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"Suprsonic: ", "401", "yt-dlp"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("expected %q in the error, got %v", want, err)
+		}
+	}
+	if !strings.Contains(log.String(), "Suprsonic transcript failed, falling back to yt-dlp") {
+		t.Fatalf("expected a message naming yt-dlp, got %q", log.String())
+	}
+}

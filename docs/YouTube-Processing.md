@@ -44,6 +44,15 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
 
   Remove the key to turn TranscriptFetch off.
 
+- **Suprsonic API Key** (optional): Gets transcripts over HTTPS, with no yt-dlp. Comments, metadata and playlists do not use it. [Get a key](https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup), then set it in `fabric --setup` (Suprsonic) or as `SUPRSONIC_API_KEY`. With the key set:
+  - Fabric asks Suprsonic before yt-dlp. If it fails, Fabric prints the error and uses yt-dlp as before. If a Tapline or TranscriptFetch key is set too, those go first, in that order.
+  - A new key comes with 25 free credits, and each transcript spends one. A failed request and a video with no captions are free. A request for a language that the video does not have spends one credit when it has captions in other languages, and Fabric then asks for the language spoken in the video. See the [plans](https://suprsonic.ai/plans).
+  - `--yt-dlp-args` has no effect on the transcript, and the transcript can be in a different language from `-g`, as with Tapline.
+
+  On a `fabric --serve` server with a Suprsonic key, every REST client can spend its credits. Set a server API key with `--api-key`.
+
+  Remove the key to turn Suprsonic off.
+
 ## Basic Usage
 
 ### Extract Transcript

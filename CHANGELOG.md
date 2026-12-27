@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.671 (2026-12-27)
+
+### PR [#2503](https://github.com/danielmiessler/Fabric/pull/2503) by [tiepviet](https://github.com/tiepviet): fix(core): apply variables and {{input}} to the input text when there is an attachment
+
+- Fix: with `--attachment`, apply `--input-has-vars` and the `{{input}}` of a pattern to the input text, as without an attachment
+
 ## v1.4.670 (2026-12-27)
 
 ### PR [#2502](https://github.com/danielmiessler/Fabric/pull/2502) by [ksylvan](https://github.com/ksylvan): ci: run the race tests in a parallel job and keep the OpenAI test local

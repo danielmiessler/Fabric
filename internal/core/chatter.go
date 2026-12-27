@@ -234,13 +234,17 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		if parseErr != nil {
 			// The error can contain a path or an operation from the model.
 			fmt.Printf("%s\n", domain.SanitizeTerminalOutput(fmt.Sprintf(i18n.T("chatter_warning_parse_file_changes_failed"), parseErr)))
+			// Keep the full reply, so that the changes that were not applied are not lost.
+			summary = message
 		} else if len(fileChanges) > 0 {
 			projectRoot, err := os.Getwd()
 			if err != nil {
 				fmt.Printf("%s\n", fmt.Sprintf(i18n.T("chatter_warning_get_current_directory_failed"), err))
+				summary = message
 			} else {
 				if applyErr := domain.ApplyFileChanges(projectRoot, fileChanges); applyErr != nil {
 					fmt.Printf("%s\n", fmt.Sprintf(i18n.T("chatter_warning_apply_file_changes_failed"), applyErr))
+					summary = message
 				} else {
 					fmt.Println(i18n.T("chatter_info_file_changes_applied_successfully"))
 					fmt.Printf("%s\n\n", i18n.T("chatter_help_review_changes_with_git_diff"))

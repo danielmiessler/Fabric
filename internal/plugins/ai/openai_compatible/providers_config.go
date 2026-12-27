@@ -789,6 +789,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://vuto.ai/v2",
 		ImplementsResponses: false,
 	},
+	"Wafer": {
+		Name:                "Wafer",
+		BaseURL:             "https://pass.wafer.ai/v1",
+		ImplementsResponses: false,
+	},
 	"WebWright": {
 		Name:                "WebWright",
 		BaseURL:             "https://webwright.ai/v1",

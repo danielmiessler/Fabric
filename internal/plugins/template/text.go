@@ -3,6 +3,7 @@ package template
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -12,21 +13,57 @@ import (
 // TextPlugin provides string manipulation operations
 type TextPlugin struct{}
 
-// toTitle lowercases s, then uppercases each rune that starts the string or follows a non-letter.
-// Such a rune stays lowercase when a space follows it.
+// contractionEndings are the word parts that stay lowercase after an apostrophe,
+// as in "don't" and "it's". Other parts are capitalized, as in "O'Reilly".
+var contractionEndings = []string{"d", "ll", "m", "re", "s", "t", "ve"}
+
+// numberEndings are the word parts that stay lowercase after a digit, as in "1st"
+// and "1970s". Other parts are capitalized, as in "3D".
+var numberEndings = []string{"nd", "rd", "s", "st", "th"}
+
+// toTitle lowercases s, then uppercases the first rune of each word.
 func toTitle(s string) string {
-	lower := strings.ToLower(s)
-	runes := []rune(lower)
+	runes := []rune(strings.ToLower(s))
 
 	for i := range runes {
-		if i == 0 || !unicode.IsLetter(runes[i-1]) {
-			if i == len(runes)-1 || !unicode.IsSpace(runes[i+1]) {
-				runes[i] = unicode.ToUpper(runes[i])
-			}
+		if startsTitleWord(runes, i) {
+			runes[i] = unicode.ToUpper(runes[i])
 		}
 	}
 
 	return string(runes)
+}
+
+// startsTitleWord reports whether toTitle must capitalize the rune at index i.
+func startsTitleWord(runes []rune, i int) bool {
+	if i == 0 {
+		return true
+	}
+
+	prev := runes[i-1]
+	if isWordRune(prev) {
+		return false
+	}
+
+	end := i
+	for end < len(runes) && isWordRune(runes[end]) {
+		end++
+	}
+	part := string(runes[i:end])
+
+	switch {
+	case unicode.IsDigit(prev):
+		return !slices.Contains(numberEndings, part)
+	case (prev == '\'' || prev == '’') && i > 1 && (isWordRune(runes[i-2]) || unicode.IsDigit(runes[i-2])):
+		return !slices.Contains(contractionEndings, part)
+	default:
+		return true
+	}
+}
+
+// isWordRune reports whether r is a letter or a mark that combines with a letter.
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsMark(r)
 }
 
 // Apply executes the requested text operation on the provided value

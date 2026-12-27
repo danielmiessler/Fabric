@@ -144,6 +144,7 @@ func hangingClient(t *testing.T) *Client {
 }
 
 func TestSendStreamHonorsContextCancellation(t *testing.T) {
+	t.Parallel()
 	client := hangingClient(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
@@ -163,6 +164,7 @@ func TestSendStreamHonorsContextCancellation(t *testing.T) {
 }
 
 func TestListModelsHonorsContextCancellation(t *testing.T) {
+	t.Parallel()
 	client := hangingClient(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)

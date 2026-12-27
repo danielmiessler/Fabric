@@ -3,15 +3,22 @@ package openai
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/openai/openai-go/v3/responses"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestShouldUseImageGeneration(t *testing.T) {
@@ -519,11 +526,8 @@ func TestCheckImageGenerationCompatibility(t *testing.T) {
 }
 
 func TestSendResponses_WithWarningIntegration(t *testing.T) {
-	client := NewClient()
-	client.ApiKey.Value = "test-api-key"
-	client.ApiBaseURL.Value = "https://api.openai.com/v1"
-	client.ImplementsResponses = true
-	client.Configure()
+	const replyText = "Here is the reply"
+	imageBytes := []byte("fake png data")
 
 	tests := []struct {
 		name          string
@@ -559,27 +563,63 @@ func TestSendResponses_WithWarningIntegration(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			oldStderr := os.Stderr
-			r, w, _ := os.Pipe()
-			os.Stderr = w
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Equal(t, "/responses", r.URL.Path)
 
-			opts := &domain.ChatOptions{
-				Model:     tt.model,
-				ImageFile: tt.imageFile,
+				var body struct {
+					Model string `json:"model"`
+					Tools []struct {
+						Type string `json:"type"`
+					} `json:"tools"`
+				}
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				assert.Equal(t, tt.model, body.Model)
+
+				output := `{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"` + replyText + `","annotations":[]}]}`
+				if tt.imageFile == "" {
+					assert.Empty(t, body.Tools)
+				} else {
+					if assert.Len(t, body.Tools, 1) {
+						assert.Equal(t, ImageGenerationToolType, body.Tools[0].Type)
+					}
+					output = `{"type":"image_generation_call","id":"ig_1","status":"completed","result":"` + base64.StdEncoding.EncodeToString(imageBytes) + `"},` + output
+				}
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"id":"resp_1","object":"response","status":"completed","model":%q,"output":[%s]}`, tt.model, output)
+			}))
+			t.Cleanup(server.Close)
+			client := newConfiguredOpenAITestClient(t, server.URL, true)
+
+			opts := &domain.ChatOptions{Model: tt.model}
+			if tt.imageFile != "" {
+				opts.ImageFile = filepath.Join(t.TempDir(), tt.imageFile)
 			}
 
 			msgs := []*chat.ChatCompletionMessage{
 				{Role: "user", Content: "Generate an image"},
 			}
 
-			_, err := client.sendResponses(context.TODO(), msgs, opts)
+			oldStderr := os.Stderr
+			r, w, err := os.Pipe()
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				os.Stderr = oldStderr
+				w.Close()
+				r.Close()
+			})
+			os.Stderr = w
+
+			ret, err := client.sendResponses(context.TODO(), msgs, opts)
 
 			w.Close()
-			var buf bytes.Buffer
-			buf.ReadFrom(r)
-			warningOutput := buf.String()
-
 			os.Stderr = oldStderr
+			var buf bytes.Buffer
+			_, readErr := buf.ReadFrom(r)
+			require.NoError(t, readErr)
+			warningOutput := buf.String()
 
 			if tt.expectWarning {
 				assert.NotEmpty(t, warningOutput, "Expected warning output")
@@ -589,14 +629,19 @@ func TestSendResponses_WithWarningIntegration(t *testing.T) {
 			}
 
 			if tt.expectError {
-				assert.Error(t, err, "Expected error for unsupported model with image")
+				assert.Zero(t, requests.Load(), "An unsupported model must not send a request")
+				require.Error(t, err, "Expected error for unsupported model with image")
 				assert.Contains(t, err.Error(), tt.expectedError)
-			} else {
-				// The call fails without a real API key. Only the image validation error is wrong here.
-				if err != nil {
-					assert.NotContains(t, err.Error(), "does not support image generation",
-						"Should not get image generation error for supported cases")
-				}
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, replyText, ret)
+			assert.EqualValues(t, 1, requests.Load())
+			if tt.imageFile != "" {
+				saved, err := os.ReadFile(opts.ImageFile)
+				require.NoError(t, err)
+				assert.Equal(t, imageBytes, saved)
 			}
 		})
 	}

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.672 (2026-12-27)
+
+### PR [#2505](https://github.com/danielmiessler/Fabric/pull/2505) by [avirenusurya](https://github.com/avirenusurya): fix(core): keep file changes in the reply when they are not applied
+
+- Fix(core): keep file changes in the reply when they are not applied
+- Show the full reply of `create_coding_feature` when Fabric cannot parse or write its file changes. Before, the changes were removed from the output, the output file and the session, and only a warning was left.
+
 ## v1.4.671 (2026-12-27)
 
 ### PR [#2503](https://github.com/danielmiessler/Fabric/pull/2503) by [tiepviet](https://github.com/tiepviet): fix(core): apply variables and {{input}} to the input text when there is an attachment

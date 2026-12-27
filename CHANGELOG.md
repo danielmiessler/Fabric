@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.673 (2026-12-27)
+
+### PR [#2504](https://github.com/danielmiessler/Fabric/pull/2504) by [boonyongyang](https://github.com/boonyongyang): fix(youtube): keep caption lines that start with NOTE, STYLE, Kind: or Language:
+
+- Keep YouTube caption lines that start with `NOTE`, `STYLE`, `Kind:` or `Language:` in transcripts, with and without timestamps.
+
 ## v1.4.672 (2026-12-27)
 
 ### PR [#2505](https://github.com/danielmiessler/Fabric/pull/2505) by [avirenusurya](https://github.com/avirenusurya): fix(core): keep file changes in the reply when they are not applied

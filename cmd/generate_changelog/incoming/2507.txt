@@ -1,0 +1,3 @@
+### PR [#2507](https://github.com/danielmiessler/Fabric/pull/2507) by [sunsiyuan](https://github.com/sunsiyuan): feat(providers): add HaryAI as an OpenAI-compatible provider
+
+- Added HaryAI as an OpenAI-compatible provider.

@@ -468,15 +468,10 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 
 	var message *chat.ChatCompletionMessage
 	if len(o.Attachments) > 0 {
+		// BuildSession applies variables and {{input}} to Content, then moves it into the parts.
 		message = &chat.ChatCompletionMessage{
-			Role: chat.ChatMessageRoleUser,
-		}
-
-		if o.Message != "" {
-			message.MultiContent = append(message.MultiContent, chat.ChatMessagePart{
-				Type: chat.ChatMessagePartTypeText,
-				Text: strings.TrimSpace(o.Message),
-			})
+			Role:    chat.ChatMessageRoleUser,
+			Content: strings.TrimSpace(o.Message),
 		}
 
 		for _, attachmentValue := range o.Attachments {

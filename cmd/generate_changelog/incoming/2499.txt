@@ -1,3 +1,0 @@
-### PR [#2499](https://github.com/danielmiessler/Fabric/pull/2499) by [Unwin41](https://github.com/Unwin41): fix(template): do not capitalize contraction endings in text:title
-
-- Fix: `{{plugin:text:title:...}}` gives "Don't" and "1st" instead of "Don'T" and "1St", and capitalizes single-letter words

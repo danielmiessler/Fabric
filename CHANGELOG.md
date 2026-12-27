@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.4.669 (2026-12-27)
+
+### PR [#2499](https://github.com/danielmiessler/Fabric/pull/2499) by [Unwin41](https://github.com/Unwin41): fix(template): do not capitalize contraction endings in text:title
+
+- Fix: `{{plugin:text:title:...}}` gives "Don't" and "1st" instead of "Don'T" and "1St", and capitalizes single-letter words
+
+### Direct commits
+
+- Docs: update README navigation and simplify AI provider setup instructions
+
+- Rename the upgrading section link to include replacement
+
+- Add web search and prompt export navigation links
+- Remove Anubis Router and Ainestra Cloud setup instructions
+
+- Standardize Markdown formatting for the web search table
+- Docs: update README to highlight 71 new AI providers in v1.4.668
+
+- Update the AI provider count from 68 to 71
+- Highlight DropRouter, Ainestra Cloud, and Voight as new providers
+
+- Update the provider release reference to v1.4.668
+- Reorder recent major features to prioritize the latest release
+
 ## v1.4.668 (2026-12-26)
 
 ### PR [#2498](https://github.com/danielmiessler/Fabric/pull/2498) by [Seenfinity](https://github.com/Seenfinity): feat(providers): add Voight as an OpenAI-compatible provider

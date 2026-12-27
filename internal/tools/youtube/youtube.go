@@ -346,15 +346,23 @@ func (o *YouTube) readVTTFile(filename string, withTimestamps bool) (ret string,
 	// content, such as a chorus.
 	seenSegments := make(map[string]string)
 
+	// The header, NOTE and STYLE are never inside a cue. A cue starts at its timing
+	// line and ends at an empty line. A line with only a space does not end it.
+	inCue := false
+
 	for i, line := range lines {
+		if strings.TrimSuffix(line, "\r") == "" {
+			inCue = false
+		}
 		line = strings.TrimSpace(line)
 		if line == "" || line == "WEBVTT" ||
-			strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
-			strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:") ||
+			!inCue && (strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
+				strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:")) ||
 			isCueIdentifier(lines, i) {
 			continue
 		}
 		if strings.Contains(line, "-->") {
+			inCue = true
 			start, _, _ := strings.Cut(line, " --> ")
 			currentTimestamp = formatVTTTimestamp(start)
 			continue

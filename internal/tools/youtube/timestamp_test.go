@@ -202,6 +202,41 @@ func TestReadVTTKeepsNumericCaptionText(t *testing.T) {
 	}
 }
 
+func TestReadVTTKeepsCaptionTextThatLooksLikeMetadata(t *testing.T) {
+	vtt := "WEBVTT\nKind: captions\nLanguage: en\n\nSTYLE\n\nNOTE before the first cue\n\n" +
+		"00:00:01.000 --> 00:00:03.000\nNOTES FROM THE LAST CLASS\n\nNOTE between two cues\n\n" +
+		"00:00:03.000 --> 00:00:05.000\n \nSTYLE matters\nKind: of\n\n" +
+		"00:00:05.000 --> 00:00:07.000\nLanguage: English\n"
+	wantPlain := "NOTES FROM THE LAST CLASS STYLE matters Kind: of Language: English"
+	wantTimed := "[00:00:01] NOTES FROM THE LAST CLASS\n[00:00:03] STYLE matters\n[00:00:03] Kind: of\n[00:00:05] Language: English"
+	yt := &YouTube{}
+
+	for name, content := range map[string]string{"LF": vtt, "CRLF": strings.ReplaceAll(vtt, "\n", "\r\n")} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "video.en.vtt")
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			plain, err := yt.readAndCleanVTTFile(path)
+			if err != nil {
+				t.Errorf("readAndCleanVTTFile: %v", err)
+			}
+			if plain != wantPlain {
+				t.Errorf("readAndCleanVTTFile = %q, want %q", plain, wantPlain)
+			}
+
+			timed, err := yt.readAndFormatVTTWithTimestamps(path)
+			if err != nil {
+				t.Errorf("readAndFormatVTTWithTimestamps: %v", err)
+			}
+			if timed != wantTimed {
+				t.Errorf("readAndFormatVTTWithTimestamps = %q, want %q", timed, wantTimed)
+			}
+		})
+	}
+}
+
 func TestReadVTTDecodesCharacterReferences(t *testing.T) {
 	vtt := "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n&gt;&gt; All<00:00:01.120><c> right.</c>\n\n" +
 		"00:00:03.000 --> 00:00:05.000\n&nbsp;\nQ&amp;A about &lt;b&gt;&nbsp;tags\n"

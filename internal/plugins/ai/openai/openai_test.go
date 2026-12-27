@@ -249,6 +249,28 @@ func TestBuildResponseParams_GrokAI_WithoutSearch(t *testing.T) {
 	assert.Nil(t, params.Tools, "Expected no tools when search is disabled")
 }
 
+func TestSendResponsesReturnsErrorWhenResponseFails(t *testing.T) {
+	for name, output := range map[string]string{
+		"before any text": `[]`,
+		"after some text": `[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Hel"}]}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"object":"response","status":"failed","output":%s,"error":{"code":"server_error","message":"Generation failed."}}`, output)
+			}))
+			defer server.Close()
+
+			client := newConfiguredOpenAITestClient(t, server.URL, true)
+			text, err := client.Send(context.Background(),
+				[]*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "Hello"}},
+				&domain.ChatOptions{Model: "gpt-5.6-terra"})
+			assert.Empty(t, text)
+			require.EqualError(t, err, "response failed: Generation failed. (server_error)")
+		})
+	}
+}
+
 func TestProviderErrorMessageIsPreserved(t *testing.T) {
 	const providerMessage = "The model 'gpt-nope' does not exist"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.670 (2026-12-27)
+
+### PR [#2502](https://github.com/danielmiessler/Fabric/pull/2502) by [ksylvan](https://github.com/ksylvan): ci: run the race tests in a parallel job and keep the OpenAI test local
+
+- CI: the `Go Build` workflow runs the race tests in their own job, in parallel with the other Go tests. The `Run tests` check fails if the Go, race or formatting job does not succeed.
+- The race job also hashes `go.sum` into its cache key, so that each Go job saves its own cache.
+- Replaced the real OpenAI requests in the image warning test with a local server. The test now checks the request, the returned text and the saved image.
+- Ran eight independent tests in parallel in the `fsdb`, `bedrock`, `lmstudio` and `githelper` packages. Refs #2483.
+
 ## v1.4.669 (2026-12-27)
 
 ### PR [#2499](https://github.com/danielmiessler/Fabric/pull/2499) by [Unwin41](https://github.com/Unwin41): fix(template): do not capitalize contraction endings in text:title

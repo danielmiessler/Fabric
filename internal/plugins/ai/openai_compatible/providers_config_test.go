@@ -206,6 +206,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Wafer",
+			provider: "Wafer",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Cheaper Inference",
 			provider: "Cheaper Inference",
 			exists:   true,

@@ -375,6 +375,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Venice AI
 - Voight
 - Vuto
+- Wafer
 - Wiro
 - WorldRouter
 - Xindu (واجهة Responses، اختر نموذجًا متاحًا لمجموعة مفتاحك)

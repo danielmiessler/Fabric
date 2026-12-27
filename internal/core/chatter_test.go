@@ -827,6 +827,62 @@ func TestChatter_Send_DryRunAppliesNoFileChanges(t *testing.T) {
 	}
 }
 
+// TestChatter_Send_KeepsFileChangesThatWereNotApplied checks that a reply loses
+// its file changes only when Fabric wrote them to disk.
+func TestChatter_Send_KeepsFileChangesThatWereNotApplied(t *testing.T) {
+	tests := []struct {
+		name    string
+		changes string
+		applied bool
+	}{
+		{"applied", `[{"operation": "create", "path": "main.c", "content": "int main;"}]`, true},
+		{"invalid JSON", `[{"operation": "create", "path": "main.c", "content": "puts("hi");"}]`, false},
+		{"absolute path", `[{"operation": "create", "path": "/src/main.c", "content": "int main;"}]`, false},
+		{"path in .git", `[{"operation": "create", "path": ".git/main.c", "content": "int main;"}]`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := fsdb.NewDb(t.TempDir())
+			patternDir := filepath.Join(db.Patterns.Dir, "create_coding_feature")
+			if err := os.MkdirAll(patternDir, 0o755); err != nil {
+				t.Fatalf("mkdir: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(patternDir, "system.md"), []byte("Add a feature."), 0o644); err != nil {
+				t.Fatalf("write pattern: %v", err)
+			}
+			t.Chdir(t.TempDir())
+
+			summary := "Adds a C program.\n"
+			reply := summary + domain.FileChangesMarker + "\n" + tt.changes
+			chatter := &Chatter{db: db, model: "test-model", vendor: &mockVendor{
+				sendFunc: func(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+					return reply, nil
+				},
+			}}
+			request := &domain.ChatRequest{
+				PatternName: "create_coding_feature",
+				Message:     &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "add a feature"},
+			}
+
+			var session *fsdb.Session
+			var err error
+			captureStdout(t, func() {
+				session, err = chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model"})
+			})
+			if err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			want := reply
+			if tt.applied {
+				want = summary
+			}
+			if got := session.GetLastMessage().Content; got != want {
+				t.Errorf("reply = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // A streamed reply goes to the terminal with no OSC 52 sequence, and the
 // session keeps the full text.
 func TestChatter_Send_StreamingSanitizesTerminalOutput(t *testing.T) {

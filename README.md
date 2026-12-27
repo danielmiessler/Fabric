@@ -160,7 +160,7 @@ Keep in mind that many of these were recorded when Fabric was Python-based, so r
     - [Add aliases for all patterns](#add-aliases-for-all-patterns)
       - [Save your files in markdown using aliases](#save-your-files-in-markdown-using-aliases)
     - [Migration](#migration)
-    - [Upgrading](#upgrading)
+    - [Upgrading/Replacing](#upgradingreplacing)
     - [Shell Completions](#shell-completions)
       - [Quick install (no clone required)](#quick-install-no-clone-required)
       - [Zsh Completion](#zsh-completion)
@@ -168,7 +168,9 @@ Keep in mind that many of these were recorded when Fabric was Python-based, so r
       - [Fish Completion](#fish-completion)
   - [Usage](#usage)
     - [Debug Levels](#debug-levels)
+    - [Optional web search](#optional-web-search)
     - [Dry Run Mode](#dry-run-mode)
+    - [Prompt Export](#prompt-export)
     - [Extensions](#extensions)
   - [REST API Server](#rest-api-server)
     - [Ollama Compatibility Mode](#ollama-compatibility-mode)
@@ -463,10 +465,6 @@ Fabric supports a wide range of AI providers:
 - Z AI
 
 Run `fabric --setup` to configure your preferred provider(s), or use `fabric --listvendors` to see all available vendors.
-
-For Anubis Router, create an API key at <https://anubisrouter.com/console/keys>, set `ANUBIS_ROUTER_API_KEY`, and select Anubis Router in `fabric --setup`. The base URL is `https://api.anubisrouter.com/v1`, and model names use the `provider/model` format (for example, `anthropic/claude-sonnet-5.5`).
-
-For Ainestra Cloud, create an API key at <https://ainestracloud.com/>, set `AINESTRA_CLOUD_API_KEY`, and select Ainestra Cloud in `fabric --setup`. The base URL is `https://api.ainestracloud.com/v1`, and listed models follow the active API key's group (including `<route_slug>/<model>` IDs for multi-group keys).
 
 ### Per-Pattern Model Mapping
 
@@ -895,7 +893,7 @@ fabric --keenable_search "golang generics tutorial" -p summarize
 ```
 
 | Flag | Provider | Key | Environment variable | Notes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `--serply_search` | [Serply](https://serply.io/docs) | Required | `SERPLY_API_KEY` | Google results: titles, URLs and snippets |
 | `--firecrawl_search` | [Firecrawl](https://docs.firecrawl.dev/features/search?utm_source=fabric&utm_medium=integration) | Required | `FIRECRAWL_API_KEY` | Full pages as Markdown. [Get a key](https://www.firecrawl.dev/signin?utm_source=fabric&utm_medium=integration) |
 | `--parallel_search` | [Parallel](https://docs.parallel.ai/integrations/mcp/quickstart) | Optional | `PARALLEL_API_KEY` | Source URLs and excerpts. Anonymous use needs no key. A key bills your Parallel account |

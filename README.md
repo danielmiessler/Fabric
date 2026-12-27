@@ -410,6 +410,7 @@ Fabric supports a wide range of AI providers:
 - GrokAI
 - Groq
 - Guts Verse
+- HaryAI
 - Hopscotch
 - Hostinger Router
 - Impact Relay

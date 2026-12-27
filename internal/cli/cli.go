@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -76,6 +77,13 @@ func Cli(version string) (err error) {
 	if currentFlags.PrintPrompt {
 		if err = validatePromptExportFlags(currentFlags); err != nil {
 			return
+		}
+	}
+
+	// CreateOutputFile refuses an existing file, so check before any download or model call.
+	if currentFlags.Output != "" {
+		if _, statErr := os.Lstat(currentFlags.Output); statErr == nil {
+			return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), currentFlags.Output)
 		}
 	}
 

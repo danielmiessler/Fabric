@@ -27,8 +27,8 @@ jobs:
       - name: Verify actions.lock
         uses: github/gh-actions-lock@verify/v0.5.1
 
-      # The release workflow does not build race objects. Hash this file into the
-      # cache key, so that a release cannot save its cache under the same key.
+      # The release workflow hashes only go.mod. Hash this file too, so that a
+      # release cannot save its cache under the key of this job.
       - name: Set up Go
         id: setup-go
         uses: actions/setup-go@v6.5.0
@@ -38,8 +38,8 @@ jobs:
             go.mod
             .github/workflows/ci.yml
 
-      # The go command deletes cache entries that are unused for 5 days. Without
-      # this step, the first go test deletes the race objects from an old cache.
+      # The go command deletes cache entries that are unused for 5 days. This step
+      # keeps the entries that this job restores from an old cache.
       - name: Keep restored build cache entries
         if: steps.setup-go.outputs.cache-hit == 'true'
         run: find "$(go env GOCACHE)" -type f -exec touch {} +
@@ -47,12 +47,43 @@ jobs:
       - name: Run tests
         run: go test -v ./...
 
-      - name: Run race tests
-        run: go test -race ./internal/plugins/... ./internal/server/... ./internal/core/...
-
       - name: Check for modernization opportunities
         run: |
           go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest ./...
+
+  test-race:
+    name: Run race tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+
+      # This job also hashes go.sum, so that it does not share a cache key with
+      # test-go. Each job saves its own cache.
+      - name: Set up Go
+        id: setup-go
+        uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: ./go.mod
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            .github/workflows/ci.yml
+
+      # See the same step in test-go.
+      - name: Keep restored build cache entries
+        if: steps.setup-go.outputs.cache-hit == 'true'
+        run: find "$(go env GOCACHE)" -type f -exec touch {} +
+
+      - name: Run race tests
+        run: go test -race ./internal/plugins/... ./internal/server/... ./internal/core/...
 
   formatting:
     name: Check formatting
@@ -79,12 +110,12 @@ jobs:
   test:
     name: Run tests
     if: always()
-    needs: [test-go, formatting]
+    needs: [test-go, test-race, formatting]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Fail if a needed job did not succeed
-        if: needs.test-go.result != 'success' || needs.formatting.result != 'success'
+        if: needs.test-go.result != 'success' || needs.test-race.result != 'success' || needs.formatting.result != 'success'
         run: exit 1
 
   test-windows:

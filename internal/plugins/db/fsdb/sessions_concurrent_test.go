@@ -14,6 +14,7 @@ import (
 // core.Chatter.Send: Lock, Get, Append, SaveSession, unlock. All messages
 // must stay in the file.
 func TestSessions_ConcurrentAppendKeepsAllMessages(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	sessions := &SessionsEntity{
 		StorageEntity: &StorageEntity{Dir: dir, FileExtension: ".json"},
@@ -64,6 +65,7 @@ func TestSessions_ConcurrentAppendKeepsAllMessages(t *testing.T) {
 // TestSessions_WritesWaitForLock checks that Save, Delete and Rename wait
 // for the session lock, and that an invalid name adds no lock.
 func TestSessions_WritesWaitForLock(t *testing.T) {
+	t.Parallel()
 	sessions := &SessionsEntity{
 		StorageEntity: &StorageEntity{Dir: t.TempDir(), FileExtension: ".json"},
 	}

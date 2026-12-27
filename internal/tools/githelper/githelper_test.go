@@ -81,6 +81,7 @@ func makeRepo(t *testing.T) string {
 // TestFetchFilesFromRepo checks the go-git path. It also checks that
 // FetchFilesFromRepo adds the "/" to PathPrefix and obeys SingleDirectory.
 func TestFetchFilesFromRepo(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
@@ -113,6 +114,7 @@ func TestFetchFilesFromRepo(t *testing.T) {
 // does not run as an option. It also checks that a good clone copies the
 // regular files and skips a symlink.
 func TestFetchFilesViaGitCLI(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}

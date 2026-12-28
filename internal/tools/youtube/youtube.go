@@ -44,6 +44,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/suprsonic"
 	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/kballard/go-shellquote"
 
 	"google.golang.org/api/option"
@@ -240,6 +241,20 @@ func detectError(ytOutput io.Reader) error {
 	return nil
 }
 
+// ytDlpFailure returns the last error line of the yt-dlp output, for example
+// "ERROR: [youtube] ID: Private video" or "yt-dlp: error: no such option: --x".
+// Without such a line, it returns the text of runErr.
+func ytDlpFailure(ytOutput []byte, runErr error) string {
+	failure := runErr.Error()
+	for line := range strings.Lines(string(ytOutput)) {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "ERROR:") || strings.Contains(line, ": error: ") {
+			failure = line
+		}
+	}
+	return failure
+}
+
 // ytDlpLangArgs returns the built-in --sub-langs flag for language. yt-dlp
 // does not replace a repeated --sub-langs flag. It adds the values together.
 // So the function returns nil when the user arguments set the languages.
@@ -296,12 +311,13 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	}
 	langArgs := ytDlpLangArgs(language, userArgs)
 
+	var ytOutput []byte
+	var runErr error
 	for retry := 1; retry >= 0; retry-- {
-		var ytOutput []byte
 		args := slices.Concat(baseArgs, langArgs, userArgs, []string{videoURL})
 		cmd := exec.Command("yt-dlp", args...)
 		debuglog.Debug(debuglog.Trace, "yt-dlp %+v\n", cmd.Args)
-		ytOutput, err = cmd.CombinedOutput()
+		ytOutput, runErr = cmd.CombinedOutput()
 		ytReader := bytes.NewReader(ytOutput)
 		if err = detectError(ytReader); err == nil {
 			break
@@ -314,6 +330,11 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	}
 	vttFiles, err := o.findVTTFilesWithFallback(tempDir, language)
 	if err != nil {
+		// yt-dlp can fail and still write a subtitle file, so its failure
+		// matters only when there is no file.
+		if runErr != nil {
+			err = fmt.Errorf("%w: yt-dlp: %s", err, transcriptutil.Quote(ytDlpFailure(ytOutput, runErr)))
+		}
 		return "", err
 	}
 	return processVTTFileFunc(vttFiles[0])

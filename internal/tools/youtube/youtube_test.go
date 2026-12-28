@@ -247,3 +247,28 @@ printf 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nfrom yt-dlp\n' > "$out"
 		t.Errorf("GrabTranscript() = %q, %v, want %q", got, err, "from yt-dlp")
 	}
 }
+
+// When yt-dlp writes no subtitles, the error must show why yt-dlp failed.
+func TestGrabTranscriptShowsYtDlpFailure(t *testing.T) {
+	tests := []struct {
+		name, output, exit, want string
+	}{
+		{"video error", "[youtube] abc: Downloading webpage\nERROR: [youtube] abc: Private video", "1", `: yt-dlp: "ERROR: [youtube] abc: Private video"`},
+		{"wrong option", "Usage: yt-dlp [OPTIONS] URL [URL...]\n\nyt-dlp: error: no such option: --nope", "2", `: yt-dlp: "yt-dlp: error: no such option: --nope"`},
+		{"no error line", "Traceback (most recent call last):", "1", `: yt-dlp: "exit status 1"`},
+		{"escape sequence", "ERROR: \033]0;title\007bad", "1", `: yt-dlp: "ERROR: \x1b]0;title\abad"`},
+		{"no subtitles", "[info] abc: There are no subtitles for the requested languages", "0", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			binDir := t.TempDir()
+			writeExecutable(t, binDir, "yt-dlp", "#!/usr/bin/env bash\ncat <<'EOF'\n"+tt.output+"\nEOF\nexit "+tt.exit+"\n")
+			t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			_, err := NewYouTube().GrabTranscript("abc", "en")
+			if want := i18n.T("youtube_no_vtt_files_found") + tt.want; err == nil || err.Error() != want {
+				t.Errorf("GrabTranscript() error = %v, want %q", err, want)
+			}
+		})
+	}
+}

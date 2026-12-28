@@ -170,6 +170,16 @@ func runWorkflow(
 			}
 		}
 
+		// The attachments belong to the input of the run, so only the first step gets them.
+		if i == 0 && len(flags.Attachments) > 0 {
+			if req.Message == nil {
+				req.Message = &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser}
+			}
+			if req.Message.MultiContent, err = flags.attachmentParts(); err != nil {
+				return "", stepErr(err)
+			}
+		}
+
 		// Copy the options so per-step changes do not leak into the next step.
 		opts := *chatOptions
 		opts.Model = model

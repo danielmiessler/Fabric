@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -369,6 +370,42 @@ func TestResolveStepModel(t *testing.T) {
 				t.Errorf("model, vendor = %q, %q, want %q, %q", model, vendor, tc.wantModel, tc.wantVendor)
 			}
 		})
+	}
+}
+
+func TestRunWorkflowAttachments(t *testing.T) {
+	const url = "https://example.com/diagram.png"
+	image := chat.ChatMessagePart{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: url}}
+	text := chat.ChatMessagePart{Type: chat.ChatMessagePartTypeText, Text: "describe"}
+	wf := &Workflow{Steps: []WorkflowStep{{Pattern: "first"}, {Pattern: "second"}}}
+	for _, tc := range []struct {
+		input string
+		want  []chat.ChatMessagePart
+	}{
+		{"describe", []chat.ChatMessagePart{text, image}},
+		{"", []chat.ChatMessagePart{image}},
+	} {
+		vendor := &stepVendor{Client: dryrun.NewClient(), reply: "reply"}
+		registry := newStepRegistry(t, vendor, wf)
+		flags := &Flags{Attachments: []string{url}, Language: "en"}
+		if _, err := runWorkflow(registry, wf, tc.input, flags, &domain.ChatOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if len(vendor.parts) != 2 {
+			t.Fatalf("input %q: got %d model calls, want 2", tc.input, len(vendor.parts))
+		}
+		if !reflect.DeepEqual(vendor.parts[0], tc.want) {
+			t.Errorf("input %q: first step parts = %+v, want %+v", tc.input, vendor.parts[0], tc.want)
+		}
+		if len(vendor.parts[1]) != 0 {
+			t.Errorf("input %q: second step parts = %+v, want none", tc.input, vendor.parts[1])
+		}
+	}
+
+	flags := &Flags{Attachments: []string{filepath.Join(t.TempDir(), "missing.png")}, Language: "en"}
+	vendor := &stepVendor{Client: dryrun.NewClient(), reply: "reply"}
+	if _, err := runWorkflow(newStepRegistry(t, vendor, wf), wf, "describe", flags, &domain.ChatOptions{}); err == nil || len(vendor.inputs) != 0 {
+		t.Errorf("missing attachment: error = %v after %d model calls, want an error before the first call", err, len(vendor.inputs))
 	}
 }
 

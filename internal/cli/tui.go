@@ -2,11 +2,11 @@ package cli
 
 import (
 	"context"
-	"regexp"
-	"strings"
+	"fmt"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/tui"
 )
@@ -14,9 +14,32 @@ import (
 // runTUI starts the terminal UI. Tests replace it, because tui.Run needs a terminal.
 var runTUI = tui.Run
 
-// handleTUI starts the terminal UI when --tui is set.
-// It returns handled = true when the TUI ran and the caller must exit.
-func handleTUI(currentFlags *Flags, registry *core.PluginRegistry) (handled bool, err error) {
+// validateTUIFlags returns an error for a flag that the TUI does not use.
+// Each run shows the reply in the output tab only.
+func validateTUIFlags(flags *Flags) error {
+	unsupported := []struct {
+		set  bool
+		name string
+	}{
+		{flags.Output != "", "--output"},
+		{flags.Copy, "--copy"},
+		{flags.Notification, "--notification"},
+		{flags.Workflow != "", "--workflow"},
+		{flags.PrintPrompt, "--print-prompt"},
+	}
+	for _, f := range unsupported {
+		if f.set {
+			return fmt.Errorf(i18n.T("tui_unsupported_flag"), f.name)
+		}
+	}
+	return nil
+}
+
+// handleTUI starts the terminal UI when --tui is set. The text of
+// --transcribe-file, --readability and the tools (for example -y) is the
+// start input. It returns handled = true when the TUI ran and the caller
+// must exit.
+func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools string) (handled bool, err error) {
 	if !currentFlags.TUI {
 		return false, nil
 	}
@@ -37,14 +60,17 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry) (handled bool
 	}
 
 	flags := *currentFlags
+	if messageTools != "" {
+		flags.AppendMessage(messageTools)
+	}
 	err = runTUI(tui.Config{
 		Patterns: patterns,
 		Models:   tuiModelOptions(models),
-		Pattern:  currentFlags.Pattern,
+		Pattern:  flags.Pattern,
 		Model:    model,
-		Input:    currentFlags.Message,
-		Send: func(ctx context.Context, req tui.Request, onChunk func(string)) error {
-			return sendTUIRequest(ctx, flags, registry, req, onChunk)
+		Input:    flags.Message,
+		Send: func(ctx context.Context, req tui.Request, updates chan domain.StreamUpdate) error {
+			return sendTUIRequest(ctx, flags, registry, req, updates)
 		},
 	})
 	return true, err
@@ -64,77 +90,23 @@ func tuiModelOptions(models *ai.VendorsModels) []tui.ModelOption {
 	return ret
 }
 
-// sendTUIRequest runs one TUI request through the same chatter as a
-// normal CLI run. The other flags of the command line, such as
-// --temperature, --session or -v, apply too. The chatter does not print the
-// reply. It sends each part of the reply to onChunk.
-func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegistry, req tui.Request, onChunk func(string)) (err error) {
+// sendTUIRequest runs one TUI request through the same chatter as a normal
+// CLI run. The other flags of the command line, such as --temperature,
+// --session or -v, apply too. The chatter does not print the reply. It sends
+// the stream updates to updates.
+func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegistry, req tui.Request, updates chan domain.StreamUpdate) error {
 	flags.Pattern = req.Pattern
 	flags.Vendor = req.Vendor
 	flags.Model = req.Model
 	flags.Message = req.Input
-	applyPatternModel(&flags)
+	flags.Stream = true
 
-	var chatter *core.Chatter
-	if chatter, err = registry.GetChatter(flags.Model, flags.ModelContextLength, flags.Vendor, true, flags.DryRun); err != nil {
-		return
+	chatter, chatReq, opts, err := prepareChat(&flags, registry, "fabric --tui")
+	if err != nil {
+		return err
 	}
-
-	var chatReq *domain.ChatRequest
-	if chatReq, err = flags.BuildChatRequest("fabric --tui"); err != nil {
-		return
-	}
-	if chatReq.Language == "" {
-		chatReq.Language = registry.Language.DefaultLanguage.Value
-	}
-
-	var opts *domain.ChatOptions
-	if opts, err = flags.BuildChatOptions(); err != nil {
-		return
-	}
-	updates := make(chan domain.StreamUpdate)
 	opts.UpdateChan = updates
 	opts.Quiet = true
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		forwardStreamContent(updates, onChunk)
-	}()
-
 	_, err = chatter.Send(ctx, chatReq, opts)
-	close(updates)
-	<-done
-	return
-}
-
-// tuiSGRSequence matches a color or style sequence. SanitizeTerminalOutput keeps
-// these sequences, but the TUI draws plain text.
-var tuiSGRSequence = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
-
-// tuiText removes all escape sequences and control characters, except tab
-// and newline, so that model output cannot change the TUI layout.
-func tuiText(s string) string {
-	s = tuiSGRSequence.ReplaceAllString(domain.SanitizeTerminalOutput(s), "")
-	return strings.ReplaceAll(s, "\r", "")
-}
-
-// forwardStreamContent sends the content of each stream update to onChunk.
-// It removes terminal control sequences, as the chatter does for the CLI. It
-// keeps an escape sequence that is not complete until the next update.
-func forwardStreamContent(updates <-chan domain.StreamUpdate, onChunk func(string)) {
-	held := ""
-	for update := range updates {
-		if update.Type != domain.StreamTypeContent {
-			continue
-		}
-		var done string
-		done, held = domain.SplitOpenEscape(held + update.Content)
-		if s := tuiText(done); s != "" {
-			onChunk(s)
-		}
-	}
-	if s := tuiText(held); s != "" {
-		onChunk(s)
-	}
+	return err
 }

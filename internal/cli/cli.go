@@ -74,8 +74,11 @@ func Cli(version string) (err error) {
 		return
 	}
 
-	if handled, err = handleTUI(currentFlags, registry); err != nil || handled {
-		return
+	// Check the TUI flags before any download or model call.
+	if currentFlags.TUI {
+		if err = validateTUIFlags(currentFlags); err != nil {
+			return
+		}
 	}
 
 	// Validate prompt-export-only combinations before any expensive preprocessing.
@@ -112,6 +115,12 @@ func Cli(version string) (err error) {
 
 	var messageTools string
 	if messageTools, handled, err = handleToolProcessing(currentFlags, registry); err != nil || handled {
+		return
+	}
+
+	// The TUI starts after the transcription, readability and tool steps, so
+	// that their text is the start input.
+	if handled, err = handleTUI(currentFlags, registry, messageTools); err != nil || handled {
 		return
 	}
 

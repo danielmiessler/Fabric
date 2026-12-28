@@ -1,48 +1,44 @@
 // Package tui is a small terminal UI for Fabric, started with `fabric --tui`.
 //
-// The screen has four panes: patterns, models, input and output. The user
-// picks a pattern and a model, types or pastes the input, and runs the
-// pattern. The output pane shows the reply while the model streams it.
+// The screen shows one tab at a time: patterns, models, input and output.
+// The user picks a pattern and a model, types or pastes the input, and runs
+// the pattern. The output tab shows the reply while the model streams it.
 //
-// The package does not import the rest of Fabric. The caller gives the
-// pattern names, the models and a Send function in Config. This keeps the
-// model and update logic easy to test.
+// The caller gives the pattern names, the models and a Send function in
+// Config. This keeps the model and update logic easy to test.
 package tui
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
-	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/list"
+	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
-// Pane identifies one of the four panes.
-type Pane int
+// Tab identifies one of the four tabs.
+type Tab int
 
 const (
-	PanePatterns Pane = iota
-	PaneModels
-	PaneInput
-	PaneOutput
-	paneCount
+	TabPatterns Tab = iota
+	TabModels
+	TabInput
+	TabOutput
+	tabCount
 )
 
-func (p Pane) String() string {
-	switch p {
-	case PanePatterns:
-		return "Patterns"
-	case PaneModels:
-		return "Models"
-	case PaneInput:
-		return "Input"
-	case PaneOutput:
-		return "Output"
-	}
-	return ""
-}
+var tabKeys = [tabCount]string{"tui_tab_patterns", "tui_tab_models", "tui_tab_input", "tui_tab_output"}
+
+func (t Tab) String() string { return i18n.T(tabKeys[t]) }
 
 // ModelOption is one model that a vendor offers.
 type ModelOption struct {
@@ -59,15 +55,15 @@ func (m ModelOption) String() string {
 
 // Request is one run of a pattern.
 type Request struct {
+	ModelOption
 	Pattern string
-	Vendor  string
-	Model   string
 	Input   string
 }
 
-// SendFunc runs a request. It calls onChunk for each part of the reply as
-// the model streams it. It must stop when ctx is canceled.
-type SendFunc func(ctx context.Context, req Request, onChunk func(string)) error
+// SendFunc runs a request. It sends the parts of the reply to updates while
+// the model streams them. It must stop when ctx is canceled, and it must not
+// close updates.
+type SendFunc func(ctx context.Context, req Request, updates chan domain.StreamUpdate) error
 
 // Config holds what the TUI needs from Fabric.
 type Config struct {
@@ -81,161 +77,116 @@ type Config struct {
 	Send    SendFunc
 }
 
-// list is a filterable list of items with a cursor.
-type list struct {
-	items   []string
-	filter  string
-	visible []int // indexes into items that match filter
-	cursor  int   // index into visible
+type patternItem string
+
+func (p patternItem) FilterValue() string { return string(p) }
+func (p patternItem) Title() string       { return string(p) }
+func (p patternItem) Description() string { return "" }
+
+type modelItem struct{ ModelOption }
+
+func (m modelItem) FilterValue() string { return m.String() }
+func (m modelItem) Title() string       { return m.String() }
+func (m modelItem) Description() string { return "" }
+
+// listMsg is a message for the list of one tab. The two lists send the same
+// message types, so the tab tells Update which list gets the message.
+type listMsg struct {
+	tab Tab
+	msg tea.Msg
 }
 
-func newList(items []string) list {
-	l := list{items: items}
-	l.apply()
-	return l
-}
-
-// apply computes visible from filter and keeps the cursor in range.
-func (l *list) apply() {
-	l.visible = filterItems(l.items, l.filter)
-	if l.cursor >= len(l.visible) {
-		l.cursor = len(l.visible) - 1
-	}
-	if l.cursor < 0 {
-		l.cursor = 0
-	}
-}
-
-func (l *list) setFilter(f string) {
-	l.filter = f
-	l.cursor = 0
-	l.apply()
-}
-
-func (l *list) move(delta int) {
-	if len(l.visible) == 0 {
-		return
-	}
-	l.cursor = clamp(l.cursor+delta, 0, len(l.visible)-1)
-}
-
-// selected returns the index of the item under the cursor, or -1.
-func (l *list) selected() int {
-	if len(l.visible) == 0 {
-		return -1
-	}
-	return l.visible[l.cursor]
-}
-
-// selectItem moves the cursor to item i, when the filter shows it.
-func (l *list) selectItem(i int) {
-	for v, idx := range l.visible {
-		if idx == i {
-			l.cursor = v
-			return
-		}
-	}
-}
-
-// filterItems returns the indexes of the items that match query, in order.
-// Each space-separated word of the query must match. A word matches when its
-// letters occur in the item in the same order (a fuzzy match). The match
-// ignores case.
-func filterItems(items []string, query string) []int {
-	words := strings.Fields(strings.ToLower(query))
-	ret := make([]int, 0, len(items))
-	for i, item := range items {
-		lower := strings.ToLower(item)
-		ok := true
-		for _, w := range words {
-			if !subsequence(lower, w) {
-				ok = false
-				break
-			}
-		}
-		if ok {
-			ret = append(ret, i)
-		}
-	}
-	return ret
-}
-
-func subsequence(s, sub string) bool {
-	for _, r := range sub {
-		i := strings.IndexRune(s, r)
-		if i < 0 {
-			return false
-		}
-		s = s[i+utf8.RuneLen(r):]
-	}
-	return true
-}
-
-// streamMsg is one event of a running request: a part of the reply, or the
-// end of the run.
-type streamMsg struct {
-	chunk string
-	done  bool
-	err   error
-}
+// doneMsg ends a run.
+type doneMsg struct{ err error }
 
 // Model is the Bubble Tea model of the TUI.
 type Model struct {
 	cfg Config
 
-	focus    Pane
-	patterns list
-	models   list
+	focus    Tab
+	patterns list.Model
+	models   list.Model
+	input    textarea.Model
+	output   viewport.Model
 
 	pattern string
 	model   ModelOption
-	input   []rune
 
-	output   strings.Builder
-	scroll   int  // first output line on the screen
-	follow   bool // keep the last output line on the screen
-	running  bool
-	cancel   context.CancelFunc
-	events   chan streamMsg
-	status   string
-	width    int
-	height   int
-	quitting bool
+	text    string // the sanitized reply
+	held    string // an escape sequence that is not complete yet
+	running bool
+	cancel  context.CancelFunc
+	updates chan domain.StreamUpdate
+	errc    chan error
+	status  string
+	width   int
+	height  int
 }
 
 // New returns the start state of the TUI.
 func New(cfg Config) Model {
-	labels := make([]string, len(cfg.Models))
-	for i, m := range cfg.Models {
-		labels[i] = m.Vendor + "  " + m.Model
+	patterns := make([]list.Item, len(cfg.Patterns))
+	for i, p := range cfg.Patterns {
+		patterns[i] = patternItem(p)
 	}
+	models := make([]list.Item, len(cfg.Models))
+	for i, opt := range cfg.Models {
+		models[i] = modelItem{opt}
+	}
+
+	input := textarea.New()
+	input.ShowLineNumbers = false
+	input.Prompt = ""
+	input.MaxHeight = 0
+	input.MaxWidth = 0
+	input.Placeholder = i18n.T("tui_input_placeholder")
+	input.SetValue(cfg.Input)
+
+	output := viewport.New()
+	output.SoftWrap = true
+
 	m := Model{
 		cfg:      cfg,
-		patterns: newList(cfg.Patterns),
-		models:   newList(labels),
+		patterns: newList(TabPatterns, patterns),
+		models:   newList(TabModels, models),
+		input:    input,
+		output:   output,
 		pattern:  cfg.Pattern,
 		model:    cfg.Model,
-		input:    []rune(cfg.Input),
-		follow:   true,
 		width:    80,
 		height:   24,
 	}
 	for i, p := range cfg.Patterns {
 		if p == cfg.Pattern {
-			m.patterns.selectItem(i)
+			m.patterns.Select(i)
 		}
 	}
 	for i, opt := range cfg.Models {
 		if opt == cfg.Model {
-			m.models.selectItem(i)
+			m.models.Select(i)
 		}
 	}
+	m.resize()
 	return m
+}
+
+func newList(tab Tab, items []list.Item) list.Model {
+	d := list.NewDefaultDelegate()
+	d.ShowDescription = false
+	d.SetHeight(1)
+	d.SetSpacing(0)
+	l := list.New(items, d, 0, 0)
+	l.Title = tab.String()
+	l.SetShowStatusBar(false)
+	l.SetShowHelp(false)
+	l.DisableQuitKeybindings()
+	l.FilterInput.Prompt = i18n.T("tui_filter_prompt")
+	return l
 }
 
 // Run starts the TUI and blocks until the user quits.
 func Run(cfg Config) error {
-	_, err := tea.NewProgram(New(cfg), tea.WithAltScreen()).Run()
+	_, err := tea.NewProgram(New(cfg)).Run()
 	return err
 }
 
@@ -246,148 +197,152 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.clampScroll()
+		m.resize()
 		return m, nil
-	case streamMsg:
+	case domain.StreamUpdate:
 		return m.handleStream(msg)
-	case tea.KeyMsg:
+	case doneMsg:
+		return m.finishRun(msg.err)
+	case listMsg:
+		var cmd tea.Cmd
+		switch msg.tab {
+		case TabPatterns:
+			m.patterns, cmd = m.patterns.Update(msg.msg)
+		case TabModels:
+			m.models, cmd = m.models.Update(msg.msg)
+		}
+		return m, forList(msg.tab, cmd)
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	}
-	return m, nil
+	return m, m.updateFocused(msg)
 }
 
-func (m Model) handleStream(msg streamMsg) (tea.Model, tea.Cmd) {
-	if !msg.done {
-		m.output.WriteString(msg.chunk)
-		m.clampScroll()
-		return m, waitForStream(m.events)
+// handleStream shows one stream update. It removes terminal control
+// sequences and keeps an escape sequence that is not complete until the next
+// update.
+func (m Model) handleStream(u domain.StreamUpdate) (tea.Model, tea.Cmd) {
+	if u.Type == domain.StreamTypeContent {
+		var done string
+		done, m.held = domain.SplitOpenEscape(m.held + u.Content)
+		m.appendOutput(cleanText(done))
 	}
+	return m, m.waitForStream()
+}
+
+func (m Model) finishRun(err error) (tea.Model, tea.Cmd) {
+	m.appendOutput(cleanText(m.held))
+	m.held = ""
 	m.running = false
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
-	m.events = nil
+	m.cancel()
+	m.cancel, m.updates, m.errc = nil, nil, nil
 	switch {
-	case msg.err == nil:
-		m.status = "Done."
-	case errors.Is(msg.err, context.Canceled):
-		m.status = "Canceled."
+	case err == nil:
+		m.status = i18n.T("tui_status_done")
+	case errors.Is(err, context.Canceled):
+		m.status = i18n.T("tui_status_canceled")
 	default:
-		m.status = "Error: " + msg.err.Error()
+		m.status = fmt.Sprintf(i18n.T("tui_status_error"), err)
 	}
 	return m, nil
 }
 
-func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyCtrlC:
+func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
 		if m.running {
 			m.cancelRun()
 			return m, nil
 		}
-		m.quitting = true
 		return m, tea.Quit
-	case tea.KeyEsc:
+	case "esc":
 		if m.running {
 			m.cancelRun()
+			return m, nil
 		}
-		return m, nil
-	case tea.KeyTab:
-		m.focus = (m.focus + 1) % paneCount
-		return m, nil
-	case tea.KeyShiftTab:
-		m.focus = (m.focus + paneCount - 1) % paneCount
-		return m, nil
-	case tea.KeyCtrlS:
+	case "tab":
+		return m, m.setFocus((m.focus + 1) % tabCount)
+	case "shift+tab":
+		return m, m.setFocus((m.focus + tabCount - 1) % tabCount)
+	case "ctrl+s":
 		return m.startRun()
+	case "enter":
+		// Enter chooses the item under the cursor. While the user types a
+		// filter, the list handles Enter and applies the filter.
+		switch {
+		case m.focus == TabPatterns && m.patterns.FilterState() != list.Filtering:
+			if item, ok := m.patterns.SelectedItem().(patternItem); ok {
+				m.pattern = string(item)
+				return m, m.setFocus(TabModels)
+			}
+			return m, nil
+		case m.focus == TabModels && m.models.FilterState() != list.Filtering:
+			if item, ok := m.models.SelectedItem().(modelItem); ok {
+				m.model = item.ModelOption
+				return m, m.setFocus(TabInput)
+			}
+			return m, nil
+		}
+	case "home":
+		if m.focus == TabOutput {
+			m.output.GotoTop()
+			return m, nil
+		}
+	case "end":
+		if m.focus == TabOutput {
+			m.output.GotoBottom()
+			return m, nil
+		}
 	}
+	return m, m.updateFocused(msg)
+}
 
+// updateFocused sends msg to the widget of the focused tab.
+func (m *Model) updateFocused(msg tea.Msg) (cmd tea.Cmd) {
 	switch m.focus {
-	case PanePatterns:
-		if m.updateList(&m.patterns, msg) {
-			if i := m.patterns.selected(); i >= 0 {
-				m.pattern = m.cfg.Patterns[i]
-				m.focus = PaneModels
+	case TabPatterns:
+		m.patterns, cmd = m.patterns.Update(msg)
+		cmd = forList(TabPatterns, cmd)
+	case TabModels:
+		m.models, cmd = m.models.Update(msg)
+		cmd = forList(TabModels, cmd)
+	case TabInput:
+		m.input, cmd = m.input.Update(msg)
+	case TabOutput:
+		m.output, cmd = m.output.Update(msg)
+	}
+	return cmd
+}
+
+// forList wraps the messages of cmd in listMsg, so that they go back to the
+// list of tab.
+func forList(tab Tab, cmd tea.Cmd) tea.Cmd {
+	if cmd == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		msg := cmd()
+		switch msg := msg.(type) {
+		case nil:
+			return nil
+		case tea.BatchMsg:
+			cmds := make(tea.BatchMsg, len(msg))
+			for i, c := range msg {
+				cmds[i] = forList(tab, c)
 			}
+			return cmds
 		}
-	case PaneModels:
-		if m.updateList(&m.models, msg) {
-			if i := m.models.selected(); i >= 0 {
-				m.model = m.cfg.Models[i]
-				m.focus = PaneInput
-			}
-		}
-	case PaneInput:
-		m.updateInput(msg)
-	case PaneOutput:
-		m.updateOutput(msg)
-	}
-	return m, nil
-}
-
-// updateList handles a key in a list pane. It returns true when the user
-// pressed Enter to choose the item under the cursor.
-func (m *Model) updateList(l *list, msg tea.KeyMsg) bool {
-	switch msg.Type {
-	case tea.KeyUp, tea.KeyCtrlP:
-		l.move(-1)
-	case tea.KeyDown, tea.KeyCtrlN:
-		l.move(1)
-	case tea.KeyPgUp:
-		l.move(-m.listHeight())
-	case tea.KeyPgDown:
-		l.move(m.listHeight())
-	case tea.KeyEnter:
-		return true
-	case tea.KeyBackspace:
-		if f := []rune(l.filter); len(f) > 0 {
-			l.setFilter(string(f[:len(f)-1]))
-		}
-	case tea.KeyCtrlU:
-		l.setFilter("")
-	case tea.KeySpace:
-		l.setFilter(l.filter + " ")
-	case tea.KeyRunes:
-		l.setFilter(l.filter + string(msg.Runes))
-	}
-	return false
-}
-
-func (m *Model) updateInput(msg tea.KeyMsg) {
-	switch msg.Type {
-	case tea.KeyEnter:
-		m.input = append(m.input, '\n')
-	case tea.KeyBackspace:
-		if len(m.input) > 0 {
-			m.input = m.input[:len(m.input)-1]
-		}
-	case tea.KeyCtrlU:
-		m.input = nil
-	case tea.KeySpace:
-		m.input = append(m.input, ' ')
-	case tea.KeyRunes:
-		m.input = append(m.input, msg.Runes...)
+		return listMsg{tab: tab, msg: msg}
 	}
 }
 
-func (m *Model) updateOutput(msg tea.KeyMsg) {
-	page := max(m.bodyHeight()-1, 1)
-	switch msg.Type {
-	case tea.KeyUp:
-		m.scrollBy(-1)
-	case tea.KeyDown:
-		m.scrollBy(1)
-	case tea.KeyPgUp:
-		m.scrollBy(-page)
-	case tea.KeyPgDown:
-		m.scrollBy(page)
-	case tea.KeyHome:
-		m.scrollBy(-m.scroll)
-	case tea.KeyEnd:
-		m.follow = true
-		m.clampScroll()
+func (m *Model) setFocus(t Tab) tea.Cmd {
+	m.focus = t
+	if t == TabInput {
+		return m.input.Focus()
 	}
+	m.input.Blur()
+	return nil
 }
 
 // startRun sends the request. It does nothing while a request runs.
@@ -395,85 +350,93 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	if m.running {
 		return m, nil
 	}
-	if m.cfg.Send == nil {
-		m.status = "Error: no send function"
-		return m, nil
-	}
-	input := strings.TrimSpace(string(m.input))
+	input := strings.TrimSpace(m.input.Value())
 	if m.pattern == "" && input == "" {
-		m.status = "Choose a pattern or type an input first."
+		m.status = i18n.T("tui_status_need_input")
 		return m, nil
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	events := make(chan streamMsg, 64)
-	req := Request{Pattern: m.pattern, Vendor: m.model.Vendor, Model: m.model.Model, Input: input}
+	updates := make(chan domain.StreamUpdate, 64)
+	errc := make(chan error, 1)
+	req := Request{ModelOption: m.model, Pattern: m.pattern, Input: input}
 	send := m.cfg.Send
 	go func() {
-		err := send(ctx, req, func(chunk string) {
-			select {
-			case events <- streamMsg{chunk: chunk}:
-			case <-ctx.Done():
-			}
-		})
+		err := send(ctx, req, updates)
 		if err == nil && ctx.Err() != nil {
 			err = ctx.Err()
 		}
-		events <- streamMsg{done: true, err: err}
+		errc <- err
+		close(updates)
 	}()
 
-	m.output.Reset()
-	m.scroll = 0
-	m.follow = true
+	m.text, m.held = "", ""
+	m.output.SetContent("")
+	m.output.GotoTop()
 	m.running = true
-	m.cancel = cancel
-	m.events = events
-	m.status = "Running " + m.runLabel() + " ..."
-	m.focus = PaneOutput
-	return m, waitForStream(events)
+	m.cancel, m.updates, m.errc = cancel, updates, errc
+	m.status = fmt.Sprintf(i18n.T("tui_status_running"), m.patternLabel(), m.modelLabel())
+	m.setFocus(TabOutput)
+	return m, m.waitForStream()
 }
 
 func (m *Model) cancelRun() {
-	if m.cancel != nil {
-		m.cancel()
-	}
-	m.status = "Canceling ..."
+	m.cancel()
+	m.status = i18n.T("tui_status_canceling")
 }
 
-// waitForStream returns a command that reads the next event of a run.
-func waitForStream(events chan streamMsg) tea.Cmd {
-	return func() tea.Msg { return <-events }
+// waitForStream returns a command that reads the next stream update. After
+// the last update, it returns the result of the run.
+func (m Model) waitForStream() tea.Cmd {
+	updates, errc := m.updates, m.errc
+	return func() tea.Msg {
+		if u, ok := <-updates; ok {
+			return u
+		}
+		return doneMsg{err: <-errc}
+	}
 }
 
-func (m Model) runLabel() string {
-	pattern := m.pattern
-	if pattern == "" {
-		pattern = "(no pattern)"
+// appendOutput adds s to the output. When the output shows its last line,
+// it keeps the last line on the screen.
+func (m *Model) appendOutput(s string) {
+	if s == "" {
+		return
 	}
-	model := m.model.String()
-	if model == "" {
-		model = "(default model)"
+	follow := m.output.AtBottom()
+	m.text += s
+	m.output.SetContent(m.text)
+	if follow {
+		m.output.GotoBottom()
 	}
-	return pattern + " with " + model
 }
 
-// Output returns the text of the output pane.
-func (m Model) Output() string { return m.output.String() }
+// sgrSequence matches a color or style sequence. SanitizeTerminalOutput
+// keeps these sequences, but the TUI shows plain text.
+var sgrSequence = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 
-// Focus returns the focused pane.
-func (m Model) Focus() Pane { return m.focus }
+var cleanReplacer = strings.NewReplacer("\r", "", "\t", "    ")
 
-// Selection returns the chosen pattern and model.
-func (m Model) Selection() (string, ModelOption) { return m.pattern, m.model }
+// cleanText removes all escape sequences and control characters, except
+// newline, so that model output cannot change the layout. It changes tabs to
+// spaces, because a tab has no fixed width.
+func cleanText(s string) string {
+	return cleanReplacer.Replace(sgrSequence.ReplaceAllString(domain.SanitizeTerminalOutput(s), ""))
+}
 
-// Input returns the text of the input pane.
-func (m Model) Input() string { return string(m.input) }
+func (m Model) patternLabel() string {
+	if m.pattern == "" {
+		return "-"
+	}
+	return m.pattern
+}
 
-// Running reports whether a request runs.
-func (m Model) Running() bool { return m.running }
-
-// Status returns the status line.
-func (m Model) Status() string { return m.status }
+func (m Model) modelLabel() string {
+	if s := m.model.String(); s != "" {
+		return s
+	}
+	return i18n.T("tui_default_model")
+}
 
 // Layout: one header line, one tab line, the body, one status line and one
 // help line.
@@ -481,167 +444,83 @@ const chromeLines = 4
 
 func (m Model) bodyHeight() int { return max(m.height-chromeLines, 1) }
 
-// listHeight is the body height without the filter line.
-func (m Model) listHeight() int { return max(m.bodyHeight()-1, 1) }
-
-func (m Model) outputLines() []string {
-	return wrap(m.output.String(), max(m.width, 1))
-}
-
-func (m *Model) scrollBy(delta int) {
-	m.follow = false
-	m.scroll += delta
-	m.clampScroll()
-	if m.scroll >= m.maxScroll() {
-		m.follow = true
+func (m *Model) resize() {
+	w, h := max(m.width, 1), m.bodyHeight()
+	m.patterns.SetSize(w, h)
+	m.models.SetSize(w, h)
+	m.input.SetWidth(w)
+	m.input.SetHeight(h)
+	follow := m.output.AtBottom()
+	m.output.SetWidth(w)
+	m.output.SetHeight(h)
+	if follow {
+		m.output.GotoBottom()
 	}
 }
 
-func (m Model) maxScroll() int {
-	return max(len(m.outputLines())-m.bodyHeight(), 0)
-}
-
-func (m *Model) clampScroll() {
-	if m.follow {
-		m.scroll = m.maxScroll()
-		return
-	}
-	m.scroll = clamp(m.scroll, 0, m.maxScroll())
-}
+var (
+	activeTabStyle = lipgloss.NewStyle().Bold(true).Reverse(true).Padding(0, 1)
+	tabStyle       = lipgloss.NewStyle().Padding(0, 1)
+)
 
 // View draws the screen.
-func (m Model) View() string {
-	if m.quitting {
-		return ""
-	}
-	var b strings.Builder
-	pattern := m.pattern
-	if pattern == "" {
-		pattern = "-"
-	}
-	model := m.model.String()
-	if model == "" {
-		model = "default"
-	}
-	b.WriteString(truncate(fmt.Sprintf("Fabric  pattern: %s  model: %s", pattern, model), m.width))
-	b.WriteString("\n")
+func (m Model) View() tea.View {
+	w, h := max(m.width, 1), m.bodyHeight()
+	line := lipgloss.NewStyle().MaxWidth(w)
 
-	tabs := make([]string, 0, paneCount)
-	for p := range paneCount {
-		if p == m.focus {
-			tabs = append(tabs, "["+p.String()+"]")
+	tabs := make([]string, 0, tabCount)
+	for t := range tabCount {
+		if t == m.focus {
+			tabs = append(tabs, activeTabStyle.Render(t.String()))
 		} else {
-			tabs = append(tabs, " "+p.String()+" ")
+			tabs = append(tabs, tabStyle.Render(t.String()))
 		}
 	}
-	b.WriteString(truncate(strings.Join(tabs, " "), m.width))
-	b.WriteString("\n")
 
-	var body []string
+	var body string
 	switch m.focus {
-	case PanePatterns:
-		body = m.listView(&m.patterns, "No patterns match. Run `fabric -U` to get patterns.")
-	case PaneModels:
-		body = m.listView(&m.models, "No models match. Run `fabric --setup` to set up a vendor.")
-	case PaneInput:
-		body = m.inputView()
-	case PaneOutput:
-		body = m.outputView()
+	case TabPatterns:
+		body = listView(m.patterns, "tui_no_patterns")
+	case TabModels:
+		body = listView(m.models, "tui_no_models")
+	case TabInput:
+		body = m.input.View()
+	case TabOutput:
+		body = m.output.View()
 	}
-	for i := range m.bodyHeight() {
-		if i < len(body) {
-			b.WriteString(truncate(body[i], m.width))
-		}
-		b.WriteString("\n")
-	}
+	body = lipgloss.NewStyle().MaxWidth(w).Height(h).MaxHeight(h).Render(body)
 
-	b.WriteString(truncate(m.status, m.width))
-	b.WriteString("\n")
-	b.WriteString(truncate(m.help(), m.width))
-	return b.String()
+	v := tea.NewView(strings.Join([]string{
+		line.Render(fmt.Sprintf(i18n.T("tui_header"), m.patternLabel(), m.modelLabel())),
+		line.Render(lipgloss.JoinHorizontal(lipgloss.Top, tabs...)),
+		body,
+		line.Render(m.status),
+		line.Render(m.help()),
+	}, "\n"))
+	v.AltScreen = true
+	return v
+}
+
+// listView draws l, or the message emptyKey when l has no items.
+func listView(l list.Model, emptyKey string) string {
+	if len(l.Items()) == 0 {
+		return i18n.T(emptyKey)
+	}
+	return l.View()
 }
 
 func (m Model) help() string {
-	run := "ctrl+s run"
-	quit := "ctrl+c quit"
-	if m.running {
-		run = "esc cancel"
-		quit = "ctrl+c cancel"
-	}
+	var tab string
 	switch m.focus {
-	case PanePatterns, PaneModels:
-		return "type to filter  up/down move  enter choose  tab next pane  " + run + "  " + quit
-	case PaneInput:
-		return "type or paste the input  tab next pane  " + run + "  " + quit
-	default:
-		return "up/down/pgup/pgdn scroll  tab next pane  " + run + "  " + quit
+	case TabPatterns, TabModels:
+		tab = i18n.T("tui_help_list")
+	case TabInput:
+		tab = i18n.T("tui_help_input")
+	case TabOutput:
+		tab = i18n.T("tui_help_output")
 	}
-}
-
-func (m Model) listView(l *list, empty string) []string {
-	lines := []string{"Filter: " + l.filter}
-	if len(l.visible) == 0 {
-		return append(lines, empty)
+	if m.running {
+		return tab + "  " + i18n.T("tui_help_running")
 	}
-	h := m.listHeight()
-	start := 0
-	if l.cursor >= h {
-		start = l.cursor - h + 1
-	}
-	end := min(start+h, len(l.visible))
-	for v := start; v < end; v++ {
-		prefix := "  "
-		if v == l.cursor {
-			prefix = "> "
-		}
-		lines = append(lines, prefix+l.items[l.visible[v]])
-	}
-	return lines
-}
-
-func (m Model) inputView() []string {
-	lines := wrap(string(m.input)+"_", max(m.width, 1))
-	// Show the end of the input, where the cursor is.
-	if h := m.bodyHeight(); len(lines) > h {
-		lines = lines[len(lines)-h:]
-	}
-	return lines
-}
-
-func (m Model) outputView() []string {
-	lines := m.outputLines()
-	start := clamp(m.scroll, 0, len(lines))
-	end := min(start+m.bodyHeight(), len(lines))
-	return lines[start:end]
-}
-
-// wrap splits s into lines of at most width runes.
-func wrap(s string, width int) []string {
-	var ret []string
-	for line := range strings.SplitSeq(strings.ReplaceAll(s, "\t", "    "), "\n") {
-		r := []rune(line)
-		for len(r) > width {
-			ret = append(ret, string(r[:width]))
-			r = r[width:]
-		}
-		ret = append(ret, string(r))
-	}
-	return ret
-}
-
-func truncate(s string, width int) string {
-	if r := []rune(s); len(r) > width && width > 0 {
-		return string(r[:width])
-	}
-	return s
-}
-
-func clamp(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
+	return tab + "  " + i18n.T("tui_help_idle")
 }

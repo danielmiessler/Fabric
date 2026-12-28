@@ -3,17 +3,67 @@ package tui
 import (
 	"context"
 	"errors"
-	"reflect"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
-func key(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
+var specialKeys = map[string]tea.KeyPressMsg{
+	"enter":     {Code: tea.KeyEnter},
+	"tab":       {Code: tea.KeyTab},
+	"shift+tab": {Code: tea.KeyTab, Mod: tea.ModShift},
+	"esc":       {Code: tea.KeyEscape},
+	"up":        {Code: tea.KeyUp},
+	"down":      {Code: tea.KeyDown},
+	"left":      {Code: tea.KeyLeft},
+	"pgup":      {Code: tea.KeyPgUp},
+	"home":      {Code: tea.KeyHome},
+	"end":       {Code: tea.KeyEnd},
+	"backspace": {Code: tea.KeyBackspace},
+	"ctrl+c":    {Code: 'c', Mod: tea.ModCtrl},
+	"ctrl+s":    {Code: 's', Mod: tea.ModCtrl},
+}
 
-func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+func key(name string) tea.KeyPressMsg {
+	k, ok := specialKeys[name]
+	if !ok {
+		panic("unknown key " + name)
+	}
+	return k
+}
+
+// typed returns one key press for each rune of s.
+func typed(s string) []tea.Msg {
+	var msgs []tea.Msg
+	for _, r := range s {
+		msgs = append(msgs, tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	return msgs
+}
+
+// keys builds a message list from key names and typed text.
+func keys(parts ...any) []tea.Msg {
+	var msgs []tea.Msg
+	for _, p := range parts {
+		switch p := p.(type) {
+		case string:
+			msgs = append(msgs, key(p))
+		case []tea.Msg:
+			msgs = append(msgs, p...)
+		case tea.Msg:
+			msgs = append(msgs, p)
+		}
+	}
+	return msgs
+}
 
 // update sends msgs to m in order and returns the new state and the last command.
 func update(t *testing.T, m Model, msgs ...tea.Msg) (Model, tea.Cmd) {
@@ -27,10 +77,52 @@ func update(t *testing.T, m Model, msgs ...tea.Msg) (Model, tea.Cmd) {
 	return m, cmd
 }
 
+// runCmd runs cmd and returns its messages. It drops commands that do not
+// return soon, such as cursor blink timers.
+func runCmd(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	done := make(chan tea.Msg, 1)
+	go func() { done <- cmd() }()
+	select {
+	case msg := <-done:
+		if batch, ok := msg.(tea.BatchMsg); ok {
+			var msgs []tea.Msg
+			for _, c := range batch {
+				msgs = append(msgs, runCmd(c)...)
+			}
+			return msgs
+		}
+		if msg == nil {
+			return nil
+		}
+		return []tea.Msg{msg}
+	case <-time.After(50 * time.Millisecond):
+		return nil
+	}
+}
+
+// settle sends msgs to m like a Bubble Tea program: it also runs the
+// commands that each message returns, for example the list filter.
+func settle(t *testing.T, m Model, msgs ...tea.Msg) Model {
+	t.Helper()
+	for _, msg := range msgs {
+		var cmd tea.Cmd
+		m, cmd = update(t, m, msg)
+		for _, next := range runCmd(cmd) {
+			if _, ok := next.(listMsg); ok {
+				m = settle(t, m, next)
+			}
+		}
+	}
+	return m
+}
+
 // drain runs the stream commands until the run ends.
 func drain(t *testing.T, m Model, cmd tea.Cmd) Model {
 	t.Helper()
-	for m.Running() {
+	for m.running {
 		if cmd == nil {
 			t.Fatal("run did not return a command")
 		}
@@ -46,6 +138,10 @@ func drain(t *testing.T, m Model, cmd tea.Cmd) Model {
 	return m
 }
 
+func content(s string) domain.StreamUpdate {
+	return domain.StreamUpdate{Type: domain.StreamTypeContent, Content: s}
+}
+
 func testConfig(send SendFunc) Config {
 	return Config{
 		Patterns: []string{"summarize", "extract_wisdom", "summarize_paper", "write_essay"},
@@ -57,28 +153,6 @@ func testConfig(send SendFunc) Config {
 	}
 }
 
-func TestFilterItems(t *testing.T) {
-	items := []string{"summarize", "extract_wisdom", "summarize_paper", "write_essay"}
-	tests := []struct {
-		query string
-		want  []int
-	}{
-		{"", []int{0, 1, 2, 3}},
-		{"sum", []int{0, 2}},
-		{"SUM", []int{0, 2}},
-		{"smpr", []int{2}},    // fuzzy: letters in order
-		{"rps", []int{}},      // letters out of order
-		{"sum pap", []int{2}}, // all words must match
-		{"xyz", []int{}},
-	}
-	for _, tt := range tests {
-		got := filterItems(items, tt.query)
-		if !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("filterItems(%q) = %v, want %v", tt.query, got, tt.want)
-		}
-	}
-}
-
 func TestNewSelectsStartValues(t *testing.T) {
 	cfg := testConfig(nil)
 	cfg.Pattern = "summarize_paper"
@@ -86,123 +160,121 @@ func TestNewSelectsStartValues(t *testing.T) {
 	cfg.Input = "hello"
 	m := New(cfg)
 
-	if got := m.patterns.selected(); got != 2 {
+	if got := m.patterns.Index(); got != 2 {
 		t.Errorf("pattern cursor on %d, want 2", got)
 	}
-	if got := m.models.selected(); got != 1 {
+	if got := m.models.Index(); got != 1 {
 		t.Errorf("model cursor on %d, want 1", got)
 	}
-	pattern, model := m.Selection()
-	if pattern != "summarize_paper" || model != cfg.Model {
-		t.Errorf("Selection() = %q, %v", pattern, model)
+	if m.pattern != "summarize_paper" || m.model != cfg.Model {
+		t.Errorf("selection = %q, %v", m.pattern, m.model)
 	}
-	if m.Input() != "hello" {
-		t.Errorf("Input() = %q", m.Input())
+	if m.input.Value() != "hello" {
+		t.Errorf("input = %q", m.input.Value())
+	}
+}
+
+func TestModelLabels(t *testing.T) {
+	m := New(testConfig(nil))
+	item := m.models.Items()[1].(modelItem)
+	if item.Title() != "Anthropic|claude-sonnet" || item.FilterValue() != item.Title() {
+		t.Errorf("label = %q, filter value = %q", item.Title(), item.FilterValue())
 	}
 }
 
 func TestPatternFilterAndChoose(t *testing.T) {
 	m := New(testConfig(nil))
-	m, _ = update(t, m, runes("sum"), key(tea.KeyDown), key(tea.KeyEnter))
-
-	pattern, _ := m.Selection()
-	if pattern != "summarize_paper" {
-		t.Errorf("pattern = %q, want summarize_paper", pattern)
+	m = settle(t, m, keys(typed("/pap"), "enter")...)
+	if m.patterns.FilterState() != list.FilterApplied || len(m.patterns.VisibleItems()) != 1 {
+		t.Fatalf("filter state %v shows %d items, want 1", m.patterns.FilterState(), len(m.patterns.VisibleItems()))
 	}
-	if m.Focus() != PaneModels {
-		t.Errorf("focus = %v, want Models", m.Focus())
+	m = settle(t, m, key("enter"))
+
+	if m.pattern != "summarize_paper" {
+		t.Errorf("pattern = %q, want summarize_paper", m.pattern)
+	}
+	if m.focus != TabModels {
+		t.Errorf("focus = %v, want Models", m.focus)
 	}
 }
 
-func TestPatternFilterBackspaceAndClamp(t *testing.T) {
-	m := New(testConfig(nil))
-	// The cursor cannot move past the last match.
-	m, _ = update(t, m, runes("summ"), key(tea.KeyDown), key(tea.KeyDown), key(tea.KeyDown))
-	if got := m.patterns.selected(); got != 2 {
-		t.Fatalf("cursor on %d, want 2", got)
+func TestEnterOnEmptyListDoesNothing(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Patterns = nil
+	m := New(cfg)
+	m = settle(t, m, key("enter"))
+	if m.pattern != "" || m.focus != TabPatterns {
+		t.Errorf("pattern = %q, focus = %v", m.pattern, m.focus)
 	}
-	m, _ = update(t, m, key(tea.KeyBackspace), key(tea.KeyBackspace), key(tea.KeyBackspace), key(tea.KeyBackspace))
-	if m.patterns.filter != "" || len(m.patterns.visible) != 4 {
-		t.Errorf("filter %q shows %d items, want empty filter and 4 items", m.patterns.filter, len(m.patterns.visible))
-	}
-	// Enter on an empty list does not choose anything.
-	m, _ = update(t, m, runes("zzz"), key(tea.KeyEnter))
-	if pattern, _ := m.Selection(); pattern != "" {
-		t.Errorf("pattern = %q, want none", pattern)
-	}
-	if m.Focus() != PanePatterns {
-		t.Errorf("focus = %v, want Patterns", m.Focus())
+	if !strings.Contains(m.View().Content, i18n.T("tui_no_patterns")) {
+		t.Errorf("View() does not show the empty list message:\n%s", m.View().Content)
 	}
 }
 
 func TestModelChoose(t *testing.T) {
 	m := New(testConfig(nil))
-	m, _ = update(t, m, key(tea.KeyTab), runes("anth"), key(tea.KeyEnter))
+	m = settle(t, m, keys("tab", typed("/anth"), "enter", "enter")...)
 
-	_, model := m.Selection()
-	if model != (ModelOption{Vendor: "Anthropic", Model: "claude-sonnet"}) {
-		t.Errorf("model = %v", model)
+	if m.model != (ModelOption{Vendor: "Anthropic", Model: "claude-sonnet"}) {
+		t.Errorf("model = %v", m.model)
 	}
-	if m.Focus() != PaneInput {
-		t.Errorf("focus = %v, want Input", m.Focus())
+	if m.focus != TabInput || !m.input.Focused() {
+		t.Errorf("focus = %v, input focused = %v, want Input", m.focus, m.input.Focused())
 	}
 }
 
-func TestTabCyclesPanes(t *testing.T) {
+func TestTabCyclesTabs(t *testing.T) {
 	m := New(testConfig(nil))
-	want := []Pane{PaneModels, PaneInput, PaneOutput, PanePatterns}
-	for _, p := range want {
-		m, _ = update(t, m, key(tea.KeyTab))
-		if m.Focus() != p {
-			t.Fatalf("focus = %v, want %v", m.Focus(), p)
+	for _, want := range []Tab{TabModels, TabInput, TabOutput, TabPatterns} {
+		m, _ = update(t, m, key("tab"))
+		if m.focus != want {
+			t.Fatalf("focus = %v, want %v", m.focus, want)
 		}
 	}
-	m, _ = update(t, m, key(tea.KeyShiftTab))
-	if m.Focus() != PaneOutput {
-		t.Errorf("shift+tab: focus = %v, want Output", m.Focus())
+	m, _ = update(t, m, key("shift+tab"))
+	if m.focus != TabOutput {
+		t.Errorf("shift+tab: focus = %v, want Output", m.focus)
 	}
 }
 
 func TestInputEditing(t *testing.T) {
-	cfg := testConfig(nil)
-	m := New(cfg)
-	m, _ = update(t, m,
-		key(tea.KeyTab), key(tea.KeyTab), // to Input
-		runes("ab"), key(tea.KeySpace), runes("c"), key(tea.KeyEnter),
-		tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("pasted\ntext"), Paste: true},
-		key(tea.KeyBackspace),
-	)
-	if got, want := m.Input(), "ab c\npasted\ntex"; got != want {
-		t.Errorf("Input() = %q, want %q", got, want)
+	m := New(testConfig(nil))
+	m, _ = update(t, m, keys("tab", "tab", typed("ab c"), "enter",
+		tea.PasteMsg{Content: "pasted\ntext"}, "backspace")...)
+	if got, want := m.input.Value(), "ab c\npasted\ntex"; got != want {
+		t.Errorf("input = %q, want %q", got, want)
 	}
-	m, _ = update(t, m, key(tea.KeyCtrlU))
-	if m.Input() != "" {
-		t.Errorf("ctrl+u: Input() = %q, want empty", m.Input())
+	// The cursor moves, so the user can edit in the middle of the text.
+	m, _ = update(t, m, keys("left", "left", typed("X"))...)
+	if got, want := m.input.Value(), "ab c\npasted\ntXex"; got != want {
+		t.Errorf("input = %q, want %q", got, want)
 	}
 }
 
 func TestRunNeedsPatternOrInput(t *testing.T) {
 	called := false
-	m := New(testConfig(func(context.Context, Request, func(string)) error {
+	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
 		called = true
 		return nil
 	}))
-	m, cmd := update(t, m, key(tea.KeyCtrlS))
-	if m.Running() || cmd != nil || called {
+	m, cmd := update(t, m, key("ctrl+s"))
+	if m.running || cmd != nil || called {
 		t.Fatal("run started without a pattern or an input")
 	}
-	if !strings.Contains(m.Status(), "Choose a pattern") {
-		t.Errorf("status = %q", m.Status())
+	if m.status != i18n.T("tui_status_need_input") {
+		t.Errorf("status = %q", m.status)
 	}
 }
 
 func TestRunStreamsOutput(t *testing.T) {
 	var got Request
-	send := func(_ context.Context, req Request, onChunk func(string)) error {
+	send := func(_ context.Context, req Request, updates chan domain.StreamUpdate) error {
 		got = req
-		for _, c := range []string{"Hello", ", ", "world\n", "line 2"} {
-			onChunk(c)
+		// The second part ends in the middle of an escape sequence.
+		for _, c := range []string{"Hello \x1b[3", "1mworld\x1b[0m\r\n", "\x1b]52;c;ZXZpbA==\x07line\t2"} {
+			updates <- content(c)
 		}
+		updates <- domain.StreamUpdate{Type: domain.StreamTypeUsage, Usage: &domain.UsageMetadata{TotalTokens: 1}}
 		return nil
 	}
 	cfg := testConfig(send)
@@ -211,75 +283,75 @@ func TestRunStreamsOutput(t *testing.T) {
 	cfg.Input = "  some text \n"
 	m := New(cfg)
 
-	m, cmd := update(t, m, key(tea.KeyCtrlS))
-	if !m.Running() {
+	m, cmd := update(t, m, key("ctrl+s"))
+	if !m.running {
 		t.Fatal("run did not start")
 	}
-	if m.Focus() != PaneOutput {
-		t.Errorf("focus = %v, want Output", m.Focus())
+	if m.focus != TabOutput {
+		t.Errorf("focus = %v, want Output", m.focus)
 	}
 	// A second ctrl+s does not start a second run.
-	if _, cmd2 := update(t, m, key(tea.KeyCtrlS)); cmd2 != nil {
+	if _, cmd2 := update(t, m, key("ctrl+s")); cmd2 != nil {
 		t.Error("second run started while the first runs")
 	}
 
 	m = drain(t, m, cmd)
 
-	want := Request{Pattern: "summarize", Vendor: "OpenAI", Model: "gpt-4o", Input: "some text"}
+	want := Request{ModelOption: cfg.Model, Pattern: "summarize", Input: "some text"}
 	if got != want {
 		t.Errorf("request = %+v, want %+v", got, want)
 	}
-	if m.Output() != "Hello, world\nline 2" {
-		t.Errorf("Output() = %q", m.Output())
+	if m.text != "Hello world\nline    2" {
+		t.Errorf("output = %q", m.text)
 	}
-	if m.Status() != "Done." {
-		t.Errorf("status = %q, want Done.", m.Status())
+	if m.status != i18n.T("tui_status_done") {
+		t.Errorf("status = %q, want done", m.status)
 	}
-	if !strings.Contains(m.View(), "line 2") {
-		t.Errorf("View() does not show the output:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "line    2") {
+		t.Errorf("View() does not show the output:\n%s", m.View().Content)
 	}
 }
 
 func TestRunShowsError(t *testing.T) {
-	m := New(testConfig(func(context.Context, Request, func(string)) error {
+	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
 		return errors.New("no API key")
 	}))
-	m.input = []rune("text")
-	m, cmd := update(t, m, key(tea.KeyCtrlS))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
 	m = drain(t, m, cmd)
-	if m.Status() != "Error: no API key" {
-		t.Errorf("status = %q", m.Status())
+	if want := fmt.Sprintf(i18n.T("tui_status_error"), "no API key"); m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
 	}
 }
 
 func TestCancelRun(t *testing.T) {
 	started := make(chan struct{})
-	send := func(ctx context.Context, _ Request, onChunk func(string)) error {
-		onChunk("partial")
+	send := func(ctx context.Context, _ Request, updates chan domain.StreamUpdate) error {
+		updates <- content("partial")
 		close(started)
 		<-ctx.Done()
 		return ctx.Err()
 	}
 	m := New(testConfig(send))
-	m.input = []rune("text")
-	m, cmd := update(t, m, key(tea.KeyCtrlS))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
 	<-started
 
 	// ctrl+c cancels the run. It does not quit.
-	m, quit := update(t, m, key(tea.KeyCtrlC))
+	m, quit := update(t, m, key("ctrl+c"))
 	if quit != nil {
 		t.Fatal("ctrl+c quit while a run was active")
 	}
 	m = drain(t, m, cmd)
-	if m.Status() != "Canceled." {
-		t.Errorf("status = %q, want Canceled.", m.Status())
+	if m.status != i18n.T("tui_status_canceled") {
+		t.Errorf("status = %q, want canceled", m.status)
 	}
-	if m.Output() != "partial" {
-		t.Errorf("Output() = %q, want partial", m.Output())
+	if m.text != "partial" {
+		t.Errorf("output = %q, want partial", m.text)
 	}
 
 	// With no run, ctrl+c quits.
-	_, quit = update(t, m, key(tea.KeyCtrlC))
+	_, quit = update(t, m, key("ctrl+c"))
 	if quit == nil {
 		t.Fatal("ctrl+c did not quit")
 	}
@@ -288,56 +360,67 @@ func TestCancelRun(t *testing.T) {
 	}
 }
 
-func TestOutputScroll(t *testing.T) {
-	m := New(testConfig(nil))
-	m, _ = update(t, m, tea.WindowSizeMsg{Width: 20, Height: 10}) // body height 6
-	for range 20 {
-		m, _ = update(t, m, streamMsg{chunk: "line\n"})
+func TestEscCancelsRun(t *testing.T) {
+	send := func(ctx context.Context, _ Request, _ chan domain.StreamUpdate) error {
+		<-ctx.Done()
+		return ctx.Err()
 	}
-	m.focus = PaneOutput
-	// 20 lines and an empty last line: 21 lines, 6 on the screen.
-	if m.scroll != 15 {
-		t.Fatalf("scroll = %d, want 15 (follow the end)", m.scroll)
-	}
-	m, _ = update(t, m, key(tea.KeyPgUp))
-	if m.scroll != 10 || m.follow {
-		t.Errorf("pgup: scroll = %d follow = %v, want 10 false", m.scroll, m.follow)
-	}
-	// New output does not move the screen while the user reads.
-	m, _ = update(t, m, streamMsg{chunk: "more\n"})
-	if m.scroll != 10 {
-		t.Errorf("scroll moved to %d on new output", m.scroll)
-	}
-	m, _ = update(t, m, key(tea.KeyHome))
-	if m.scroll != 0 {
-		t.Errorf("home: scroll = %d", m.scroll)
-	}
-	m, _ = update(t, m, key(tea.KeyEnd))
-	if m.scroll != 16 || !m.follow {
-		t.Errorf("end: scroll = %d follow = %v, want 16 true", m.scroll, m.follow)
+	m := New(testConfig(send))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m, _ = update(t, m, key("esc"))
+	m = drain(t, m, cmd)
+	if m.status != i18n.T("tui_status_canceled") {
+		t.Errorf("status = %q, want canceled", m.status)
 	}
 }
 
-func TestWrap(t *testing.T) {
-	got := wrap("abcdef\n\tx", 4)
-	want := []string{"abcd", "ef", "    ", "x"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("wrap = %q, want %q", got, want)
+func TestOutputFollowsAndScrolls(t *testing.T) {
+	m := New(testConfig(nil))
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 20, Height: 10}) // body height 6
+	m.focus = TabOutput
+	for range 20 {
+		m, _ = update(t, m, content("line\n"))
+	}
+	if !m.output.AtBottom() {
+		t.Fatal("output does not follow the end")
+	}
+	m, _ = update(t, m, key("pgup"))
+	offset := m.output.YOffset()
+	if m.output.AtBottom() {
+		t.Fatal("pgup did not scroll up")
+	}
+	// New output does not move the screen while the user reads.
+	m, _ = update(t, m, content("more\n"))
+	if m.output.YOffset() != offset {
+		t.Errorf("offset moved from %d to %d on new output", offset, m.output.YOffset())
+	}
+	m, _ = update(t, m, key("home"))
+	if !m.output.AtTop() {
+		t.Error("home did not go to the top")
+	}
+	m, _ = update(t, m, key("end"))
+	if !m.output.AtBottom() {
+		t.Error("end did not go to the bottom")
 	}
 }
 
 func TestViewFitsWindow(t *testing.T) {
-	m := New(testConfig(nil))
+	cfg := testConfig(nil)
+	cfg.Input = strings.Repeat("入力テキスト ", 10)
+	m := New(cfg)
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 30, Height: 8})
-	for _, p := range []Pane{PanePatterns, PaneModels, PaneInput, PaneOutput} {
+	// Wide characters and emoji use two cells each.
+	m, _ = update(t, m, content(strings.Repeat("日本語の出力と絵文字 🎉 ", 10)))
+	for p := range tabCount {
 		m.focus = p
-		lines := strings.Split(m.View(), "\n")
+		lines := strings.Split(m.View().Content, "\n")
 		if len(lines) != 8 {
 			t.Errorf("%v: %d lines, want 8", p, len(lines))
 		}
 		for _, l := range lines {
-			if n := len([]rune(l)); n > 30 {
-				t.Errorf("%v: line %q is %d wide", p, l, n)
+			if w := lipgloss.Width(l); w > 30 {
+				t.Errorf("%v: line %q is %d cells wide", p, l, w)
 			}
 		}
 	}

@@ -79,7 +79,7 @@ func newTUITestRegistry(t *testing.T, vendor *tuiTestVendor) *core.PluginRegistr
 }
 
 func TestHandleTUINotSet(t *testing.T) {
-	handled, err := handleTUI(&Flags{}, nil)
+	handled, err := handleTUI(&Flags{}, nil, "")
 	if handled || err != nil {
 		t.Fatalf("got handled=%v err=%v, want false, nil", handled, err)
 	}
@@ -102,7 +102,7 @@ func TestHandleTUI(t *testing.T) {
 	}
 	t.Cleanup(func() { runTUI = oldRun })
 
-	handled, err := handleTUI(&Flags{TUI: true, Pattern: "summarize", Message: "piped text"}, registry)
+	handled, err := handleTUI(&Flags{TUI: true, Pattern: "summarize", Message: "piped text"}, registry, "tool text")
 	if !handled || err != nil {
 		t.Fatalf("got handled=%v err=%v, want true, nil", handled, err)
 	}
@@ -114,7 +114,7 @@ func TestHandleTUI(t *testing.T) {
 	if len(cfg.Models) != 2 || cfg.Models[0] != wantModels[0] || cfg.Models[1] != wantModels[1] {
 		t.Errorf("Models = %v, want %v", cfg.Models, wantModels)
 	}
-	if cfg.Pattern != "summarize" || cfg.Input != "piped text" {
+	if cfg.Pattern != "summarize" || cfg.Input != "piped text\ntool text" {
 		t.Errorf("Pattern = %q, Input = %q", cfg.Pattern, cfg.Input)
 	}
 	// With no -m flag, the TUI starts on the default model.
@@ -123,14 +123,27 @@ func TestHandleTUI(t *testing.T) {
 	}
 
 	var out strings.Builder
+	updates := make(chan domain.StreamUpdate)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for u := range updates {
+			if u.Type == domain.StreamTypeContent {
+				out.WriteString(u.Content)
+			}
+		}
+	}()
 	printed := captureStdout(t, func() {
 		err = cfg.Send(context.Background(), tui.Request{
-			Pattern: "extract_wisdom", Vendor: "TestVendor", Model: "model-b", Input: "the input",
-		}, func(s string) { out.WriteString(s) })
+			ModelOption: tui.ModelOption{Vendor: "TestVendor", Model: "model-b"}, Pattern: "extract_wisdom", Input: "the input",
+		}, updates)
 	})
+	close(updates)
+	<-done
 	must(t, err)
 
-	if got, want := out.String(), "Hello world\ndone"; got != want {
+	// The TUI removes control sequences. Here the stream is raw.
+	if got, want := out.String(), strings.Join(vendor.chunks, ""); got != want {
 		t.Errorf("streamed output = %q, want %q", got, want)
 	}
 	if len(printed) != 0 {
@@ -155,9 +168,34 @@ func TestHandleTUIWithModelFlag(t *testing.T) {
 	runTUI = func(c tui.Config) error { cfg = c; return nil }
 	t.Cleanup(func() { runTUI = oldRun })
 
-	_, err := handleTUI(&Flags{TUI: true, Vendor: "TestVendor", Model: "model-b"}, registry)
+	_, err := handleTUI(&Flags{TUI: true, Vendor: "TestVendor", Model: "model-b"}, registry, "")
 	must(t, err)
 	if cfg.Model != (tui.ModelOption{Vendor: "TestVendor", Model: "model-b"}) {
 		t.Errorf("Model = %v", cfg.Model)
+	}
+}
+
+func TestValidateTUIFlags(t *testing.T) {
+	if err := validateTUIFlags(&Flags{TUI: true, Pattern: "summarize", YouTube: "https://youtu.be/x"}); err != nil {
+		t.Errorf("valid flags: %v", err)
+	}
+	for _, f := range []*Flags{
+		{TUI: true, Output: "out.md"},
+		{TUI: true, Copy: true},
+		{TUI: true, Notification: true},
+		{TUI: true, Workflow: "w"},
+		{TUI: true, PrintPrompt: true},
+	} {
+		if err := validateTUIFlags(f); err == nil {
+			t.Errorf("no error for %+v", f)
+		}
+	}
+}
+
+// With --tui, the tool text goes to the TUI input. The tools do not print it
+// and exit, even with no pattern.
+func TestTUIIsChatRequest(t *testing.T) {
+	if !(&Flags{TUI: true}).IsChatRequest() {
+		t.Error("--tui is not a chat request")
 	}
 }

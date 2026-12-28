@@ -219,6 +219,7 @@ func (o *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return
 	}
 
+	var done bool
 	respFunc := func(resp ollamaChatResponse) {
 		channel <- domain.StreamUpdate{
 			Type:    domain.StreamTypeContent,
@@ -226,6 +227,7 @@ func (o *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		}
 
 		if resp.Done {
+			done = true
 			channel <- domain.StreamUpdate{
 				Type: domain.StreamTypeUsage,
 				Usage: &domain.UsageMetadata{
@@ -237,7 +239,13 @@ func (o *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		}
 	}
 
-	return o.chat(ctx, &req, respFunc)
+	if err = o.chat(ctx, &req, respFunc); err != nil {
+		return err
+	}
+	if !done {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
 }
 
 func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {

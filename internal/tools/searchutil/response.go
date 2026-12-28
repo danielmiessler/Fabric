@@ -20,8 +20,8 @@ const (
 )
 
 var (
-	ErrResponseTooLarge = errors.New("response body exceeds the size limit")
-	ErrRedirectRejected = errors.New("redirects are not followed")
+	ErrResponseTooLarge = i18n.Error("search_response_too_large")
+	ErrRedirectRejected = i18n.Error("search_redirect_rejected")
 )
 
 // NewHTTPClient blocks redirects to keep credentials and queries on the original host.
@@ -55,9 +55,9 @@ func DoLimit(client *http.Client, req *http.Request, limit int) ([]byte, error) 
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
 	if err != nil {
-		err = fmt.Errorf("reading response body: %w", err)
+		err = fmt.Errorf(i18n.T("search_failed_read_response_body"), err)
 	} else if len(body) > limit {
-		err = fmt.Errorf("%w of %d bytes", ErrResponseTooLarge, limit)
+		err = fmt.Errorf(i18n.T("search_response_too_large_limit"), ErrResponseTooLarge, limit)
 	}
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T("search_failed_decode_response"), err)

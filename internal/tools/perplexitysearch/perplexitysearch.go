@@ -93,7 +93,7 @@ func (c *Client) Search(query string) (ret string, err error) {
 
 	var result *searchResponse
 	if err = json.Unmarshal(body, &result); err == nil && result == nil {
-		err = errors.New("expected a search response, got null")
+		err = errors.New(i18n.T("perplexity_expected_search_response"))
 	}
 	if err != nil {
 		err = fmt.Errorf(i18n.T("search_failed_decode_response"), err)

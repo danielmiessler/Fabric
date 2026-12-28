@@ -120,3 +120,39 @@ func reportedUsage(updates []domain.StreamUpdate) *domain.UsageMetadata {
 	}
 	return nil
 }
+
+func TestSendStreamResponsesReturnsErrorEvent(t *testing.T) {
+	const errPayload = `{"type":"error","code":"server_error","message":"Stream aborted.","param":null,"sequence_number":2}`
+	for name, tc := range map[string]struct {
+		body    string
+		content string
+	}{
+		"before any text": {
+			body: sseEvent("error", errPayload),
+		},
+		"after some text": {
+			body: sseEvent("response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":1,"item_id":"i","output_index":0,"content_index":0,"delta":"Hel","logprobs":[]}`) +
+				sseEvent("error", errPayload),
+			content: "Hel",
+		},
+		"without event header": {
+			body: fmt.Sprintf("data: %s\n\n", errPayload),
+		},
+		"stops before trailing delta": {
+			body: sseEvent("error", errPayload) +
+				sseEvent("response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":3,"item_id":"i","output_index":0,"content_index":0,"delta":"LATE","logprobs":[]}`),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			updates, err := streamResponses(t, responsesSSE(tc.body))
+			require.EqualError(t, err, "response failed: Stream aborted. (server_error)")
+			var content string
+			for _, update := range updates {
+				if update.Type == domain.StreamTypeContent {
+					content += update.Content
+				}
+			}
+			require.Equal(t, tc.content, content)
+		})
+	}
+}

@@ -214,9 +214,11 @@ func (o *Client) sendStreamResponses(
 
 	req := o.buildResponseParams(msgs, opts)
 	stream := o.ApiClient.Responses.NewStreaming(ctx, req, o.requestOptions(opts.SessionID)...)
+	defer stream.Close()
 	var sources []string
 	var usage *domain.UsageMetadata
 	var failure error
+loop:
 	for stream.Next() {
 		event := stream.Current()
 		switch event.Type {
@@ -230,6 +232,15 @@ func (o *Client) sendStreamResponses(
 			incomplete := event.AsResponseIncomplete()
 			sources = searchResultSources(&incomplete.Response)
 			usage = responseUsage(incomplete.Response)
+		case string(constant.Error("").Default()):
+			// Responses API error events have no top-level "error" field, so ssestream
+			// delivers them as typed events instead of returning a StreamError.
+			streamErr := event.AsError()
+			failure = failedResponseError(responses.ResponseError{
+				Code:    responses.ResponseErrorCode(streamErr.Code),
+				Message: streamErr.Message,
+			})
+			break loop
 		case string(constant.ResponseFailed("").Default()):
 			// A failed response ends the stream without an SDK error.
 			failed := event.AsResponseFailed()

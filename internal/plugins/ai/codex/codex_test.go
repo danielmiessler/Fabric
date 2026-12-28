@@ -1077,3 +1077,71 @@ func TestSetupRejectsPlaintextRemoteAuthOrigin(t *testing.T) {
 		t.Fatalf("Setup() error = %v, want a refusal of http://auth.example.com", err)
 	}
 }
+
+// errorEventFrame is the flat SSE error event defined by the Responses API.
+const errorEventFrame = "event: error\ndata: {\"type\":\"error\",\"code\":\"server_error\",\"message\":\"Stream aborted.\",\"param\":null,\"sequence_number\":2}"
+
+func TestSendStreamReturnsErrorEvent(t *testing.T) {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
+			"type":  string(constant.ResponseOutputTextDelta("").Default()),
+			"delta": "partial",
+		}))
+		writeSSE(w, errorEventFrame)
+		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
+			"type":  string(constant.ResponseOutputTextDelta("").Default()),
+			"delta": "LATE",
+		}))
+	}))
+	defer apiServer.Close()
+
+	client := newConfiguredTestClient(t, apiServer.URL, "acct_err", testJWT("acct_err", time.Now().Add(time.Hour)))
+
+	updates := make(chan domain.StreamUpdate, 8)
+	err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+	}, &domain.ChatOptions{Model: "gpt-5.4"}, updates)
+	if want := "Stream aborted. (server_error)"; err == nil || err.Error() != want {
+		t.Fatalf("SendStream() error = %v, want %q", err, want)
+	}
+	var content string
+	for u := range updates {
+		if u.Type == domain.StreamTypeContent {
+			content += u.Content
+		}
+	}
+	if content != "partial" {
+		t.Fatalf("SendStream() content = %q, want %q", content, "partial")
+	}
+}
+
+func TestSendReturnsErrorEvent(t *testing.T) {
+	const delta = `data: {"type":"response.output_text.delta","delta":"partial"}`
+	for name, frames := range map[string][]string{
+		"after some text": {delta, errorEventFrame},
+		"before any text": {errorEventFrame},
+	} {
+		t.Run(name, func(t *testing.T) {
+			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for _, frame := range frames {
+					writeSSE(w, frame)
+				}
+			}))
+			defer apiServer.Close()
+
+			client := newConfiguredTestClient(t, apiServer.URL, "acct_err", testJWT("acct_err", time.Now().Add(time.Hour)))
+
+			text, err := client.Send(context.Background(), []*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+			}, &domain.ChatOptions{Model: "gpt-5.4"})
+			if want := "Stream aborted. (server_error)"; err == nil || err.Error() != want {
+				t.Fatalf("Send() error = %v, want %q", err, want)
+			}
+			if text != "" {
+				t.Fatalf("Send() text = %q, want empty", text)
+			}
+		})
+	}
+}

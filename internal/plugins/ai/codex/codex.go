@@ -288,6 +288,12 @@ func (c *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, o
 		case "response.completed":
 			resp := event.AsResponseCompleted().Response
 			completedResp = &resp
+		case string(constant.Error("").Default()):
+			streamErr := event.AsError()
+			return "", failedResponseError(responses.ResponseError{
+				Code:    responses.ResponseErrorCode(streamErr.Code),
+				Message: streamErr.Message,
+			})
 		case string(constant.ResponseFailed("").Default()):
 			return "", failedResponseError(event.AsResponseFailed().Response.Error)
 		}
@@ -349,6 +355,12 @@ func (c *Client) SendStream(
 					return err
 				}
 			}
+		case string(constant.Error("").Default()):
+			streamErr := event.AsError()
+			return failedResponseError(responses.ResponseError{
+				Code:    responses.ResponseErrorCode(streamErr.Code),
+				Message: streamErr.Message,
+			})
 		case string(constant.ResponseFailed("").Default()):
 			return failedResponseError(event.AsResponseFailed().Response.Error)
 		}

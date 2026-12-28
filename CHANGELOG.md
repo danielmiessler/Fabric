@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.680 (2026-12-28)
+
+### PR [#2514](https://github.com/danielmiessler/Fabric/pull/2514) by [shivanshjain456](https://github.com/shivanshjain456) and [ksylvan](https://github.com/ksylvan): fix(openai,codex): report Responses API error stream events
+
+- Fix(openai,codex): report Responses API error stream events
+- Return the provider error when a Responses API stream emits a flat `error` event (type `"error"` with top-level `code` and `message`), and stop reading trailing deltas in `openai.sendStreamResponses`, `codex.Send`, and `codex.SendStream`.
+
 ## v1.4.679 (2026-12-28)
 
 ### PR [#2513](https://github.com/danielmiessler/Fabric/pull/2513) by [ilyazub](https://github.com/ilyazub): feat: add SerpApi web search (--serpapi_search)

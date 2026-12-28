@@ -37,7 +37,6 @@ func NewChatter(db *fsdb.Db) *Chatter {
 	return &Chatter{db: db}
 }
 
-// recordFirstStreamError sends err to errChan when the channel has space. It discards later errors.
 // closeQuietly closes ch. A vendor may have closed ch before it panicked, so
 // the panic of a second close is ignored.
 func closeQuietly(ch chan domain.StreamUpdate) {
@@ -45,6 +44,7 @@ func closeQuietly(ch chan domain.StreamUpdate) {
 	close(ch)
 }
 
+// recordFirstStreamError sends err to errChan when the channel has space. It discards later errors.
 func recordFirstStreamError(errChan chan error, err error) {
 	if err == nil {
 		return
@@ -74,6 +74,15 @@ func joinPromptSections(parts ...string) string {
 // It tests o.model, not opts.Model. GetChatter sets o.model to the vendor's spelling of the name.
 func (o *Chatter) NeedsRawMode() bool {
 	return o.vendor != nil && o.vendor.NeedsRawMode(o.model)
+}
+
+// Used returns the vendor name and model that Send uses. GetChatter fills them
+// in from the defaults when the caller names neither.
+func (o *Chatter) Used() (vendor, model string) {
+	if o.vendor != nil {
+		vendor = o.vendor.GetName()
+	}
+	return vendor, o.model
 }
 
 // Send processes a chat request and applies file changes for create_coding_feature pattern

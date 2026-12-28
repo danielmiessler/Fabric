@@ -28,3 +28,26 @@ func TestPrepareChatPatternModelOnlyWithoutModel(t *testing.T) {
 		t.Errorf("model set: vendor = %q, model = %q, want VendorA and model-a", withModel.Vendor, withModel.Model)
 	}
 }
+
+// The default language of the registry applies, and a language flag overrides it.
+func TestPrepareChatDefaultLanguage(t *testing.T) {
+	vendor := &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}}
+	registry := newTUITestRegistry(t, vendor)
+	registry.Language.DefaultLanguage.Value = "de"
+
+	_, req, _, err := prepareChat(context.Background(), &Flags{Vendor: "TestVendor", Model: "model-a", Message: "x"}, registry, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Language != "de" {
+		t.Errorf("language = %q, want the default de", req.Language)
+	}
+
+	_, req, _, err = prepareChat(context.Background(), &Flags{Vendor: "TestVendor", Model: "model-a", Message: "x", Language: "fr"}, registry, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Language != "fr" {
+		t.Errorf("language = %q, want fr from the flag", req.Language)
+	}
+}

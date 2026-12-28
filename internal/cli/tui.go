@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/term"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
@@ -82,10 +84,9 @@ func checkTUITerminal(stdin, stdout *os.File) error {
 	return nil
 }
 
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
+// isTerminal reports whether f is a terminal. A character device such as
+// /dev/null is not one. Tests replace it.
+var isTerminal = func(f *os.File) bool { return term.IsTerminal(f.Fd()) }
 
 // handleTUI starts the terminal UI when --tui is set. The text of
 // --transcribe-file, --readability and the tools (for example -y) is the
@@ -156,7 +157,7 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 		Input:   flags.Message,
 		Extra:   len(flags.Attachments) > 0 || flags.Context != "" || flags.Session != "",
 		Notice:  strings.Join(notices, "\n"),
-		Send: func(ctx context.Context, req tui.Request, updates chan<- domain.StreamUpdate) error {
+		Send: func(ctx context.Context, req tui.Request, updates chan<- domain.StreamUpdate) (tui.ModelOption, error) {
 			return sendTUIRequest(ctx, flags, registry, req, updates)
 		},
 	})
@@ -166,19 +167,19 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 	return true, err
 }
 
-// redirectDebugLog sends debug output to a private file while the TUI owns
-// the screen. Debug lines written to stderr would draw over the screen. The
-// returned restore function puts stderr back. The path is empty when debug
-// output is off, and then restore does nothing.
+// redirectDebugLog keeps log lines off the screen while the TUI owns it. With
+// debug output on, they go to a private file. Otherwise they are dropped,
+// including the lines that are always written. The returned restore function
+// puts stderr back. The path is empty when debug output is off.
 func redirectDebugLog() (restore func(), path string, err error) {
-	restore = func() {}
 	if debuglog.GetLevel() == debuglog.Off {
-		return restore, "", nil
+		debuglog.SetOutput(io.Discard)
+		return func() { debuglog.SetOutput(os.Stderr) }, "", nil
 	}
 	// os.CreateTemp makes the file readable by its owner only.
 	f, err := os.CreateTemp("", "fabric-tui-debug-*.log")
 	if err != nil {
-		return restore, "", err
+		return func() {}, "", err
 	}
 	debuglog.SetOutput(f)
 	restore = func() {
@@ -215,7 +216,7 @@ func tuiModelOptions(models *ai.VendorsModels) []tui.ModelOption {
 func vendorsWithModel(options []tui.ModelOption, model string) []string {
 	var vendors []string
 	for _, o := range options {
-		if strings.EqualFold(o.Model, model) {
+		if strings.EqualFold(o.Model, model) && !slices.Contains(vendors, o.Vendor) {
 			vendors = append(vendors, o.Vendor)
 		}
 	}
@@ -226,14 +227,11 @@ func vendorsWithModel(options []tui.ModelOption, model string) []string {
 // CLI run. The other flags of the command line, such as --temperature,
 // --session or -v, apply too. The chatter does not print the reply. It sends
 // the stream updates to updates.
-func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegistry, req tui.Request, updates chan<- domain.StreamUpdate) error {
-	// The pattern would write files, and a TTS model needs an audio file.
-	// The TUI has no place for either.
+// It returns the vendor and model that ran, for the done status.
+func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegistry, req tui.Request, updates chan<- domain.StreamUpdate) (tui.ModelOption, error) {
+	// The pattern would write files. The TUI has no place for that.
 	if req.Pattern == "create_coding_feature" {
-		return fmt.Errorf(i18n.T("tui_pattern_writes_files"), req.Pattern)
-	}
-	if isTTSModel(req.Model) {
-		return fmt.Errorf(i18n.T("tui_tts_model"), req.Model)
+		return tui.ModelOption{}, fmt.Errorf(i18n.T("tui_pattern_writes_files"), req.Pattern)
 	}
 
 	flags.Pattern = req.Pattern
@@ -241,13 +239,21 @@ func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegis
 	flags.Model = req.Model
 	flags.Message = req.Input
 	flags.Stream = true
+	// FABRIC_MODEL_<PATTERN> can choose the model, so the TTS check uses the chosen model.
+	applyPatternModel(&flags)
+	// A TTS model needs an audio file. The TUI has no place for one.
+	if isTTSModel(flags.Model) {
+		return tui.ModelOption{}, fmt.Errorf(i18n.T("tui_tts_model"), flags.Model)
+	}
 
 	chatter, chatReq, opts, err := prepareChat(ctx, &flags, registry, "fabric --tui")
 	if err != nil {
-		return err
+		return tui.ModelOption{}, err
 	}
 	opts.UpdateChan = updates
 	opts.Quiet = true
 	_, err = chatter.Send(ctx, chatReq, opts)
-	return err
+	// Report the model that ran. It may come from the defaults, not from flags.
+	vendor, model := chatter.Used()
+	return tui.ModelOption{Vendor: vendor, Model: model}, err
 }

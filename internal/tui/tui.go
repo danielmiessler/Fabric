@@ -70,8 +70,15 @@ type Request struct {
 // each error, because the status line shows it, and it must not write to
 // updates after it returns. It must not close updates. An empty Request
 // Model means the default model of Fabric, and an empty Pattern means that
-// the input is the whole request.
-type SendFunc func(ctx context.Context, req Request, updates chan<- domain.StreamUpdate) error
+// the input is the whole request. It returns the vendor and model that ran,
+// so that the done status names the model that was used.
+type SendFunc func(ctx context.Context, req Request, updates chan<- domain.StreamUpdate) (ModelOption, error)
+
+// runResult is the end of a run: the model that ran and the error, if any.
+type runResult struct {
+	used ModelOption
+	err  error
+}
 
 // tuiMaxInputLines is the most lines that the input widget keeps. The value
 // matches maxLines in the textarea package, which does not export it.
@@ -129,7 +136,7 @@ type listMsg struct {
 }
 
 // doneMsg ends a run.
-type doneMsg struct{ err error }
+type doneMsg struct{ res runResult }
 
 // Model is the Bubble Tea model of the TUI.
 type Model struct {
@@ -149,17 +156,17 @@ type Model struct {
 	inputText  string
 	inputShown string
 
-	text       string // the sanitized reply
-	held       string // an escape sequence that is not complete yet
-	running    bool
-	canceling  bool   // a cancel was asked, and the run has not ended yet
-	doneStatus string // the status of a completed run, with its pattern and model
-	cancel     context.CancelFunc
-	updates    chan domain.StreamUpdate
-	errc       chan error
-	status     string
-	width      int
-	height     int
+	text      string // the sanitized reply
+	held      string // an escape sequence that is not complete yet
+	running   bool
+	canceling bool   // a cancel was asked, and the run has not ended yet
+	runName   string // the pattern label of the run, for the done status
+	cancel    context.CancelFunc
+	updates   chan domain.StreamUpdate
+	errc      chan runResult
+	status    string
+	width     int
+	height    int
 }
 
 // New returns the start state of the TUI.
@@ -185,7 +192,7 @@ func New(cfg Config) Model {
 	input.MaxHeight = 0
 	input.MaxWidth = 0
 	input.Placeholder = i18n.T("tui_input_placeholder")
-	input.SetValue(lineFeeds(cfg.Input))
+	input.SetValue(markTabs(lineFeeds(cfg.Input)))
 	lost := strings.Count(lineFeeds(cfg.Input), "\n")+1 > tuiMaxInputLines
 
 	output := viewport.New()
@@ -229,7 +236,7 @@ func New(cfg Config) Model {
 	}
 	if lost {
 		// The widget kept only the first lines, so only those are sent.
-		m.inputText = m.inputShown
+		m.inputText = unmarkTabs(m.inputShown)
 		m.status = i18n.T("tui_status_input_limit")
 	}
 	m.resize()
@@ -248,6 +255,15 @@ func sameModel(opt, want ModelOption) bool {
 func lineFeeds(s string) string {
 	return strings.ReplaceAll(s, "\r\n", "\n")
 }
+
+// tabMark stands in for a tab in the input widget, because the widget turns
+// every tab into four spaces. It is shown as an arrow and read back as a tab.
+// ponytail: a typed U+E000 is also read back as a tab. Drop it on input if that matters.
+const tabMark = '\uE000'
+
+func markTabs(s string) string { return strings.ReplaceAll(s, "\t", string(tabMark)) }
+
+func unmarkTabs(s string) string { return strings.ReplaceAll(s, string(tabMark), "\t") }
 
 // newDelegate returns the item delegate for a light or dark background.
 func newDelegate(isDark bool) list.DefaultDelegate {
@@ -291,7 +307,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case domain.StreamUpdate:
 		return m.handleStream(msg)
 	case doneMsg:
-		return m.finishRun(msg.err)
+		return m.finishRun(msg.res)
+	case tea.PasteMsg:
+		if m.focus == TabInput {
+			msg.Content = markTabs(msg.Content)
+		}
+		return m, m.updateFocused(msg)
 	case listMsg:
 		var cmd tea.Cmd
 		switch msg.tab {
@@ -319,7 +340,7 @@ func (m Model) handleStream(u domain.StreamUpdate) (tea.Model, tea.Cmd) {
 	return m, m.waitForStream()
 }
 
-func (m Model) finishRun(err error) (tea.Model, tea.Cmd) {
+func (m Model) finishRun(res runResult) (tea.Model, tea.Cmd) {
 	// A sequence that the stream did not finish is not text. Its bytes (for
 	// example "[3" after a cut ESC) would show on the screen if it were kept.
 	m.held = ""
@@ -327,9 +348,10 @@ func (m Model) finishRun(err error) (tea.Model, tea.Cmd) {
 	m.canceling = false
 	m.cancel()
 	m.cancel, m.updates, m.errc = nil, nil, nil
+	err := res.err
 	switch {
 	case err == nil:
-		m.status = m.doneStatus
+		m.status = fmt.Sprintf(i18n.T("tui_status_done_run"), m.runName, modelText(res.used))
 	case errors.Is(err, context.Canceled):
 		m.status = i18n.T("tui_status_canceled")
 	default:
@@ -469,6 +491,8 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	text := m.input.Value()
 	if text == m.inputShown {
 		text = m.inputText
+	} else {
+		text = unmarkTabs(text)
 	}
 	input := strings.TrimSpace(lineFeeds(text))
 	if m.pattern == "" && input == "" && !m.cfg.Extra {
@@ -478,18 +502,18 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	updates := make(chan domain.StreamUpdate, 64)
-	errc := make(chan error, 1)
+	errc := make(chan runResult, 1)
 	req := Request{ModelOption: m.model, Pattern: m.pattern, Input: input}
 	send := m.cfg.Send
 	go func() {
-		err := callSend(ctx, send, req, updates)
+		used, err := callSend(ctx, send, req, updates)
 		// Only the user cancels this context, and only before the run ends.
 		// A cancel shows as canceled, even when the vendor returned nil or
 		// another error. A run that was not canceled keeps its own result.
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
-		errc <- err
+		errc <- runResult{used: used, err: err}
 		close(updates)
 	}()
 
@@ -498,14 +522,14 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	m.output.GotoTop()
 	m.running = true
 	m.cancel, m.updates, m.errc = cancel, updates, errc
-	m.doneStatus = fmt.Sprintf(i18n.T("tui_status_done_run"), m.patternLabel(), m.modelLabel())
-	m.status = fmt.Sprintf(i18n.T("tui_status_running"), m.patternLabel(), m.modelLabel())
+	m.runName = m.patternLabel()
+	m.status = fmt.Sprintf(i18n.T("tui_status_running"), m.runName, m.modelLabel())
 	m.setFocus(TabOutput)
 	return m, m.waitForStream()
 }
 
 // callSend runs send. A panic becomes an error, so the terminal stays usable.
-func callSend(ctx context.Context, send SendFunc, req Request, updates chan domain.StreamUpdate) (err error) {
+func callSend(ctx context.Context, send SendFunc, req Request, updates chan domain.StreamUpdate) (used ModelOption, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf(i18n.T("tui_status_panic"), r)
@@ -530,7 +554,7 @@ func (m Model) waitForStream() tea.Cmd {
 	return func() tea.Msg {
 		u, ok := <-updates
 		if !ok {
-			return doneMsg{err: <-errc}
+			return doneMsg{res: <-errc}
 		}
 		for u.Type == domain.StreamTypeContent {
 			select {
@@ -590,8 +614,11 @@ func (m Model) patternLabel() string {
 	return cleanText(m.pattern)
 }
 
-func (m Model) modelLabel() string {
-	if s := m.model.String(); s != "" {
+func (m Model) modelLabel() string { return modelText(m.model) }
+
+// modelText returns the model as it is shown. An empty model is the default.
+func modelText(opt ModelOption) string {
+	if s := opt.String(); s != "" {
 		return cleanText(s)
 	}
 	return i18n.T("tui_default_model")
@@ -602,6 +629,7 @@ func (m *Model) applyTheme(isDark bool) {
 	for _, l := range []*list.Model{&m.patterns, &m.models} {
 		l.SetDelegate(newDelegate(isDark))
 		l.Styles = list.DefaultStyles(isDark)
+		l.FilterInput.SetStyles(l.Styles.Filter)
 	}
 	m.input.SetStyles(textarea.DefaultStyles(isDark))
 }
@@ -652,7 +680,7 @@ func (m Model) View() tea.View {
 	case TabModels:
 		body = listView(m.models, "tui_no_models")
 	case TabInput:
-		body = m.input.View()
+		body = strings.ReplaceAll(m.input.View(), string(tabMark), "→")
 	case TabOutput:
 		body = m.output.View()
 	}

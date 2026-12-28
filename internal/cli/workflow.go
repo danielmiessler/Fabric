@@ -156,7 +156,7 @@ func runWorkflow(
 		msg := &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: stepInput}
 		// The attachments belong to the input of the run, so only the first step gets them.
 		if i == 0 && len(flags.Attachments) > 0 {
-			if msg.MultiContent, err = flags.attachmentParts(); err != nil {
+			if msg.MultiContent, err = flags.attachmentParts(context.Background()); err != nil {
 				return "", stepErr(err)
 			}
 		}

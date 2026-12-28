@@ -929,3 +929,54 @@ func captureStdout(t *testing.T, fn func()) []byte {
 	printed, _ := io.ReadAll(r)
 	return printed
 }
+
+// panicVendor panics in SendStream and does not close the channel.
+type panicVendor struct{ mockVendor }
+
+func (panicVendor) SendStream(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions, chan domain.StreamUpdate) error {
+	panic("vendor broke")
+}
+
+func TestChatter_Send_VendorPanicBecomesError(t *testing.T) {
+	chatter := &Chatter{db: fsdb.NewDb(t.TempDir()), Stream: true, vendor: &panicVendor{}, model: "test-model"}
+	request := &domain.ChatRequest{Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+	type result struct{ err error }
+	done := make(chan result, 1)
+	go func() {
+		_, err := chatter.Send(context.Background(), request, &domain.ChatOptions{})
+		done <- result{err}
+	}()
+	select {
+	case r := <-done:
+		if r.err == nil || !strings.Contains(r.err.Error(), "vendor broke") {
+			t.Fatalf("err = %v, want the panic as an error", r.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Send did not return after a vendor panic")
+	}
+}
+
+// A quiet run does not print the new-session notice. The TUI uses Quiet.
+func TestChatter_Send_QuietRunDoesNotAnnounceSession(t *testing.T) {
+	for _, quiet := range []bool{false, true} {
+		t.Run(fmt.Sprintf("quiet=%v", quiet), func(t *testing.T) {
+			db := fsdb.NewDb(t.TempDir())
+			if err := db.Sessions.Configure(); err != nil {
+				t.Fatal(err)
+			}
+			chatter := &Chatter{db: db, vendor: &mockVendor{sendFunc: func(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+				return "ok", nil
+			}}, model: "test-model"}
+			request := &domain.ChatRequest{SessionName: "new-session", Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+
+			out := string(captureStdout(t, func() {
+				if _, err := chatter.Send(context.Background(), request, &domain.ChatOptions{Quiet: quiet}); err != nil {
+					t.Fatal(err)
+				}
+			}))
+			if has := strings.Contains(out, "new-session"); has == quiet {
+				t.Errorf("notice printed = %v with quiet = %v, output %q", has, quiet, out)
+			}
+		})
+	}
+}

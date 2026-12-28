@@ -2,10 +2,12 @@ package anthropic
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	neturl "net/url"
 	"strings"
 	"testing"
 
@@ -199,4 +201,28 @@ func TestConfigureKeyHeader(t *testing.T) {
 			require.Equal(t, tt.wantAPIKey, apiKey)
 		})
 	}
+}
+
+// A password in the base URL must keep working as Basic auth, and must not
+// show in the error text, because the TUI shows the full error.
+func TestConfigureKeepsURLPasswordOutOfErrors(t *testing.T) {
+	var auth string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		http.Error(w, `{"type":"error","error":{"type":"authentication_error","message":"invalid"}}`, http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	u, err := neturl.Parse(server.URL)
+	require.NoError(t, err)
+	u.User = neturl.UserPassword("proxyuser", "s3cret-pass")
+
+	an := NewClient()
+	an.ApiBaseURL.Value = u.String()
+	an.ApiKey.Value = "test-key"
+	require.NoError(t, an.configure())
+	_, err = an.Send(context.Background(), []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}, &domain.ChatOptions{Model: "claude-opus-5-5"})
+
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "s3cret-pass")
+	require.Equal(t, "Basic "+base64.StdEncoding.EncodeToString([]byte("proxyuser:s3cret-pass")), auth)
 }

@@ -37,6 +37,13 @@ func NewChatter(db *fsdb.Db) *Chatter {
 	return &Chatter{db: db}
 }
 
+// closeQuietly closes ch. A vendor may have closed ch before it panicked, so
+// the panic of a second close is ignored.
+func closeQuietly(ch chan domain.StreamUpdate) {
+	defer func() { _ = recover() }()
+	close(ch)
+}
+
 // recordFirstStreamError sends err to errChan when the channel has space. It discards later errors.
 func recordFirstStreamError(errChan chan error, err error) {
 	if err == nil {
@@ -69,6 +76,15 @@ func (o *Chatter) NeedsRawMode() bool {
 	return o.vendor != nil && o.vendor.NeedsRawMode(o.model)
 }
 
+// Used returns the vendor name and model that Send uses. GetChatter fills them
+// in from the defaults when the caller names neither.
+func (o *Chatter) Used() (vendor, model string) {
+	if o.vendor != nil {
+		vendor = o.vendor.GetName()
+	}
+	return vendor, o.model
+}
+
 // Send processes a chat request and applies file changes for create_coding_feature pattern
 func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *domain.ChatOptions) (session *fsdb.Session, err error) {
 	if o.NeedsRawMode() {
@@ -88,7 +104,8 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 	}
 
 	// A dry run does not save the session, so it does not announce a new one.
-	if session, err = o.BuildSession(request, opts.Raw, !o.DryRun); err != nil {
+	// A dry run and a TUI run do not print the new-session notice. The TUI draws the screen.
+	if session, err = o.BuildSession(request, opts.Raw, !o.DryRun && !opts.Quiet); err != nil {
 		return
 	}
 
@@ -139,6 +156,14 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 
 		go func() {
 			defer close(done)
+			// A vendor panic becomes an error. Vendors do not defer the close of
+			// responseChan, so the recover closes it. Otherwise the loop below waits forever.
+			defer func() {
+				if r := recover(); r != nil {
+					recordFirstStreamError(errChan, fmt.Errorf(i18n.T("chatter_error_vendor_panic"), r))
+					closeQuietly(responseChan)
+				}
+			}()
 			if streamErr := o.vendor.SendStream(ctx, session.GetVendorMessages(), opts, responseChan); streamErr != nil {
 				recordFirstStreamError(errChan, &domain.ProviderError{Err: streamErr})
 			}
@@ -226,7 +251,8 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 	}
 
 	// Apply file changes only in CLI mode, where UpdateChan is nil.
-	// API mode streams responses and must not write files without supervision.
+	// API mode and the TUI stream responses (the TUI sets UpdateChan). They must
+	// not write files without supervision. The TUI refuses this pattern before the run.
 	// A dry run reply is the request text, and the pattern in it has an example
 	// of the file changes format. Do not apply that example.
 	if request.PatternName == "create_coding_feature" && opts.UpdateChan == nil && !o.DryRun {

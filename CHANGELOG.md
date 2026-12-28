@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.686 (2026-12-28)
+
+### PR [#2518](https://github.com/danielmiessler/Fabric/pull/2518) by [dholakashyap](https://github.com/dholakashyap) and [ksylvan](https://github.com/ksylvan): fix(youtube): show the yt-dlp error when there are no subtitles
+
+- Show the error of `yt-dlp`, for example "Private video", when a YouTube video gives no subtitles. Before, the message was only "no VTT files found in directory".
+
 ## v1.4.685 (2026-12-28)
 
 ### PR [#2520](https://github.com/danielmiessler/Fabric/pull/2520) by [xiami-sh](https://github.com/xiami-sh) and [ksylvan](https://github.com/ksylvan): fix(ollama): report streams that end before done

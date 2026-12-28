@@ -1,3 +1,0 @@
-### PR [#2518](https://github.com/danielmiessler/Fabric/pull/2518) by [dholakashyap](https://github.com/dholakashyap) and [ksylvan](https://github.com/ksylvan): fix(youtube): show the yt-dlp error when there are no subtitles
-
-- Show the error of `yt-dlp`, for example "Private video", when a YouTube video gives no subtitles. Before, the message was only "no VTT files found in directory".

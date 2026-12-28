@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -337,5 +340,32 @@ func TestGapHandleErrs(t *testing.T) {
 	runTUI = func(tui.Config) error { return errors.New("tty") }
 	if _, err := handleTUI(&Flags{TUI: true}, gapReg(t, gv("V", "a")), ""); err == nil {
 		t.Error("no runTUI error")
+	}
+}
+
+// TG8: text from a tool (-u, a scraped page) reaches the TUI start input. The
+// scrape request goes to an offline stub, so the test needs no network.
+func TestCliToolTextReachesTUI(t *testing.T) {
+	var requests atomic.Int32
+	stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
+		// Other clients, such as the model list, also use this transport. Only the scrape counts.
+		if !strings.Contains(r.URL.Path, "example.com/article") {
+			http.NotFound(w, r)
+			return
+		}
+		requests.Add(1)
+		_, _ = io.WriteString(w, "SCRAPED PAGE TEXT")
+	})
+	got := stubCli(t)
+
+	must(t, runCli(t, "--tui", "-u", "https://example.com/article", "-p", "summarize"))
+	if n := requests.Load(); n != 1 {
+		t.Fatalf("scrape requests = %d, want 1", n)
+	}
+	if len(*got) != 1 {
+		t.Fatalf("the TUI started %d times, want 1", len(*got))
+	}
+	if input := (*got)[0].Input; strings.Count(input, "SCRAPED PAGE TEXT") != 1 {
+		t.Errorf("input = %q, want the scraped text once", input)
 	}
 }

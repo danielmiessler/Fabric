@@ -301,7 +301,8 @@ func (m Model) handleStream(u domain.StreamUpdate) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) finishRun(err error) (tea.Model, tea.Cmd) {
-	m.appendOutput(cleanText(m.held))
+	// A sequence that the stream did not finish is not text. Its bytes (for
+	// example "[3" after a cut ESC) would show on the screen if it were kept.
 	m.held = ""
 	m.running = false
 	m.canceling = false
@@ -455,9 +456,10 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	send := m.cfg.Send
 	go func() {
 		err := callSend(ctx, send, req, updates)
-		// A cancel shows as canceled, even when the vendor returned another
-		// error. A nil error means the reply is complete, so it stays done.
-		if err != nil && ctx.Err() != nil {
+		// Only the user cancels this context, and only before the run ends.
+		// A cancel shows as canceled, even when the vendor returned nil or
+		// another error. A run that was not canceled keeps its own result.
+		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
 		errc <- err

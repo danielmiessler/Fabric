@@ -371,9 +371,10 @@ func TestCancelRun(t *testing.T) {
 }
 
 func TestEscCancelsRun(t *testing.T) {
+	// The chatter wraps a context error in a ProviderError. The status must still read canceled.
 	send := func(ctx context.Context, _ Request, _ chan<- domain.StreamUpdate) error {
 		<-ctx.Done()
-		return ctx.Err()
+		return &domain.ProviderError{Err: ctx.Err()}
 	}
 	m := New(testConfig(send))
 	m.input.SetValue("text")
@@ -382,6 +383,41 @@ func TestEscCancelsRun(t *testing.T) {
 	m = drain(t, m, cmd)
 	if m.status != i18n.T("tui_status_canceled") {
 		t.Errorf("status = %q, want canceled", m.status)
+	}
+}
+
+// TG17: a run that the user canceled shows canceled, also when the vendor returns nil.
+func TestCancelWithNilReturnShowsCanceled(t *testing.T) {
+	send := func(ctx context.Context, _ Request, _ chan<- domain.StreamUpdate) error {
+		<-ctx.Done()
+		return nil
+	}
+	m := New(testConfig(send))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m, _ = update(t, m, key("esc"))
+	m = drain(t, m, cmd)
+	if m.status != i18n.T("tui_status_canceled") {
+		t.Errorf("status = %q, want canceled", m.status)
+	}
+}
+
+// TG17: a run that finishes without a cancel keeps the done status.
+func TestSuccessfulRunStaysDone(t *testing.T) {
+	send := func(_ context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
+		updates <- content("reply")
+		return nil
+	}
+	cfg := testConfig(send)
+	cfg.Pattern = "summarize"
+	cfg.Model = ModelOption{Vendor: "OpenAI", Model: "gpt-4o"}
+	m := New(cfg)
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+	want := fmt.Sprintf(i18n.T("tui_status_done_run"), "summarize", "OpenAI|gpt-4o")
+	if m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
 	}
 }
 
@@ -682,16 +718,32 @@ func TestStartModelNotInList(t *testing.T) {
 
 // TG13: an escape sequence cut off at the end of a reply keeps its ESC out of the screen.
 func TestIncompleteEscapeAtEnd(t *testing.T) {
-	cfg := testConfig(func(_ context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
-		updates <- content("first\x1b[3")
-		return nil
-	})
-	m := New(cfg)
-	m.input.SetValue("text")
-	m, cmd := update(t, m, key("ctrl+s"))
-	m = drain(t, m, cmd)
-	if strings.Contains(m.text, "\x1b") || !strings.HasPrefix(m.text, "first") {
-		t.Errorf("output = %q, want no ESC and the text before it", m.text)
+	for _, tc := range []struct {
+		name   string
+		chunks []string
+		want   string
+	}{
+		{"CSI cut off", []string{"first\x1b[3"}, "first"},
+		{"lone ESC at end", []string{"keep\x1b"}, "keep"},
+		{"OSC without end", []string{"a\x1b]0;title"}, "a"},
+		{"CSI completed by the next chunk", []string{"first\x1b[", "31mred"}, "firstred"},
+		{"complete SGR is removed", []string{"Hello \x1b[31mred\x1b[0m"}, "Hello red"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := testConfig(func(_ context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
+				for _, c := range tc.chunks {
+					updates <- content(c)
+				}
+				return nil
+			})
+			m := New(cfg)
+			m.input.SetValue("text")
+			m, cmd := update(t, m, key("ctrl+s"))
+			m = drain(t, m, cmd)
+			if m.text != tc.want {
+				t.Errorf("output = %q, want %q", m.text, tc.want)
+			}
+		})
 	}
 }
 

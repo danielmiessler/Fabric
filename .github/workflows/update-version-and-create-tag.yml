@@ -30,7 +30,7 @@ jobs:
     steps:
       # This checkout keeps the job token. The pull and push steps use it.
       - name: Checkout repository
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 

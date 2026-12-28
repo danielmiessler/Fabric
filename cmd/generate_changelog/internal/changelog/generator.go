@@ -35,7 +35,10 @@ func New(cfg *config.Config) (*Generator, error) {
 		return nil, fmt.Errorf("failed to get repo info: %w", err)
 	}
 
-	ghClient := github.NewClient(cfg.GitHubToken, owner, repo)
+	ghClient, err := github.NewClient(cfg.GitHubToken, owner, repo)
+	if err != nil {
+		return nil, err
+	}
 
 	var c *cache.Cache
 	if !cfg.NoCache {

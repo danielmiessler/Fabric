@@ -4,54 +4,29 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
 
 ## Prerequisites
 
-- **yt-dlp**: Required for transcript extraction. Install on MacOS with:
+Use [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) for transcripts without an API key. On macOS, run `brew install yt-dlp`.
+For comments, metadata, and playlists, configure a YouTube API key or Tapline with `fabric --setup`.
 
-  ```bash
-  brew install yt-dlp
-  ```
+### Optional hosted transcript providers
 
-  Or use the package manager of your choice for your operating system.
+Set a key with `fabric --setup` or the environment variable below. Remove the key to disable the provider.
+Fabric tries providers in table order, skips providers without keys, and stops at the first transcript.
+If none returns a transcript, Fabric runs yt-dlp.
 
-  See the [yt-dlp wiki page](https://github.com/yt-dlp/yt-dlp/wiki/Installation) for your specific installation instructions.
+| Provider | Environment variable | Credit cost |
+| --- | --- | --- |
+| [Tapline](https://tapline.sh) | `TAPLINE_API_KEY` | [Varies by endpoint](https://api.tapline.sh/openapi.json). Balance checks are free. |
+| [TranscriptFetch](https://transcriptfetch.com) | `TRANSCRIPTFETCH_API_KEY` | [One per transcript](https://transcriptfetch.com/api/v2/openapi.json). Failed requests are free. |
+| [Suprsonic](https://suprsonic.ai/get-api-key) | `SUPRSONIC_API_KEY` | [One per successful call](https://suprsonic.ai/apis/video-info). No captions: free. A language fallback can cost two credits in total. |
 
-- **YouTube API Key** (optional): Only needed for comments and metadata extraction. Configure with:
+Hosted providers do not use `--yt-dlp-args`. If the requested language (`-g`) is unavailable, Fabric can return captions in another language.
+TranscriptFetch and Suprsonic use existing captions only. Fabric does not request paid audio transcription from them.
 
-  ```bash
-  fabric --setup
-  ```
+**Server access:** Set `--api-key` with `fabric --serve`. Otherwise, any REST client can spend your credits.
 
-- **Tapline API Key** (optional): Gets transcripts, comments, metadata and playlists over HTTPS, with no yt-dlp and no YouTube API key. Get a key at [tapline.sh](https://tapline.sh), then set it in `fabric --setup` (Tapline) or as `TAPLINE_API_KEY`. With the key set:
-  - Transcripts come from Tapline first. If Tapline fails, Fabric prints the error and uses yt-dlp as before.
-  - Comments, metadata and playlists come from Tapline first. If Tapline fails and a YouTube API key is set, Fabric uses the YouTube API.
-  - Each call spends credits. The [endpoint reference](https://api.tapline.sh/openapi.json) lists the cost of each call. The balance check (`/v1/account/credits`) is free.
-
-  When Tapline answers, these results differ from yt-dlp and the YouTube API:
-  - `--yt-dlp-args` has no effect on the transcript.
-  - The transcript can be in a different language from `-g` when the video has no track in that language. Fabric prints a message when this happens.
-  - `--comments` gives about 20 top-level comments, without replies.
-  - `--metadata` has an empty `categoryId`, and `publishedAt` is a date without a time when Tapline has no upload time for the video.
-
-  On a `fabric --serve` server with a Tapline key, every REST client can spend Tapline credits. Set a server API key with `--api-key`.
-
-  Remove the key to turn Tapline off.
-
-- **TranscriptFetch API Key** (optional): Gets transcripts over HTTPS, with no yt-dlp. Comments, metadata and playlists do not use it. Get a key at [transcriptfetch.com](https://transcriptfetch.com), then set it in `fabric --setup` (TranscriptFetch) or as `TRANSCRIPTFETCH_API_KEY`. With the key set:
-  - Fabric asks TranscriptFetch before yt-dlp. If it fails, Fabric prints the error and uses yt-dlp as before. If a Tapline key is set too, Tapline goes first.
-  - Each transcript spends one credit, and a failed request is free. Fabric only asks for captions the video already has, so it never pays for audio transcription. The [endpoint reference](https://transcriptfetch.com/api/v2/openapi.json) has the details.
-  - `--yt-dlp-args` has no effect on the transcript, and the transcript can be in a different language from `-g`, as with Tapline.
-
-  On a `fabric --serve` server with a TranscriptFetch key, every REST client can spend its credits. Set a server API key with `--api-key`.
-
-  Remove the key to turn TranscriptFetch off.
-
-- **Suprsonic API Key** (optional): Gets transcripts over HTTPS, with no yt-dlp. Comments, metadata and playlists do not use it. [Get a key](https://suprsonic.ai/get-api-key?utm_source=fabric&utm_medium=setup), then set it in `fabric --setup` (Suprsonic) or as `SUPRSONIC_API_KEY`. With the key set:
-  - Fabric asks Suprsonic before yt-dlp. If it fails, Fabric prints the error and uses yt-dlp as before. If a Tapline or TranscriptFetch key is set too, those go first, in that order.
-  - A new key comes with 25 free credits, and each transcript spends one. A failed request and a video with no captions are free. A request for a language that the video does not have spends one credit when it has captions in other languages, and Fabric then asks for the language spoken in the video. See the [plans](https://suprsonic.ai/plans).
-  - `--yt-dlp-args` has no effect on the transcript, and the transcript can be in a different language from `-g`, as with Tapline.
-
-  On a `fabric --serve` server with a Suprsonic key, every REST client can spend its credits. Set a server API key with `--api-key`.
-
-  Remove the key to turn Suprsonic off.
+For comments, metadata, and playlists, Fabric tries Tapline first, then the YouTube API if you set its key.
+Tapline returns about 20 top-level comments without replies. Its metadata has an empty `categoryId`.
+If Tapline has no upload time, `publishedAt` contains only the date.
 
 ## Basic Usage
 

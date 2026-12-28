@@ -31,6 +31,8 @@ const (
 var (
 	errNoSegments = errors.New("Suprsonic: transcript has no segments")
 	errNoCaptions = errors.New("Suprsonic: this video has no captions")
+	// errLanguagesUnknown reports a response without captions that does not list the languages of the video.
+	errLanguagesUnknown = errors.New("Suprsonic: the response has no captions and no captions_languages list")
 	// errLanguageUnavailable reports a video without a track in the requested language.
 	errLanguageUnavailable = errors.New("language_unavailable")
 )
@@ -66,12 +68,6 @@ func (c *Client) IsConfigured() bool {
 	return c != nil && c.ApiKey.Value != ""
 }
 
-// Subtitles is a subtitle track and the language of the track Suprsonic served.
-type Subtitles struct {
-	VTT      string
-	Language string
-}
-
 type infoRequest struct {
 	URL          string `json:"url"`
 	Captions     string `json:"captions"`
@@ -101,7 +97,10 @@ type infoResponse struct {
 		// Captions is nil when the video has no track in the requested language.
 		Captions *captions `json:"captions"`
 		// CaptionsLanguages lists the languages of the tracks the video does have, when Captions is nil.
+		// It is empty when the video has no captions, and nil when the response does not have the list.
 		CaptionsLanguages []string `json:"captions_languages"`
+		// CaptionsNote tells a person why Captions is nil. Fabric shows it, but does not parse it.
+		CaptionsNote string `json:"captions_note"`
 	} `json:"data"`
 	Error apiError `json:"error"`
 }
@@ -112,7 +111,7 @@ type infoResponse struct {
 // A request for a language that the video does not have costs a credit when the video has
 // captions in other languages, so no request is repeated for a primary language that missed:
 // Suprsonic already answers "pt-BR" with any "pt" track.
-func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *Subtitles, err error) {
+func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *transcriptutil.Subtitles, err error) {
 	asked := make(map[string]bool)
 	for _, candidate := range append([]string{language}, fallbackLanguages...) {
 		if candidate == "" || candidate == anyLanguage {
@@ -133,15 +132,20 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 			if len(found.Lines) == 0 {
 				return nil, errNoSegments
 			}
-			return &Subtitles{VTT: transcriptutil.VTT(found.Lines, func(s segment) (float64, float64, string) { return s.Start, s.End, s.Text }), Language: found.Language}, nil
+			return &transcriptutil.Subtitles{VTT: transcriptutil.VTT(found.Lines, func(s segment) (float64, float64, string) { return s.Start, s.End, s.Text }), Language: found.Language}, nil
+		}
+		// Without the list, the video can have captions or not, and another request can cost a credit.
+		if response.Data.CaptionsLanguages == nil {
+			if note := response.Data.CaptionsNote; note != "" {
+				return nil, fmt.Errorf("%w: %s", errLanguagesUnknown, quote(note))
+			}
+			return nil, errLanguagesUnknown
 		}
 		// A video without any captions has none in the next language either.
 		if len(response.Data.CaptionsLanguages) == 0 {
 			return nil, errNoCaptions
 		}
-		available := strings.Join(response.Data.CaptionsLanguages, ", ")
-		err = fmt.Errorf("Suprsonic: %w: %s", errLanguageUnavailable,
-			strconv.Quote(available[:min(len(available), transcriptutil.MaxErrorTextBytes)]))
+		err = fmt.Errorf("Suprsonic: %w: %s", errLanguageUnavailable, quote(strings.Join(response.Data.CaptionsLanguages, ", ")))
 	}
 	return nil, err
 }
@@ -166,10 +170,14 @@ func (c *Client) fetch(request infoRequest) (ret *infoResponse, err error) {
 		return nil, err
 	}
 	if status != http.StatusOK {
-		var decoded infoResponse
-		// A body that is not the JSON envelope leaves the error with its status alone.
+		// The API reference puts the error in "detail". The envelope puts it in "error".
+		var decoded struct {
+			Error  apiError `json:"error"`
+			Detail apiError `json:"detail"`
+		}
+		// A body in another format leaves the error with its status alone.
 		_ = json.Unmarshal(errorBody, &decoded)
-		return nil, responseError(status, decoded.Error)
+		return nil, responseError(status, cmp.Or(decoded.Error, decoded.Detail))
 	}
 	// A request can fail with HTTP 200; the status is then in the error.
 	if !ret.Success {
@@ -188,9 +196,14 @@ func responseError(status int, failure apiError) error {
 	if text == "" {
 		text = http.StatusText(status)
 	}
-	text = strconv.Quote(text[:min(len(text), transcriptutil.MaxErrorTextBytes)])
+	text = quote(text)
 	if status == http.StatusPaymentRequired {
 		text += " " + plansURL
 	}
 	return fmt.Errorf("Suprsonic: "+i18n.T("search_api_request_failed"), status, text)
+}
+
+// quote bounds and escapes text from a response before it goes into an error.
+func quote(text string) string {
+	return strconv.Quote(text[:min(len(text), transcriptutil.MaxErrorTextBytes)])
 }

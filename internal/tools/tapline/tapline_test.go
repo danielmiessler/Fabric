@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +34,7 @@ func TestGrabSubtitlesVTTSendsKeyLanguagesAndUserAgent(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt-BR", []string{"pt", "*"})
 	require.NoError(t, err)
-	require.Equal(t, &Subtitles{VTT: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOlá\n", Language: "pt"}, got)
+	require.Equal(t, &transcriptutil.Subtitles{VTT: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOlá\n", Language: "pt"}, got)
 }
 
 func TestGrabMetadataDecodesFields(t *testing.T) {

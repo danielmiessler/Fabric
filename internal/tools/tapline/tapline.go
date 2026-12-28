@@ -61,12 +61,6 @@ func (c *Client) IsConfigured() bool {
 	return c != nil && c.ApiKey.Value != ""
 }
 
-// Subtitles is a subtitle track and the language of the track Tapline served.
-type Subtitles struct {
-	VTT      string `json:"transcript"`
-	Language string `json:"language"`
-}
-
 // Metadata holds the video fields that Fabric reads from the metadata endpoint.
 type Metadata struct {
 	VideoId     string   `json:"video_id"`
@@ -106,7 +100,7 @@ type playlistPage struct {
 // GrabSubtitlesVTT returns the subtitles of videoId as a WebVTT document.
 // It asks for language first, then for each of fallbackLanguages in order.
 // An empty language asks for the endpoint's default, English.
-func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *Subtitles, err error) {
+func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *transcriptutil.Subtitles, err error) {
 	params := url.Values{}
 	params.Set("subtitle_format", "vtt")
 	if language != "" {
@@ -116,7 +110,7 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 		params.Set("fallback_languages", strings.Join(fallbackLanguages, ","))
 	}
 
-	ret = &Subtitles{}
+	ret = &transcriptutil.Subtitles{}
 	if err = c.getJSON("/v1/youtube/videos/"+url.PathEscape(videoId)+"/subtitles", params, ret); err != nil {
 		return nil, err
 	}

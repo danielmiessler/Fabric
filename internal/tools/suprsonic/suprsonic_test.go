@@ -41,7 +41,7 @@ func TestGrabSubtitlesVTTSendsTheRequestAndWritesVTT(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", []string{"*"})
 	require.NoError(t, err)
-	require.Equal(t, &Subtitles{
+	require.Equal(t, &transcriptutil.Subtitles{
 		VTT:      "WEBVTT\n\n00:00:01.360 --> 00:00:03.040\nWe're no strangers to love\n\n01:01:02.000 --> 01:01:04.000\nYou know\n",
 		Language: "en",
 	}, got)
@@ -98,6 +98,31 @@ func TestGrabSubtitlesVTTStopsWhenTheVideoHasNoCaptions(t *testing.T) {
 	require.Equal(t, 1, requests)
 }
 
+// The public API reference names captions_note but not captions_languages, so a response without the
+// list does not show that the video has no captions. Another request could cost a credit.
+func TestGrabSubtitlesVTTStopsWhenTheResponseDoesNotListTheLanguages(t *testing.T) {
+	for name, test := range map[string]struct{ data, want string }{
+		"note without a list": {`{"captions":null,"captions_note":"This video has captions in: en, de."}`, `"This video has captions in: en, de."`},
+		"null list":           {`{"captions":null,"captions_languages":null,"captions_note":"Not in\nthat language."}`, `"Not in\nthat language."`},
+		"no note":             {`{"captions":null}`, "captions_languages"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				_, _ = w.Write([]byte(`{"success":true,"data":` + test.data + `}`))
+			})
+
+			got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt", []string{"*"})
+			require.ErrorIs(t, err, errLanguagesUnknown)
+			require.NotErrorIs(t, err, errNoCaptions)
+			require.ErrorContains(t, err, test.want)
+			require.Nil(t, got)
+			require.Equal(t, 1, requests)
+		})
+	}
+}
+
 func TestGrabSubtitlesVTTReportsAFailedRequest(t *testing.T) {
 	for name, test := range map[string]struct {
 		status int
@@ -112,6 +137,12 @@ func TestGrabSubtitlesVTTReportsAFailedRequest(t *testing.T) {
 			[]string{"401", "Unknown API key."}},
 		"no credits": {http.StatusPaymentRequired, `{"success":false,"error":{"detail":"No credits left.","alternative_action":"Pay at https://example.com/personal"}}`,
 			[]string{"402", "No credits left.", "https://suprsonic.ai/plans"}},
+		"bad key in a detail object": {http.StatusUnauthorized, `{"detail":{"title":"Unauthorized","status":401,"detail":"Unknown API key."}}`,
+			[]string{"401", "Unknown API key."}},
+		"no credits in a detail object": {http.StatusPaymentRequired, `{"detail":{"title":"Insufficient credits","status":402,"detail":null,"payment_url":"https://example.com/personal"}}`,
+			[]string{"402", "Insufficient credits", "https://suprsonic.ai/plans"}},
+		"detail list": {http.StatusUnprocessableEntity, `{"detail":[{"loc":["body","url"],"msg":"private page"}]}`,
+			[]string{"422", "Unprocessable Entity"}},
 		"not JSON": {http.StatusBadGateway, `<html>private page</html>`, []string{"502", "Bad Gateway"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -133,6 +164,16 @@ func TestGrabSubtitlesVTTReportsAFailedRequest(t *testing.T) {
 			require.Equal(t, 1, requests)
 		})
 	}
+}
+
+func TestGrabSubtitlesVTTBoundsTheTextOfADetailObject(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"detail":{"detail":"` + strings.Repeat("e", transcriptutil.MaxErrorTextBytes+1) + `"}}`))
+	})
+
+	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
+	require.ErrorContains(t, err, `"`+strings.Repeat("e", transcriptutil.MaxErrorTextBytes)+`"`)
 }
 
 func TestGrabSubtitlesVTTReportsATranscriptWithoutSegments(t *testing.T) {

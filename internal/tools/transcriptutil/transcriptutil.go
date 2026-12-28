@@ -23,6 +23,13 @@ const (
 
 var ErrResponseTooLarge = fmt.Errorf("response body exceeds %d bytes", MaxResponseBytes)
 
+// Subtitles is a subtitle track and the language of the track the API served.
+// The JSON names are those of the Tapline response.
+type Subtitles struct {
+	VTT      string `json:"transcript"`
+	Language string `json:"language"`
+}
+
 // NewHTTPClient returns a client that never follows redirects: following one could send the API key
 // to another host. The redirect comes back as the response.
 func NewHTTPClient(timeout time.Duration) *http.Client {

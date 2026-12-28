@@ -60,12 +60,6 @@ func (c *Client) IsConfigured() bool {
 	return c != nil && c.ApiKey.Value != ""
 }
 
-// Subtitles is a subtitle track and the language of the track TranscriptFetch served.
-type Subtitles struct {
-	VTT      string
-	Language string
-}
-
 type transcriptRequest struct {
 	Video string `json:"video"`
 	// Mode is always "captions", the one mode that never charges for audio transcription.
@@ -96,7 +90,7 @@ type errorResponse struct {
 // It asks for language first, then for each of fallbackLanguages in order, where "*" is the
 // language spoken in the video. An empty language asks for the spoken language too.
 // A request for a language that the video does not have is free.
-func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *Subtitles, err error) {
+func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *transcriptutil.Subtitles, err error) {
 	asked := make(map[string]bool)
 	for _, candidate := range append([]string{language}, fallbackLanguages...) {
 		if candidate == anyLanguage {
@@ -112,7 +106,7 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 			if len(response.Data.Segments) == 0 {
 				return nil, errNoSegments
 			}
-			return &Subtitles{VTT: transcriptutil.VTT(response.Data.Segments, func(s segment) (float64, float64, string) {
+			return &transcriptutil.Subtitles{VTT: transcriptutil.VTT(response.Data.Segments, func(s segment) (float64, float64, string) {
 				return s.Start, s.Start + s.Duration, s.Text
 			}), Language: response.Data.Language}, nil
 		}

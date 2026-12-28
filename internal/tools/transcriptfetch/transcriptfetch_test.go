@@ -40,7 +40,7 @@ func TestGrabSubtitlesVTTSendsTheRequestAndWritesVTT(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", []string{"*"})
 	require.NoError(t, err)
-	require.Equal(t, &Subtitles{
+	require.Equal(t, &transcriptutil.Subtitles{
 		VTT:      "WEBVTT\n\n00:00:01.360 --> 00:00:03.040\nWe're no strangers to love\n\n01:01:02.000 --> 01:01:04.000\nYou know\n",
 		Language: "en",
 	}, got)

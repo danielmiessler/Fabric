@@ -39,7 +39,7 @@ Fabric also reads JSON files, because JSON is also YAML:
 | ----------- | --------- | -------------------------------------------------------------------------------------------------- |
 | `pattern`   | Yes       | The pattern name, or a path to a pattern file (a path starts with `/`, `~`, `.`, or `\`).          |
 | `model`     | No        | The model for this step. The default is `-m`, `FABRIC_MODEL_<PATTERN>`, or your default model.     |
-| `vendor`    | No        | The vendor for this step. If you do not set it, the step uses `-V` or your default vendor.         |
+| `vendor`    | No        | The vendor for this step. The default is `FABRIC_MODEL_<PATTERN>`, `-V`, or your default vendor.   |
 | `variables` | No        | Pattern variables for this step. They replace `-v` values that have the same name.                 |
 | `input`     | No        | Your own input text for this step. It replaces the output of the previous step for this step only. |
 
@@ -61,7 +61,7 @@ Fabric writes progress lines to stderr, for example `[step 1/2 summarize_meeting
 These settings have the same effect as in a run with one pattern:
 
 - `-m` and `-V` set the model and vendor for each step that does not set its own.
-- `FABRIC_MODEL_<PATTERN>` sets the model for the steps with that pattern. Fabric ignores it when you use `-m`, or when the step sets its own `model` or `vendor`.
+- `FABRIC_MODEL_<PATTERN>` sets the model for the steps with that pattern. The value is `model` or `vendor|model`. A vendor in the value replaces `-V` for those steps. Fabric ignores the variable when you use `-m`, or when the step sets its own `model` or `vendor`.
 - `-v` sets pattern variables. A step `variables` value with the same name replaces the `-v` value.
 - `-C` (context), `--strategy`, and `-g` (language) apply to each step.
 - `-c` copies the last output to the clipboard. `-o` writes it to a file.

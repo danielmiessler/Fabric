@@ -1,4 +1,4 @@
-### PR [#2512](https://github.com/danielmiessler/Fabric/pull/2512) by [garvit-pandia](https://github.com/garvit-pandia): fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+### PR [#2512](https://github.com/danielmiessler/Fabric/pull/2512) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
 
 - Fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
 - Use the model from `FABRIC_MODEL_<PATTERN>` for a `--workflow` step that sets no model or vendor. Before, the step ran with the default model.

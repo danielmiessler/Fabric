@@ -24,7 +24,6 @@ type stepVendor struct {
 	providerErr error
 	inputs      []string
 	models      []string
-	modelList   []string
 }
 
 func (v *stepVendor) Send(_ context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (string, error) {
@@ -34,14 +33,6 @@ func (v *stepVendor) Send(_ context.Context, msgs []*chat.ChatCompletionMessage,
 		return v.firstReply, nil
 	}
 	return v.reply, v.providerErr
-}
-
-// ListModels returns modelList when the test sets it.
-func (v *stepVendor) ListModels(ctx context.Context) ([]string, error) {
-	if v.modelList != nil {
-		return v.modelList, nil
-	}
-	return v.Client.ListModels(ctx)
 }
 
 // Send one character per update to split both fences.

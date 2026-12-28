@@ -271,15 +271,19 @@ func resolveStepInputWithOverride(step WorkflowStep, carriedInput string) (chose
 }
 
 // resolveStepModel returns the model and vendor for one step. The step fields
-// come first, then -m and -V. A step that sets neither field also uses
-// FABRIC_MODEL_<PATTERN>, as a run with one pattern does.
+// come first, then -m and -V. A step without a model or a vendor also uses
+// FABRIC_MODEL_<PATTERN> when -m is not set. A vendor in that value replaces -V.
 func resolveStepModel(step WorkflowStep, flags *Flags) (model string, vendor string) {
-	if step.Model == "" && step.Vendor == "" {
-		stepFlags := &Flags{Pattern: step.Pattern, Model: flags.Model, Vendor: flags.Vendor}
-		applyPatternModel(stepFlags)
-		return stepFlags.Model, stepFlags.Vendor
+	stepFlags := &Flags{
+		Pattern: step.Pattern,
+		Model:   cmp.Or(step.Model, flags.Model),
+		Vendor:  cmp.Or(step.Vendor, flags.Vendor),
 	}
-	return cmp.Or(step.Model, flags.Model), cmp.Or(step.Vendor, flags.Vendor)
+	// The variable can name a model from a different vendor.
+	if step.Vendor == "" {
+		applyPatternModel(stepFlags)
+	}
+	return stepFlags.Model, stepFlags.Vendor
 }
 
 func mergeVars(base, override map[string]string) map[string]string {

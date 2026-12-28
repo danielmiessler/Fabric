@@ -9,8 +9,7 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
-	"github.com/danielmiessler/fabric/internal/tools/tapline"
-	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 )
 
 const ytDlpName = "yt-dlp"
@@ -20,34 +19,16 @@ const ytDlpName = "yt-dlp"
 type transcriptSource interface {
 	GetName() string
 	IsConfigured() bool
-	// grabVTT returns the subtitles of videoId as a WebVTT document and the language of that track.
-	// It asks for language first, then for each of fallbackLanguages in order. "*" is any language.
-	grabVTT(videoId string, language string, fallbackLanguages []string) (vtt string, trackLanguage string, err error)
-}
-
-type taplineSource struct{ *tapline.Client }
-
-func (s taplineSource) grabVTT(videoId string, language string, fallbackLanguages []string) (vtt string, trackLanguage string, err error) {
-	var subtitles *tapline.Subtitles
-	if subtitles, err = s.GrabSubtitlesVTT(videoId, language, fallbackLanguages); err != nil {
-		return
-	}
-	return subtitles.VTT, subtitles.Language, nil
-}
-
-type transcriptFetchSource struct{ *transcriptfetch.Client }
-
-func (s transcriptFetchSource) grabVTT(videoId string, language string, fallbackLanguages []string) (vtt string, trackLanguage string, err error) {
-	var subtitles *transcriptfetch.Subtitles
-	if subtitles, err = s.GrabSubtitlesVTT(videoId, language, fallbackLanguages); err != nil {
-		return
-	}
-	return subtitles.VTT, subtitles.Language, nil
+	// GrabSubtitlesVTT returns the subtitles of videoId as a WebVTT document and the language of that track.
+	// It asks for language first, then for each of fallbackLanguages in order. A source can skip a language
+	// that an earlier request included. An empty language is the default of the source.
+	// "*" is the language spoken in the video if the source can select it, else any language.
+	GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (*transcriptutil.Subtitles, error)
 }
 
 // configuredTranscriptSources returns the hosted sources whose key is set, in the order Fabric asks them.
 func (o *YouTube) configuredTranscriptSources() (ret []transcriptSource) {
-	for _, source := range []transcriptSource{taplineSource{o.Tapline}, transcriptFetchSource{o.TranscriptFetch}} {
+	for _, source := range []transcriptSource{o.Tapline, o.TranscriptFetch, o.Suprsonic} {
 		if source.IsConfigured() {
 			ret = append(ret, source)
 		}
@@ -88,12 +69,12 @@ func (o *YouTube) tryMethodHosted(source transcriptSource, videoId string, langu
 	}
 	fallbackLanguages = append(fallbackLanguages, "*")
 
-	var vtt, trackLanguage string
-	if vtt, trackLanguage, err = source.grabVTT(videoId, language, fallbackLanguages); err != nil {
+	subtitles, err := source.GrabSubtitlesVTT(videoId, language, fallbackLanguages)
+	if err != nil {
 		return
 	}
-	if language != "" && primaryLanguage(trackLanguage) != primaryLanguage(language) {
-		debuglog.Log(i18n.T("youtube_hosted_language_differs"), source.GetName(), language, trackLanguage)
+	if language != "" && primaryLanguage(subtitles.Language) != primaryLanguage(language) {
+		debuglog.Log(i18n.T("youtube_hosted_language_differs"), source.GetName(), transcriptutil.Quote(language), transcriptutil.Quote(subtitles.Language))
 	}
 
 	tempDir, err := os.MkdirTemp("", "fabric-youtube-")
@@ -103,7 +84,7 @@ func (o *YouTube) tryMethodHosted(source transcriptSource, videoId string, langu
 	defer os.RemoveAll(tempDir)
 
 	vttFile := filepath.Join(tempDir, "subtitles.vtt")
-	if err = os.WriteFile(vttFile, []byte(vtt), 0600); err != nil {
+	if err = os.WriteFile(vttFile, []byte(subtitles.VTT), 0600); err != nil {
 		return
 	}
 	return processVTTFileFunc(vttFile)

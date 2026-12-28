@@ -3,46 +3,39 @@ package tapline
 // see https://api.tapline.sh/openapi.json for more information
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 )
 
 const (
 	defaultBaseURL = "https://api.tapline.sh"
 	userAgent      = "fabric-youtube-tapline"
-	// maxResponseBytes bounds a successful response before it is decoded.
-	maxResponseBytes = 16 << 20
-	// maxErrorBodyBytes bounds how much of an error response goes into the error text.
-	maxErrorBodyBytes = 2 << 10
 	// maxPlaylistPages stops a cursor walk that does not end; 200 pages hold about 20,000 videos.
 	maxPlaylistPages = 200
 )
 
 var (
-	errResponseTooLarge     = fmt.Errorf("Tapline: response body exceeds %d bytes", maxResponseBytes)
-	errEmptyMetadata        = errors.New("Tapline: metadata response has no video_id or title")
-	errPlaylistCursorRepeat = errors.New("Tapline: playlist cursor did not change")
-	errPlaylistTooManyPages = fmt.Errorf("Tapline: playlist has more than %d pages", maxPlaylistPages)
-	errPlaylistDepthLimit   = errors.New("Tapline: playlist stopped at its depth limit before the last video")
+	errEmptyMetadata        = i18n.Error("tapline_metadata_incomplete")
+	errPlaylistCursorRepeat = i18n.Error("tapline_playlist_cursor_repeat")
+	errPlaylistTooManyPages = playlistTooManyPages{}
+	errPlaylistDepthLimit   = i18n.Error("tapline_playlist_depth_limit")
 )
 
-// The client never follows redirects: following one could send X-API-Key to another host.
-var httpClient = &http.Client{
-	Timeout: 60 * time.Second,
-	CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
+// playlistTooManyPages is the type of errPlaylistTooManyPages. Its text follows the locale when it is read.
+type playlistTooManyPages struct{}
+
+func (playlistTooManyPages) Error() string {
+	return fmt.Sprintf(i18n.T("tapline_playlist_too_many_pages"), maxPlaylistPages)
 }
+
+var httpClient = transcriptutil.NewHTTPClient(60 * time.Second)
 
 type Client struct {
 	*plugins.PluginBase
@@ -71,12 +64,6 @@ func NewClient() (ret *Client) {
 // IsConfigured reports whether an API key is set; the key is optional during setup.
 func (c *Client) IsConfigured() bool {
 	return c != nil && c.ApiKey.Value != ""
-}
-
-// Subtitles is a subtitle track and the language of the track Tapline served.
-type Subtitles struct {
-	VTT      string `json:"transcript"`
-	Language string `json:"language"`
 }
 
 // Metadata holds the video fields that Fabric reads from the metadata endpoint.
@@ -118,7 +105,7 @@ type playlistPage struct {
 // GrabSubtitlesVTT returns the subtitles of videoId as a WebVTT document.
 // It asks for language first, then for each of fallbackLanguages in order.
 // An empty language asks for the endpoint's default, English.
-func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *Subtitles, err error) {
+func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *transcriptutil.Subtitles, err error) {
 	params := url.Values{}
 	params.Set("subtitle_format", "vtt")
 	if language != "" {
@@ -128,7 +115,7 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 		params.Set("fallback_languages", strings.Join(fallbackLanguages, ","))
 	}
 
-	ret = &Subtitles{}
+	ret = &transcriptutil.Subtitles{}
 	if err = c.getJSON("/v1/youtube/videos/"+url.PathEscape(videoId)+"/subtitles", params, ret); err != nil {
 		return nil, err
 	}
@@ -199,29 +186,9 @@ func (c *Client) getJSON(path string, params url.Values, target any) (err error)
 	req.Header.Set("X-API-Key", c.ApiKey.Value)
 	req.Header.Set("User-Agent", userAgent)
 
-	var resp *http.Response
-	if resp, err = httpClient.Do(req); err != nil {
-		err = fmt.Errorf("Tapline: "+i18n.T("search_failed_execute_request"), err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-		err = fmt.Errorf("Tapline: "+i18n.T("search_api_request_failed"), resp.StatusCode, strconv.Quote(string(body)))
-		return
-	}
-
-	var body []byte
-	if body, err = io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1)); err != nil {
-		err = fmt.Errorf("Tapline: "+i18n.T("search_failed_decode_response"), err)
-		return
-	}
-	if len(body) > maxResponseBytes {
-		return errResponseTooLarge
-	}
-	if err = json.Unmarshal(body, target); err != nil {
-		err = fmt.Errorf("Tapline: "+i18n.T("search_failed_decode_response"), err)
+	status, errorBody, err := transcriptutil.Fetch("Tapline", httpClient, req, target)
+	if err == nil && status != http.StatusOK {
+		err = fmt.Errorf("Tapline: "+i18n.T("search_api_request_failed"), status, transcriptutil.Quote(string(errorBody)))
 	}
 	return
 }

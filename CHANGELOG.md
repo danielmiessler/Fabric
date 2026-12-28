@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.4.678 (2026-12-28)
+
+### PR [#2512](https://github.com/danielmiessler/Fabric/pull/2512) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+
+- Fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+- Use the model from `FABRIC_MODEL_<PATTERN>` for a `--workflow` step that sets no model or vendor. Before, the step ran with the default model.
+
+## v1.4.677 (2026-12-28)
+
+### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot) and [ksylvan](https://github.com/ksylvan): feat(youtube): add Suprsonic as an opt-in transcript source
+
+- Added Suprsonic as an opt-in transcript source for YouTube processing.
+- Refactored shared transcript HTTP and WebVTT logic into `internal/tools/transcriptutil`, allowing each client to act as a transcript source and removing the need for three separate adapters.
+- Fixed Suprsonic error handling to read documented error details, report unknown caption languages, and avoid extra requests that could consume credits.
+- Removed the pricing link from HTTP 402 errors and pointed Suprsonic setup text to the vendor-neutral provider URL across all locales.
+- Localized CLI and provider errors with 48 new translation keys across 14 locales, and improved WebVTT caption handling by preserving angle brackets and arrows.
+
+## v1.4.676 (2026-12-28)
+
+### PR [#2509](https://github.com/danielmiessler/Fabric/pull/2509) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): check the -o file before calling the model
+
+- Fix(cli): check the -o file before calling the model
+- Stop with the same error before a transcription, a YouTube download or a model call when the `-o` file already exists. Before, the check came after the answer, so the calls were wasted.
+
+## v1.4.675 (2026-12-28)
+
+### PR [#2511](https://github.com/danielmiessler/Fabric/pull/2511) by [sunsiyuan](https://github.com/sunsiyuan), [technoabsurdist](https://github.com/technoabsurdist) and [ksylvan](https://github.com/ksylvan): feat(providers): add HaryAI and Wafer as OpenAI-compatible providers
+
+- Added HaryAI as an OpenAI-compatible provider. From [#2507](https://github.com/danielmiessler/Fabric/pull/2507) by [sunsiyuan](https://github.com/sunsiyuan).
+- Added Wafer as an OpenAI-compatible provider. From [#2508](https://github.com/danielmiessler/Fabric/pull/2508) by [technoabsurdist](https://github.com/technoabsurdist).
+
+## v1.4.674 (2026-12-27)
+
+### PR [#2506](https://github.com/danielmiessler/Fabric/pull/2506) by [yqc1](https://github.com/yqc1): fix(openai): report failed Responses API calls without streaming
+
+- Fix(openai): report failed Responses API calls without streaming
+Return the provider error when a non-streaming response has failed, even if it contains partial text. This keeps scripts from accepting a truncated answer as a successful result.
+
 ## v1.4.673 (2026-12-27)
 
 ### PR [#2504](https://github.com/danielmiessler/Fabric/pull/2504) by [boonyongyang](https://github.com/boonyongyang): fix(youtube): keep caption lines that start with NOTE, STYLE, Kind: or Language:

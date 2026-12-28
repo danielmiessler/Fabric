@@ -305,6 +305,73 @@ func TestRunWorkflowInputHasVars(t *testing.T) {
 	}
 }
 
+func TestRunWorkflowPatternModel(t *testing.T) {
+	// With an explicit vendor, the model must be in the DryRun model list.
+	t.Setenv("FABRIC_MODEL_FIRST_STEP", "DryRun|dry-run-model")
+	t.Setenv("FABRIC_MODEL_SECOND", "second-model")
+	t.Setenv("FABRIC_MODEL_THIRD", "third-model")
+	wf := &Workflow{Steps: []WorkflowStep{
+		{Pattern: "first-step"},
+		{Pattern: "second"},
+		{Pattern: "third", Model: "step-model"},
+		{Pattern: "third", Vendor: "DryRun"},
+		{Pattern: "fourth"},
+	}}
+	tests := []struct {
+		name  string
+		model string
+		want  []string
+	}{
+		{"without -m", "", []string{"dry-run-model", "second-model", "step-model", "test-model", "test-model"}},
+		{"with -m", "dry-run-model", []string{"dry-run-model", "dry-run-model", "step-model", "dry-run-model", "dry-run-model"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			vendor := &stepVendor{Client: dryrun.NewClient(), reply: "reply"}
+			registry := newStepRegistry(t, vendor, wf)
+			flags := &Flags{Model: tc.model, Language: "en"}
+			if _, err := runWorkflow(registry, wf, "input", flags, &domain.ChatOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(vendor.models, tc.want) {
+				t.Errorf("step models = %q, want %q", vendor.models, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveStepModel(t *testing.T) {
+	tests := []struct {
+		name       string
+		env        string
+		step       WorkflowStep
+		flags      Flags
+		wantModel  string
+		wantVendor string
+	}{
+		{"nothing set", "", WorkflowStep{}, Flags{}, "", ""},
+		{"-V only", "", WorkflowStep{}, Flags{Vendor: "flag-vendor"}, "", "flag-vendor"},
+		{"variable model keeps -V", "env-model", WorkflowStep{}, Flags{Vendor: "flag-vendor"}, "env-model", "flag-vendor"},
+		{"variable vendor replaces -V", "env-vendor|env-model", WorkflowStep{}, Flags{Vendor: "flag-vendor"}, "env-model", "env-vendor"},
+		{"-m ignores variable", "env-vendor|env-model", WorkflowStep{}, Flags{Model: "flag-model"}, "flag-model", ""},
+		{"-m and -V ignore variable", "env-vendor|env-model", WorkflowStep{}, Flags{Model: "flag-model", Vendor: "flag-vendor"}, "flag-model", "flag-vendor"},
+		{"step model ignores variable", "env-vendor|env-model", WorkflowStep{Model: "step-model"}, Flags{Vendor: "flag-vendor"}, "step-model", "flag-vendor"},
+		{"step vendor ignores variable", "env-vendor|env-model", WorkflowStep{Vendor: "step-vendor"}, Flags{Vendor: "flag-vendor"}, "", "step-vendor"},
+		{"step vendor keeps -m", "env-vendor|env-model", WorkflowStep{Vendor: "step-vendor"}, Flags{Model: "flag-model", Vendor: "flag-vendor"}, "flag-model", "step-vendor"},
+		{"step replaces all", "env-vendor|env-model", WorkflowStep{Model: "step-model", Vendor: "step-vendor"}, Flags{Model: "flag-model", Vendor: "flag-vendor"}, "step-model", "step-vendor"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("FABRIC_MODEL_MY_STEP", tc.env)
+			tc.step.Pattern = "my-step"
+			model, vendor := resolveStepModel(tc.step, &tc.flags)
+			if model != tc.wantModel || vendor != tc.wantVendor {
+				t.Errorf("model, vendor = %q, %q, want %q, %q", model, vendor, tc.wantModel, tc.wantVendor)
+			}
+		})
+	}
+}
+
 func newWorkflowTest(t *testing.T, vendor *stepVendor, flags *Flags) *core.PluginRegistry {
 	t.Helper()
 	dir := t.TempDir()

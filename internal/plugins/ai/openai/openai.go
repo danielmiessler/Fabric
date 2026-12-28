@@ -233,8 +233,7 @@ func (o *Client) sendStreamResponses(
 		case string(constant.ResponseFailed("").Default()):
 			// A failed response ends the stream without an SDK error.
 			failed := event.AsResponseFailed()
-			e := failed.Response.Error
-			failure = fmt.Errorf("response failed: %s (%s)", e.Message, e.Code)
+			failure = failedResponseError(failed.Response.Error)
 			usage = responseUsage(failed.Response)
 		case string(constant.ResponseOutputTextDelta("").Default()):
 			channel <- domain.StreamUpdate{
@@ -291,6 +290,10 @@ func withProviderErrorMessage(err error) error {
 	return fmt.Errorf("%w: %s", err, apiErr.Message)
 }
 
+func failedResponseError(e responses.ResponseError) error {
+	return fmt.Errorf(i18n.T("openai_response_failed"), e.Message, e.Code)
+}
+
 func (o *Client) sendResponses(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {
 	if opts.ImageFile != "" {
 		checkImageGenerationCompatibility(opts.Model)
@@ -305,6 +308,10 @@ func (o *Client) sendResponses(ctx context.Context, msgs []*chat.ChatCompletionM
 	var resp *responses.Response
 	if resp, err = o.ApiClient.Responses.New(ctx, req, o.requestOptions(opts.SessionID)...); err != nil {
 		return
+	}
+	// The HTTP request can succeed even when the model failed after producing partial output.
+	if resp.Status == responses.ResponseStatusFailed {
+		return "", failedResponseError(resp.Error)
 	}
 
 	if err = o.extractAndSaveImages(resp, opts); err != nil {

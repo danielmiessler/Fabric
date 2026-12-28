@@ -186,55 +186,6 @@ func TestCliYouTubePlaylist(t *testing.T) {
 		}
 	})
 
-	setupHome := func(t *testing.T) {
-		t.Helper()
-		home := t.TempDir()
-		t.Setenv("HOME", home)
-		t.Setenv("USERPROFILE", home)
-		for _, k := range []string{
-			"YOUTUBE_API_KEY",
-			"OPENAI_API_KEY",
-			"OPENAI_API_BASE_URL",
-			"DEFAULT_VENDOR",
-			"DEFAULT_MODEL",
-		} {
-			// Register cleanup with t.Setenv, then unset so godotenv.Load reads .env.
-			t.Setenv(k, "")
-			must(t, os.Unsetenv(k))
-		}
-
-		cfgDir := filepath.Join(home, ".config", "fabric")
-		must(t, os.MkdirAll(filepath.Join(cfgDir, "patterns", "summarize"), 0o755))
-		must(t, os.MkdirAll(filepath.Join(cfgDir, "strategies"), 0o755))
-		must(t, os.WriteFile(filepath.Join(cfgDir, "patterns", "summarize", "system.md"), []byte("Summarize."), 0o644))
-		envContent := "YOUTUBE_API_KEY=test-key\n" +
-			"DEFAULT_VENDOR=OpenAI\n" +
-			"DEFAULT_MODEL=gpt-4o\n" +
-			"OPENAI_API_KEY=test-key\n" +
-			"OPENAI_API_BASE_URL=https://api.openai.com/v1\n"
-		must(t, os.WriteFile(filepath.Join(cfgDir, ".env"), []byte(envContent), 0o600))
-	}
-
-	runCli := func(t *testing.T, args ...string) error {
-		t.Helper()
-		oldArgs := os.Args
-		oldStdin := os.Stdin
-		devNull, err := os.Open(os.DevNull)
-		require.NoError(t, err)
-		os.Args = append([]string{"fabric"}, args...)
-		os.Stdin = devNull
-		t.Cleanup(func() {
-			os.Args = oldArgs
-			os.Stdin = oldStdin
-			devNull.Close()
-		})
-		var cliErr error
-		captureStdout(t, func() {
-			cliErr = Cli("test")
-		})
-		return cliErr
-	}
-
 	t.Run("CSV export does not continue into chat path", func(t *testing.T) {
 		setupHome(t)
 		modelCalls.Store(0)
@@ -393,32 +344,6 @@ func TestYouTubePlaylistErrors(t *testing.T) {
 		_, handled, err := handleToolProcessing(flags, registry)
 		require.Error(t, err)
 		assert.True(t, handled)
-	})
-
-	t.Run("existing -o file fails before playlist loop on both CSV and pattern paths", func(t *testing.T) {
-		var apiCalls atomic.Int32
-		stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
-			apiCalls.Add(1)
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"items":[]}`)
-		})
-
-		for _, pattern := range []string{"", "summarize"} {
-			t.Run("pattern="+pattern, func(t *testing.T) {
-				apiCalls.Store(0)
-				flags, registry, _ := newPlaylistTestRun(t, "existing.out")
-				flags.Pattern = pattern
-				must(t, os.WriteFile(flags.Output, []byte("keep"), 0o600))
-
-				_, _, err := handleToolProcessing(flags, registry)
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), "already exists")
-				assert.Equal(t, int32(0), apiCalls.Load(), "must fail before fetching playlist")
-				data, readErr := os.ReadFile(flags.Output)
-				require.NoError(t, readErr)
-				assert.Equal(t, "keep", string(data))
-			})
-		}
 	})
 }
 

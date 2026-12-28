@@ -563,7 +563,7 @@
   "tui_status_need_input": "Choose a pattern or type an input first.",
   "tui_debug_log": "Debug output was written to %s",
   "tui_status_unknown_pattern": "The pattern '%s' does not exist. Choose one from the list.",
-  "tui_requires_terminal": "The TUI needs a terminal for input and output. Run it without piped input or redirected output.",
+  "tui_requires_terminal": "The TUI needs a terminal for its screen and keys. Run it in a terminal, without redirected output.",
   "tui_status_done_run": "Done. %s with %s.",
   "tui_none_pattern": "none",
   "chatter_error_vendor_panic": "The vendor stopped with a panic: %v",

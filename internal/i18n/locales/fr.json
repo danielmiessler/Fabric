@@ -563,7 +563,7 @@
   "tui_status_need_input": "Choisissez d'abord un motif ou saisissez une entrée.",
   "tui_debug_log": "La sortie de débogage a été écrite dans %s",
   "tui_status_unknown_pattern": "Le motif '%s' n'existe pas. Choisissez-en un dans la liste.",
-  "tui_requires_terminal": "L'interface TUI a besoin d'un terminal pour l'entrée et la sortie. Lancez-la sans entrée par tube ni sortie redirigée.",
+  "tui_requires_terminal": "L'interface TUI a besoin d'un terminal pour l'écran et le clavier. Lancez-la dans un terminal, sans sortie redirigée.",
   "tui_status_done_run": "Terminé. %s avec %s.",
   "tui_none_pattern": "aucun",
   "chatter_error_vendor_panic": "Le fournisseur s'est arrêté suite à une panique : %v",

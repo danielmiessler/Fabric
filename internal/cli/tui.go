@@ -9,12 +9,15 @@ import (
 	"slices"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
+	"github.com/danielmiessler/fabric/internal/plugins/template"
 	"github.com/danielmiessler/fabric/internal/tui"
 )
 
@@ -56,17 +59,32 @@ func validateTUIFlags(flags *Flags) error {
 // test process has no terminal.
 var tuiTerminalCheck = func() error { return checkTUITerminal(os.Stdin, os.Stdout) }
 
-// checkTUITerminal returns an error when stdin or stdout is not a terminal.
-// Piped input leaves no keys for the TUI, and a redirected output gets the
-// screen codes. It must run in Cli, because tests have no terminal.
+// openTTY opens the controlling terminal. Tests replace it.
+var openTTY = tea.OpenTTY
+
+// checkTUITerminal returns an error when stdout is not a terminal, because a
+// redirected output gets the screen codes. Piped stdin is allowed when there is
+// a controlling terminal, because Bubble Tea reads the keys from it. Without
+// one, the TUI would have no keys, so it is refused.
 func checkTUITerminal(stdin, stdout *os.File) error {
-	for _, f := range []*os.File{stdin, stdout} {
-		info, err := f.Stat()
-		if err != nil || info.Mode()&os.ModeCharDevice == 0 {
-			return errors.New(i18n.T("tui_requires_terminal"))
-		}
+	if !isTerminal(stdout) {
+		return errors.New(i18n.T("tui_requires_terminal"))
 	}
+	if isTerminal(stdin) {
+		return nil
+	}
+	in, out, err := openTTY()
+	if err != nil {
+		return errors.New(i18n.T("tui_requires_terminal"))
+	}
+	_ = in.Close()
+	_ = out.Close()
 	return nil
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 // handleTUI starts the terminal UI when --tui is set. The text of
@@ -79,6 +97,11 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 		return false, nil
 	}
 
+	// The TUI draws the screen, so nothing below may print over it. Vendor
+	// failures become notices, and the extension commands run without a line.
+	registry.VendorManager.Quiet = true
+	template.SetExtensionQuiet(true)
+
 	var patterns []string
 	if patterns, err = registry.Db.Patterns.GetNames(); err != nil {
 		return true, err
@@ -88,17 +111,21 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 
 	// Without models the TUI still starts. It shows the errors in the status line.
 	var models *ai.VendorsModels
-	if models, err = registry.VendorManager.GetModelsQuiet(); err != nil {
+	if models, err = registry.VendorManager.GetModels(); err != nil {
 		notices = append(notices, err.Error())
 		err = nil
 	}
 	if models != nil {
 		notices = append(notices, models.Failures...)
 	}
-	// An unknown pattern is not an error. The TUI starts with no pattern selected.
-	if currentFlags.Pattern != "" && !slices.Contains(patterns, currentFlags.Pattern) {
-		notices = append(notices, fmt.Sprintf(i18n.T("tui_status_unknown_pattern"), currentFlags.Pattern))
+	// An unknown pattern is a notice, not an error. The TUI starts with no pattern.
+	pattern := currentFlags.Pattern
+	if pattern != "" && !fsdb.LooksLikePatternFilePath(pattern) && !slices.Contains(patterns, pattern) {
+		notices = append(notices, fmt.Sprintf(i18n.T("tui_status_unknown_pattern"), pattern))
+		pattern = ""
 	}
+	// An empty notice, such as a readability step that did not fail, is not shown.
+	notices = slices.DeleteFunc(notices, func(s string) bool { return s == "" })
 	options := tuiModelOptions(models)
 
 	// With -m and no -V, a model that two vendors offer would go to one of them
@@ -122,7 +149,7 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 	err = runTUI(tui.Config{
 		Patterns: patterns,
 		Models:   options,
-		Pattern:  flags.Pattern,
+		Pattern:  pattern,
 		// An empty model is sent as it is, so that Fabric picks the vendor and model.
 		Model:   tui.ModelOption{Vendor: currentFlags.Vendor, Model: currentFlags.Model},
 		Default: tui.ModelOption{Vendor: registry.Defaults.Vendor.Value, Model: registry.Defaults.Model.Value},

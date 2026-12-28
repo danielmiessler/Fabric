@@ -563,7 +563,7 @@
   "tui_status_need_input": "先にパターンを選ぶか、入力を入力してください。",
   "tui_debug_log": "デバッグ出力を %s に書き込みました",
   "tui_status_unknown_pattern": "パターン '%s' は存在しません。一覧から選んでください。",
-  "tui_requires_terminal": "TUI は入力と出力にターミナルが必要です。パイプ入力やリダイレクトされた出力なしで実行してください。",
+  "tui_requires_terminal": "TUI には画面とキー入力のためのターミナルが必要です。出力をリダイレクトせず、ターミナルで実行してください。",
   "tui_status_done_run": "完了。%s（%s）。",
   "tui_none_pattern": "なし",
   "chatter_error_vendor_panic": "ベンダーがパニックで停止しました: %v",

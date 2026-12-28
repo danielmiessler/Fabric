@@ -563,7 +563,7 @@
   "tui_status_need_input": "请先选择模式或输入内容。",
   "tui_debug_log": "调试输出已写入 %s",
   "tui_status_unknown_pattern": "模式 '%s' 不存在，请从列表中选择。",
-  "tui_requires_terminal": "TUI 需要终端来进行输入和输出。请勿使用管道输入或重定向输出。",
+  "tui_requires_terminal": "TUI 需要终端来显示屏幕和接收按键。请在终端中运行，且不要重定向输出。",
   "tui_status_done_run": "完成。%s，使用 %s。",
   "tui_none_pattern": "无",
   "chatter_error_vendor_panic": "供应商因 panic 而停止：%v",

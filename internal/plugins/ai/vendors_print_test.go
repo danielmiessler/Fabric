@@ -39,43 +39,34 @@ func captureStdout(t *testing.T, fn func()) string {
 	return string(out)
 }
 
-// A vendor failure is printed by the first discovery only. Cached calls, from
-// the REST server or from repeated CLI calls, print nothing. Without this, the
-// same line would repeat on every request.
-func TestGetModelsPrintsFailureOnlyOnFreshRead(t *testing.T) {
-	manager := NewVendorsManager()
-	manager.AddVendors(&brokenVendor{testVendor{name: "broken"}}, &emptyVendor{testVendor{name: "empty"}})
+// A vendor failure is printed once by a fresh read, and not at all when Quiet
+// is set. The failure stays in Failures either way, so the TUI can show it.
+func TestGetModelsPrintsFailureOnceUnlessQuiet(t *testing.T) {
+	newManager := func(quiet bool) *VendorsManager {
+		m := NewVendorsManager()
+		m.Quiet = quiet
+		m.AddVendors(&brokenVendor{testVendor{name: "broken"}}, &emptyVendor{testVendor{name: "empty"}})
+		return m
+	}
 
+	loud := newManager(false)
 	out := captureStdout(t, func() {
 		for range 3 {
-			if _, err := manager.GetModels(); err != nil {
+			if _, err := loud.GetModels(); err != nil {
 				t.Errorf("partial success returned error: %v", err)
 			}
 		}
 	})
 	if n := strings.Count(out, "broken boom"); n != 1 {
-		t.Errorf("failure printed %d times over 3 calls, want 1. Output:\n%s", n, out)
+		t.Errorf("failure printed %d times over 3 calls, want 1", n)
 	}
-}
 
-// GetModelsQuiet prints nothing, on a fresh read or a cached one. The failure
-// stays on the catalog, so that the TUI can show it.
-func TestGetModelsQuietKeepsFailureOnCatalog(t *testing.T) {
-	manager := NewVendorsManager()
-	manager.AddVendors(&brokenVendor{testVendor{name: "broken"}}, &emptyVendor{testVendor{name: "empty"}})
-
-	out := captureStdout(t, func() {
-		for range 2 {
-			models, err := manager.GetModelsQuiet()
-			if err != nil {
-				t.Errorf("partial success returned error: %v", err)
-			}
-			if len(models.Failures) != 1 || !strings.Contains(models.Failures[0], "broken boom") {
-				t.Errorf("failures = %v, want the broken vendor", models.Failures)
-			}
-		}
-	})
+	var models *VendorsModels
+	out = captureStdout(t, func() { models, _ = newManager(true).GetModels() })
 	if out != "" {
-		t.Errorf("quiet calls printed %q", out)
+		t.Errorf("quiet read printed %q", out)
+	}
+	if models == nil || len(models.Failures) != 1 || !strings.Contains(models.Failures[0], "broken boom") {
+		t.Errorf("failures = %v, want the broken vendor", models)
 	}
 }

@@ -18,6 +18,8 @@ import (
 // It uses the registry to verify extensions before running them
 type ExtensionExecutor struct {
 	registry *ExtensionRegistry
+	// quiet hides the "Executing command" line. The TUI draws the screen.
+	quiet bool
 }
 
 // NewExtensionExecutor creates a new executor instance
@@ -99,7 +101,9 @@ func (e *ExtensionExecutor) executeStdout(cmd *exec.Cmd, ext *ExtensionDefinitio
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
-	fmt.Printf(i18n.T("extension_executing_command"), cmd.String())
+	if !e.quiet {
+		fmt.Printf(i18n.T("extension_executing_command"), cmd.String())
+	}
 
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf(i18n.T("extension_execution_failed_stderr"), err, stderr.String())

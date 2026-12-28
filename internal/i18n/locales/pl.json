@@ -563,7 +563,7 @@
   "tui_status_need_input": "Najpierw wybierz wzorzec lub wpisz dane wejściowe.",
   "tui_debug_log": "Dane debugowania zapisano w %s",
   "tui_status_unknown_pattern": "Wzorzec '%s' nie istnieje. Wybierz jeden z listy.",
-  "tui_requires_terminal": "TUI wymaga terminala do wejścia i wyjścia. Uruchom bez wejścia z potoku i bez przekierowanego wyjścia.",
+  "tui_requires_terminal": "TUI wymaga terminala do ekranu i klawiszy. Uruchom ją w terminalu, bez przekierowanego wyjścia.",
   "tui_status_done_run": "Gotowe. %s z %s.",
   "tui_none_pattern": "brak",
   "chatter_error_vendor_panic": "Dostawca zakończył działanie z powodu paniki: %v",

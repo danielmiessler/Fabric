@@ -563,7 +563,7 @@
   "tui_status_need_input": "Elija un patrón o escriba una entrada primero.",
   "tui_debug_log": "La salida de depuración se escribió en %s",
   "tui_status_unknown_pattern": "El patrón '%s' no existe. Elige uno de la lista.",
-  "tui_requires_terminal": "La TUI necesita una terminal para la entrada y la salida. Ejecútala sin entrada por tubería ni salida redirigida.",
+  "tui_requires_terminal": "La TUI necesita una terminal para la pantalla y las teclas. Ejecútala en una terminal, sin salida redirigida.",
   "tui_status_done_run": "Listo. %s con %s.",
   "tui_none_pattern": "ninguno",
   "chatter_error_vendor_panic": "El proveedor se detuvo por un pánico: %v",

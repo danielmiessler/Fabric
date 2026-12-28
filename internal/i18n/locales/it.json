@@ -563,7 +563,7 @@
   "tui_status_need_input": "Scegli prima un pattern o scrivi un input.",
   "tui_debug_log": "L'output di debug è stato scritto in %s",
   "tui_status_unknown_pattern": "Il pattern '%s' non esiste. Scegline uno dall'elenco.",
-  "tui_requires_terminal": "La TUI richiede un terminale per input e output. Eseguila senza input da pipe o output reindirizzato.",
+  "tui_requires_terminal": "La TUI richiede un terminale per schermo e tasti. Eseguila in un terminale, senza output reindirizzato.",
   "tui_status_done_run": "Fatto. %s con %s.",
   "tui_none_pattern": "nessuno",
   "chatter_error_vendor_panic": "Il fornitore si è interrotto per un panico: %v",

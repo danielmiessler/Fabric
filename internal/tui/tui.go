@@ -144,6 +144,11 @@ type Model struct {
 	pattern string
 	model   ModelOption
 
+	// inputText is the start input with its tabs. inputShown is the start
+	// input as the widget shows it. An unedited input is sent as inputText.
+	inputText  string
+	inputShown string
+
 	text       string // the sanitized reply
 	held       string // an escape sequence that is not complete yet
 	running    bool
@@ -187,15 +192,17 @@ func New(cfg Config) Model {
 	output.SoftWrap = true
 
 	m := Model{
-		cfg:      cfg,
-		patterns: newList(TabPatterns, patterns),
-		models:   newList(TabModels, models),
-		input:    input,
-		output:   output,
-		pattern:  cfg.Pattern,
-		model:    cfg.Model,
-		width:    80,
-		height:   24,
+		cfg:        cfg,
+		patterns:   newList(TabPatterns, patterns),
+		models:     newList(TabModels, models),
+		input:      input,
+		output:     output,
+		pattern:    cfg.Pattern,
+		model:      cfg.Model,
+		inputText:  lineFeeds(cfg.Input),
+		inputShown: input.Value(),
+		width:      80,
+		height:     24,
 	}
 	if cfg.Notice != "" {
 		// As for a run error: the status line shows the first line, and the output tab the rest.
@@ -221,6 +228,8 @@ func New(cfg Config) Model {
 		}
 	}
 	if lost {
+		// The widget kept only the first lines, so only those are sent.
+		m.inputText = m.inputShown
 		m.status = i18n.T("tui_status_input_limit")
 	}
 	m.resize()
@@ -240,12 +249,18 @@ func lineFeeds(s string) string {
 	return strings.ReplaceAll(s, "\r\n", "\n")
 }
 
-func newList(tab Tab, items []list.Item) list.Model {
+// newDelegate returns the item delegate for a light or dark background.
+func newDelegate(isDark bool) list.DefaultDelegate {
 	d := list.NewDefaultDelegate()
 	d.ShowDescription = false
 	d.SetHeight(1)
 	d.SetSpacing(0)
-	l := list.New(items, d, 0, 0)
+	d.Styles = list.NewDefaultItemStyles(isDark)
+	return d
+}
+
+func newList(tab Tab, items []list.Item) list.Model {
+	l := list.New(items, newDelegate(true), 0, 0)
 	l.Title = tab.String()
 	l.SetShowStatusBar(false)
 	l.SetShowHelp(false)
@@ -260,7 +275,8 @@ func Run(cfg Config) error {
 	return err
 }
 
-func (m Model) Init() tea.Cmd { return nil }
+// Init asks the terminal for its background color, so that the colors fit a light or dark screen.
+func (m Model) Init() tea.Cmd { return tea.RequestBackgroundColor }
 
 // Update handles one message and returns the new state.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -268,6 +284,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.resize()
+		return m, nil
+	case tea.BackgroundColorMsg:
+		m.applyTheme(msg.IsDark())
 		return m, nil
 	case domain.StreamUpdate:
 		return m.handleStream(msg)
@@ -379,6 +398,10 @@ func (m Model) choose() (tea.Model, tea.Cmd, bool) {
 	case m.focus == TabModels && m.models.FilterState() != list.Filtering:
 		if item, ok := m.models.SelectedItem().(modelItem); ok {
 			m.model = item.ModelOption
+			// The default item keeps the vendor of -V, so the run goes to that vendor.
+			if m.model == (ModelOption{}) {
+				m.model.Vendor = m.cfg.Model.Vendor
+			}
 			cmd := m.setFocus(TabInput)
 			return m, cmd, true
 		}
@@ -443,7 +466,11 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	if m.running {
 		return m, nil
 	}
-	input := strings.TrimSpace(lineFeeds(m.input.Value()))
+	text := m.input.Value()
+	if text == m.inputShown {
+		text = m.inputText
+	}
+	input := strings.TrimSpace(lineFeeds(text))
 	if m.pattern == "" && input == "" && !m.cfg.Extra {
 		m.status = i18n.T("tui_status_need_input")
 		return m, nil
@@ -568,6 +595,15 @@ func (m Model) modelLabel() string {
 		return cleanText(s)
 	}
 	return i18n.T("tui_default_model")
+}
+
+// applyTheme sets the colors of the lists and the input for a light or dark background.
+func (m *Model) applyTheme(isDark bool) {
+	for _, l := range []*list.Model{&m.patterns, &m.models} {
+		l.SetDelegate(newDelegate(isDark))
+		l.Styles = list.DefaultStyles(isDark)
+	}
+	m.input.SetStyles(textarea.DefaultStyles(isDark))
 }
 
 // Layout: one header line, one tab line, the body, one status line and one

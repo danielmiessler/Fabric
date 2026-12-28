@@ -1,6 +1,15 @@
 schema = 3
 
 [mod]
+  [mod."charm.land/bubbles/v2"]
+    version = "v2.2.2"
+    hash = "sha256-g4qxsmhG7xnFOFB9Xc2CsENWyG/NNTxW9ixbAZPdNFY="
+  [mod."charm.land/bubbletea/v2"]
+    version = "v2.4.1"
+    hash = "sha256-YhyDwwQwU9ThiqeCbhonMIERp67v5ppmB/QkqvbbKF4="
+  [mod."charm.land/lipgloss/v2"]
+    version = "v2.1.1"
+    hash = "sha256-ppnSfXTbOLfQhP5Awri/JIW4xH92AvDazdKnQWaEkk4="
   [mod."cloud.google.com/go"]
     version = "v0.123.0"
     hash = "sha256-OjuvlqYrGvoUiXO/5ALbMxHvXRlrhDjLby1BN/nuhAw="
@@ -103,6 +112,9 @@ schema = 3
   [mod."github.com/bahlo/generic-list-go"]
     version = "v0.2.0"
     hash = "sha256-BIzqwG61hnMDknZOn/5+VX09yemzFzMjhPF48XoALto="
+  [mod."github.com/bits-and-blooms/bitset"]
+    version = "v1.24.6"
+    hash = "sha256-vPU+jwiJvT7b+bmuZ3r9+Mfx0cMUXIVvsDq2ugFIWEg="
   [mod."github.com/buger/jsonparser"]
     version = "v1.8.0"
     hash = "sha256-vi/oZMgrWRW/xgaR4jyf8PfQPgJ2EnlBfDE2Nl1iNGM="
@@ -118,6 +130,30 @@ schema = 3
   [mod."github.com/cespare/xxhash/v2"]
     version = "v2.3.0"
     hash = "sha256-7hRlwSR+fos1kx4VZmJ/7snR7zHh8ZFKX+qqqqGcQpY="
+  [mod."github.com/charmbracelet/colorprofile"]
+    version = "v0.4.3"
+    hash = "sha256-y+QDUxGOKhugEMQLRUTZYT2C+wKqYHnMLJ44jbh7+JA="
+  [mod."github.com/charmbracelet/ultraviolet"]
+    version = "v0.0.0-20261204153200-39a299002c94"
+    hash = "sha256-bYWWJ/4+Gg4+w3oVGWJiV25ZBFtFtWpvNvWLipheInU="
+  [mod."github.com/charmbracelet/x/ansi"]
+    version = "v0.12.0"
+    hash = "sha256-T6zJOO2fW3ZPJCBpiUWQ8ac+7U/zY9Rz7P+AP+tewmA="
+  [mod."github.com/charmbracelet/x/term"]
+    version = "v0.2.2"
+    hash = "sha256-KF7IU1Luxl/sZP6XjomWB2e3lxSUS4/5AahhapGir/4="
+  [mod."github.com/charmbracelet/x/termios"]
+    version = "v0.1.1"
+    hash = "sha256-sri3LpHCBhGvnJldDzBxwbbZpeSGZVCJFOUL45uBFds="
+  [mod."github.com/charmbracelet/x/windows"]
+    version = "v0.2.2"
+    hash = "sha256-CvmE8kAC5wlPSeWjl2hc5xizvGS2FeOLHw84froldkk="
+  [mod."github.com/clipperhouse/displaywidth"]
+    version = "v0.11.0"
+    hash = "sha256-WokyTaofEy95xlshqK5YDzpemhXV5oaQifxS9YyfCXo="
+  [mod."github.com/clipperhouse/uax29/v2"]
+    version = "v2.7.0"
+    hash = "sha256-GO3az7WiGcwU0OvmocwdfR5ohGRL8NbjscIaMyhAdxE="
   [mod."github.com/cloudflare/circl"]
     version = "v1.6.5"
     hash = "sha256-nrD+9cNt6xEohb0EA2bZCuSM03GXYPg/YMD0Y+HF8WU="
@@ -289,9 +325,15 @@ schema = 3
   [mod."github.com/leodido/go-urn"]
     version = "v1.5.0"
     hash = "sha256-CEeM2l10p4WK0GoRxIzKcx+6hn1eQj1d3MyyY35XNh0="
+  [mod."github.com/lucasb-eyer/go-colorful"]
+    version = "v1.4.1"
+    hash = "sha256-nY4QB5g4wsf/BNjtNBxzAbgE40kHDhYYYQMAQUHic60="
   [mod."github.com/mattn/go-isatty"]
     version = "v0.0.24"
     hash = "sha256-pmq8KKIb2+qMF3E1cR2B7NAj5joF2tZduyXjIfIlkTk="
+  [mod."github.com/mattn/go-runewidth"]
+    version = "v0.0.31"
+    hash = "sha256-0R1i3gS3Ya0JYUfNdpJ7B1ynWGqRaP0Mxvv6mEz0qSI="
   [mod."github.com/mattn/go-sqlite3"]
     version = "v1.14.55"
     hash = "sha256-Qw5eb62Yd1wfTqoXkK6cLAcVVoyl5qoJr0DZdISUGbI="
@@ -304,6 +346,9 @@ schema = 3
   [mod."github.com/modern-go/reflect2"]
     version = "v1.0.2"
     hash = "sha256-+W9EIW7okXIXjWEgOaMh58eLvBZ7OshW2EhaIpNLSBU="
+  [mod."github.com/muesli/cancelreader"]
+    version = "v0.2.2"
+    hash = "sha256-uEPpzwRJBJsQWBw6M71FDfgJuR7n55d/7IV8MO+rpwQ="
   [mod."github.com/nicksnyder/go-i18n/v2"]
     version = "v2.7.0"
     hash = "sha256-IOswveIccIu7AQWdnPjSlyDlE8W24dMa8AAKbVN1W1k="
@@ -340,6 +385,12 @@ schema = 3
   [mod."github.com/quic-go/quic-go"]
     version = "v0.67.0"
     hash = "sha256-2+TPd9QVN1eiibQEdu+PBBaC1L6ssoVHUtiP6UnHfR4="
+  [mod."github.com/rivo/uniseg"]
+    version = "v0.4.8-0.20261110175422-3a370411ca06"
+    hash = "sha256-H7MRaWZIKRY7mjDf+1JvkXLMZoveh/TwvTtqcXdudHA="
+  [mod."github.com/sahilm/fuzzy"]
+    version = "v0.1.3"
+    hash = "sha256-iIUiVfjmgB927jbdLrtrQrrXKcOfhvMHnC+65UZAyNY="
   [mod."github.com/samber/lo"]
     version = "v1.53.0"
     hash = "sha256-RCf4Buf357TTWQnMPSWKrfdJ4L/RqOHNBD0g3+VpMw8="
@@ -397,6 +448,9 @@ schema = 3
   [mod."github.com/xanzy/ssh-agent"]
     version = "v0.3.3"
     hash = "sha256-l3pGB6IdzcPA/HLk93sSN6NM2pKPy+bVOoacR5RC2+c="
+  [mod."github.com/xo/terminfo"]
+    version = "v1.0.0"
+    hash = "sha256-WRD2MrAHjXy2/DWPmUew1ojVQzamOJM3EEWmZedpYKs="
   [mod."github.com/yosida95/uritemplate/v3"]
     version = "v3.0.2"
     hash = "sha256-znUsCrfogPwAUNsdxBL93jIW/joercUm7RxKSExuWTM="

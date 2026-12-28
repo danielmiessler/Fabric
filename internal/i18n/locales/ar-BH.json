@@ -563,7 +563,7 @@
   "tui_status_need_input": "اختر نمطًا أو اكتب إدخالًا أولًا.",
   "tui_debug_log": "كُتب خرج التصحيح إلى %s",
   "tui_status_unknown_pattern": "النمط '%s' غير موجود. اختر واحدًا من القائمة.",
-  "tui_requires_terminal": "تحتاج الواجهة إلى طرفية للإدخال والإخراج. شغّلها بدون إدخال مُمرَّر أو إخراج مُعاد توجيهه.",
+  "tui_requires_terminal": "تحتاج واجهة TUI إلى طرفية للشاشة والمفاتيح. شغّلها في طرفية دون إعادة توجيه الإخراج.",
   "tui_status_done_run": "تم. %s مع %s.",
   "tui_none_pattern": "بدون",
   "chatter_error_vendor_panic": "توقف المزود بسبب ذعر: %v",

@@ -563,7 +563,7 @@
   "tui_status_need_input": "Önce bir desen seçin veya bir girdi yazın.",
   "tui_debug_log": "Hata ayıklama çıktısı %s dosyasına yazıldı",
   "tui_status_unknown_pattern": "'%s' şablonu yok. Listeden bir tane seçin.",
-  "tui_requires_terminal": "TUI, girdi ve çıktı için bir terminal gerektirir. Borulu girdi veya yönlendirilmiş çıktı olmadan çalıştırın.",
+  "tui_requires_terminal": "TUI ekran ve tuşlar için bir terminal gerektirir. Yönlendirilmiş çıktı olmadan bir terminalde çalıştırın.",
   "tui_status_done_run": "Tamamlandı. %s, %s ile.",
   "tui_none_pattern": "yok",
   "chatter_error_vendor_panic": "Sağlayıcı bir panik nedeniyle durdu: %v",

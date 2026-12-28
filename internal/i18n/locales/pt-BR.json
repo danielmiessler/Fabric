@@ -563,7 +563,7 @@
   "tui_status_need_input": "Escolha um padrão ou digite uma entrada primeiro.",
   "tui_debug_log": "A saída de depuração foi gravada em %s",
   "tui_status_unknown_pattern": "O padrão '%s' não existe. Escolha um na lista.",
-  "tui_requires_terminal": "A TUI precisa de um terminal para entrada e saída. Execute-a sem entrada por pipe nem saída redirecionada.",
+  "tui_requires_terminal": "A TUI precisa de um terminal para a tela e as teclas. Execute-a em um terminal, sem saída redirecionada.",
   "tui_status_done_run": "Concluído. %s com %s.",
   "tui_none_pattern": "nenhum",
   "chatter_error_vendor_panic": "O fornecedor parou com um pânico: %v",

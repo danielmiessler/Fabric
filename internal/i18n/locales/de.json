@@ -563,7 +563,7 @@
   "tui_status_need_input": "Wählen Sie zuerst ein Muster oder geben Sie eine Eingabe ein.",
   "tui_debug_log": "Debug-Ausgabe wurde nach %s geschrieben",
   "tui_status_unknown_pattern": "Das Muster '%s' existiert nicht. Wähle eines aus der Liste.",
-  "tui_requires_terminal": "Die TUI braucht ein Terminal für Eingabe und Ausgabe. Starte sie ohne Pipe-Eingabe oder umgeleitete Ausgabe.",
+  "tui_requires_terminal": "Die TUI braucht ein Terminal für Bildschirm und Tasten. Starte sie in einem Terminal, ohne umgeleitete Ausgabe.",
   "tui_status_done_run": "Fertig. %s mit %s.",
   "tui_none_pattern": "keins",
   "chatter_error_vendor_panic": "Der Anbieter wurde mit einer Panik beendet: %v",

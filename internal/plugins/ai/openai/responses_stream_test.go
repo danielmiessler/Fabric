@@ -120,3 +120,29 @@ func reportedUsage(updates []domain.StreamUpdate) *domain.UsageMetadata {
 	}
 	return nil
 }
+
+func TestSendStreamResponsesReturnsErrorEvent(t *testing.T) {
+	for name, tc := range map[string]struct {
+		errData string
+		wantErr string
+	}{
+		"with code": {
+			errData: `{"type":"error","code":"server_error","message":"Stream aborted.","param":null,"sequence_number":2}`,
+			wantErr: "response failed: Stream aborted. (server_error)",
+		},
+		"null code": {
+			errData: `{"type":"error","code":null,"message":"Stream aborted.","param":null,"sequence_number":2}`,
+			wantErr: "Stream aborted.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			updates, err := streamResponses(t, responsesSSE(
+				sseEvent("response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":1,"item_id":"i","output_index":0,"content_index":0,"delta":"Hel","logprobs":[]}`),
+				sseEvent("error", tc.errData),
+				sseEvent("response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":3,"item_id":"i","output_index":0,"content_index":0,"delta":"LATE","logprobs":[]}`),
+			))
+			require.EqualError(t, err, tc.wantErr)
+			require.Equal(t, []domain.StreamUpdate{{Type: domain.StreamTypeContent, Content: "Hel"}}, updates)
+		})
+	}
+}

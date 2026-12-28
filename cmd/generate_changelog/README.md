@@ -172,7 +172,7 @@ The optimization includes:
 
 ## Requirements
 
-- Go 1.24+ (for installation from source)
+- Go 1.27.5+ (for installation from source)
 - Git repository
 - GitHub token (optional, for private repos or higher rate limits)
 - Fabric CLI (optional, for AI-enhanced summaries)

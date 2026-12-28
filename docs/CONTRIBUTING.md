@@ -6,7 +6,7 @@ Thanks for contributing to Fabric! Here's what you need to know to get started q
 
 ### Prerequisites
 
-- Go 1.24+ installed
+- Go 1.27.5+ installed
 - Git configured with your details
 - GitHub CLI (`gh`)
 

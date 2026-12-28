@@ -167,8 +167,6 @@ func NewClient() (ret *Client) {
 		string(anthropic.ModelClaudeOpus4_5),
 		string(anthropic.ModelClaudeHaiku4_5),
 		string(anthropic.ModelClaudeHaiku4_5_20251001),
-		string(anthropic.ModelClaudeSonnet4_5),
-		string(anthropic.ModelClaudeSonnet4_5_20250929),
 	}
 
 	// context1M is the beta header for the 1M-token context window. Models with

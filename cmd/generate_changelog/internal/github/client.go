@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/go-github/v66/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/hasura/go-graphql-client"
 	"golang.org/x/oauth2"
 )
@@ -22,23 +22,23 @@ type Client struct {
 	token         string
 }
 
-func NewClient(token, owner, repo string) *Client {
-	var githubClient *github.Client
-	var httpClient *http.Client
-	var gqlClient *graphql.Client
+func NewClient(token, owner, repo string) (*Client, error) {
+	httpClient := http.DefaultClient
+	var opts []github.ClientOptionsFunc
 
 	if token != "" {
 		ts := oauth2.StaticTokenSource(
 			&oauth2.Token{AccessToken: token},
 		)
 		httpClient = oauth2.NewClient(context.Background(), ts)
-		githubClient = github.NewClient(httpClient)
-		gqlClient = graphql.NewClient("https://api.github.com/graphql", httpClient)
-	} else {
-		httpClient = http.DefaultClient
-		githubClient = github.NewClient(nil)
-		gqlClient = graphql.NewClient("https://api.github.com/graphql", httpClient)
+		opts = append(opts, github.WithTokenSource(ts))
 	}
+
+	githubClient, err := github.NewClient(opts...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create GitHub client: %w", err)
+	}
+	gqlClient := graphql.NewClient("https://api.github.com/graphql", httpClient)
 
 	return &Client{
 		client:        githubClient,
@@ -46,7 +46,7 @@ func NewClient(token, owner, repo string) *Client {
 		owner:         owner,
 		repo:          repo,
 		token:         token,
-	}
+	}, nil
 }
 
 func (c *Client) FetchPRs(prNumbers []int) ([]*PR, error) {

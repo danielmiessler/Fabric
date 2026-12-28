@@ -9,8 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/i18n"
+	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
+	"github.com/danielmiessler/fabric/internal/tools"
 	"github.com/gin-gonic/gin"
 )
 
@@ -229,27 +232,31 @@ func TestPatternsHandler_RejectsUnsafeNamesOnReadRoutes(t *testing.T) {
 	}
 }
 
-// A safe request must go through pre-validation. With the zero-value
-// handler seam, a request that goes through causes a nil panic, and
-// Recovery changes that into a 500. A 400 shows that validation
-// rejected valid names.
+// A safe request must go through pre-validation. The registry has no vendor,
+// so the handler starts the stream and reports the vendor error there. A 400
+// shows that validation rejected valid names.
 func TestChatHandler_AcceptsBenignNames(t *testing.T) {
 	if _, err := i18n.Init("en"); err != nil {
 		t.Fatalf("i18n.Init() error = %v", err)
 	}
 	gin.SetMode(gin.TestMode)
 
+	vendorManager := ai.NewVendorsManager()
+	registry := &core.PluginRegistry{
+		Db:            fsdb.NewDb(t.TempDir()),
+		VendorManager: vendorManager,
+		Defaults:      tools.NeeDefaults(vendorManager.GetModels),
+	}
 	r := gin.New()
-	r.Use(gin.Recovery())
-	r.POST("/chat", (&ChatHandler{}).HandleChat)
+	r.POST("/chat", (&ChatHandler{registry: registry}).HandleChat)
 
 	w := httptest.NewRecorder()
 	body := `{"prompts":[{"userInput":"x","patternName":"summarize","contextName":"myctx","sessionName":"mysession"}]}`
 	req := httptest.NewRequest(http.MethodPost, "/chat", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)
-	if w.Code == http.StatusBadRequest {
-		t.Fatalf("benign request was rejected with 400: %s", w.Body.String())
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"type":"error"`) {
+		t.Fatalf("benign request did not reach the stream: %d %s", w.Code, w.Body.String())
 	}
 }
 

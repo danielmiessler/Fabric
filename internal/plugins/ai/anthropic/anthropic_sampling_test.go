@@ -100,6 +100,52 @@ func TestSendSamplingParams(t *testing.T) {
 	}
 }
 
+// With a thinking budget, the API accepts only a temperature of 1 or a top_p
+// from 0.95 to 1, a budget of 1024 or more, and a max_tokens above the budget.
+func TestSendThinkingBudget(t *testing.T) {
+	const defaultMaxTokens = 16 // from sentRequest
+	tests := []struct {
+		name          string
+		opts          domain.ChatOptions
+		wantBudget    float64
+		wantMaxTokens float64
+		wantTopP      any
+	}{
+		{"high", domain.ChatOptions{Model: "claude-haiku-4-5", Thinking: domain.ThinkingHigh, Temperature: domain.DefaultTemperature, TopP: domain.DefaultTopP},
+			4096, defaultMaxTokens + 4096, nil},
+		{"tokens", domain.ChatOptions{Model: "claude-opus-4-5", Thinking: "10000", Temperature: 0.3, TopP: domain.DefaultTopP},
+			10000, defaultMaxTokens + 10000, nil},
+		{"tokens below the minimum", domain.ChatOptions{Model: "claude-haiku-4-5", Thinking: "500", Temperature: 0.3, TopP: domain.DefaultTopP},
+			1024, defaultMaxTokens + 1024, nil},
+		{"max tokens from the user", domain.ChatOptions{Model: "claude-sonnet-4-6", Thinking: domain.ThinkingLow, MaxTokens: 5000, Temperature: 0.3, TopP: domain.DefaultTopP},
+			1024, 5000, nil},
+		{"top_p out of range", domain.ChatOptions{Model: "claude-sonnet-4-6", Thinking: domain.ThinkingLow, Temperature: 0.3, TopP: 0.5},
+			1024, defaultMaxTokens + 1024, nil},
+		{"top_p in range", domain.ChatOptions{Model: "claude-sonnet-4-6", Thinking: domain.ThinkingLow, Temperature: 0.3, TopP: 0.97},
+			1024, defaultMaxTokens + 1024, 0.97},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			versions, bodies := sentRequest(t, &Client{}, &tt.opts)
+			require.Equal(t, map[string]any{"type": "enabled", "budget_tokens": tt.wantBudget}, bodies[0]["thinking"])
+			require.Equal(t, tt.wantMaxTokens, bodies[0]["max_tokens"])
+			require.NotContains(t, bodies[0], "temperature")
+			require.Equal(t, tt.wantTopP, bodies[0]["top_p"])
+			// Only the legacy API version accepts top_p.
+			wantVersion := "2026-10-21"
+			if tt.wantTopP != nil {
+				wantVersion = LegacyAPIVersion
+			}
+			require.Equal(t, []string{wantVersion}, versions)
+		})
+	}
+
+	// Without thinking, the temperature and max_tokens do not change.
+	_, bodies := sentRequest(t, &Client{}, &domain.ChatOptions{Model: "claude-haiku-4-5", Thinking: domain.ThinkingOff, Temperature: 0.3, TopP: domain.DefaultTopP})
+	require.Equal(t, 0.3, bodies[0]["temperature"])
+	require.Equal(t, float64(defaultMaxTokens), bodies[0]["max_tokens"])
+}
+
 // When a request with a beta header fails, Send retries without the header.
 // The retry must keep the sampling value and the legacy API version.
 func TestSendBetaRetryKeepsSamplingParams(t *testing.T) {

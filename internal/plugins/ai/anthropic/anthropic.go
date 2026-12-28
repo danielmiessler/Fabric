@@ -82,6 +82,19 @@ func SamplingOptions(opts *domain.ChatOptions) []option.RequestOption {
 	}
 }
 
+// samplingOptions returns the sampling options for params. With a thinking
+// budget, the API accepts only a temperature of 1 or a top_p from 0.95 to 1,
+// and gives a 400 error for other values. The Fabric defaults are not in these
+// ranges, so a request with a thinking budget sends only a valid top_p.
+//
+// https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#sampling-parameters
+func samplingOptions(params anthropic.MessageNewParams, opts *domain.ChatOptions) []option.RequestOption {
+	if params.Thinking.OfEnabled != nil && (opts.TopP < 0.95 || opts.TopP > 1) {
+		return nil
+	}
+	return SamplingOptions(opts)
+}
+
 // These models reject the legacy `thinking.type=enabled` and `budget_tokens`
 // shape. Requests to them use `thinking.type=adaptive` with
 // `output_config.effort`. For the legacy shape, the API returns this error:
@@ -291,7 +304,8 @@ func parseThinking(level domain.ThinkingLevel, model string) (
 			if adaptive {
 				return adaptiveThinking, effortForBudget(tokens), true
 			}
-			return anthropic.ThinkingConfigParamOfEnabled(tokens), "", true
+			// The API gives a 400 error for a budget of less than 1024 tokens.
+			return anthropic.ThinkingConfigParamOfEnabled(max(tokens, domain.TokenBudgetLow)), "", true
 		}
 	}
 	return anthropic.ThinkingConfigParamUnion{}, "", false
@@ -308,7 +322,7 @@ func (an *Client) SendStream(
 	}
 
 	params := an.buildMessageParams(messages, opts)
-	samplingOpts := SamplingOptions(opts)
+	samplingOpts := samplingOptions(params, opts)
 	betas := an.modelBetas[opts.Model]
 	stream := an.client.Messages.NewStreaming(ctx, params, withBetas(samplingOpts, betas)...)
 	if stream.Err() != nil && len(betas) > 0 {
@@ -397,6 +411,12 @@ func (an *Client) buildMessageParams(msgs []anthropic.MessageParam, opts *domain
 	if t, effort, ok := parseThinking(opts.Thinking, opts.Model); ok {
 		params.Thinking = t
 		params.OutputConfig.Effort = effort
+		// max_tokens includes the thinking tokens and must be more than the
+		// budget. The default value is for the answer, so add the budget to it.
+		// A value from the user is the limit for both and does not change.
+		if t.OfEnabled != nil && opts.MaxTokens <= 0 {
+			params.MaxTokens += t.OfEnabled.BudgetTokens
+		}
 	}
 
 	return
@@ -413,7 +433,7 @@ func (an *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, 
 
 	var message *anthropic.Message
 	params := an.buildMessageParams(messages, opts)
-	samplingOpts := SamplingOptions(opts)
+	samplingOpts := samplingOptions(params, opts)
 	betas := an.modelBetas[opts.Model]
 	if message, err = an.client.Messages.New(ctx, params, withBetas(samplingOpts, betas)...); err != nil {
 		if len(betas) > 0 {

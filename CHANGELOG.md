@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.674 (2026-12-27)
+
+### PR [#2506](https://github.com/danielmiessler/Fabric/pull/2506) by [yqc1](https://github.com/yqc1): fix(openai): report failed Responses API calls without streaming
+
+- Fix(openai): report failed Responses API calls without streaming
+Return the provider error when a non-streaming response has failed, even if it contains partial text. This keeps scripts from accepting a truncated answer as a successful result.
+
 ## v1.4.673 (2026-12-27)
 
 ### PR [#2504](https://github.com/danielmiessler/Fabric/pull/2504) by [boonyongyang](https://github.com/boonyongyang): fix(youtube): keep caption lines that start with NOTE, STYLE, Kind: or Language:

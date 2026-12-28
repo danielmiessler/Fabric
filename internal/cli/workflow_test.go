@@ -305,6 +305,44 @@ func TestRunWorkflowInputHasVars(t *testing.T) {
 	}
 }
 
+func TestRunWorkflowPatternModel(t *testing.T) {
+	t.Setenv("FABRIC_MODEL_FIRST_STEP", "DryRun|first-model")
+	t.Setenv("FABRIC_MODEL_SECOND", "second-model")
+	t.Setenv("FABRIC_MODEL_THIRD", "third-model")
+	wf := &Workflow{Steps: []WorkflowStep{
+		{Pattern: "first-step"},
+		{Pattern: "second"},
+		{Pattern: "third", Model: "step-model"},
+		{Pattern: "third", Vendor: "DryRun"},
+		{Pattern: "fourth"},
+	}}
+	tests := []struct {
+		name  string
+		model string
+		want  []string
+	}{
+		{"without -m", "", []string{"first-model", "second-model", "step-model", "test-model", "test-model"}},
+		{"with -m", "flag-model", []string{"flag-model", "flag-model", "step-model", "flag-model", "flag-model"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			vendor := &stepVendor{
+				Client:    dryrun.NewClient(),
+				reply:     "reply",
+				modelList: []string{"first-model", "second-model", "third-model", "step-model", "flag-model"},
+			}
+			registry := newStepRegistry(t, vendor, wf)
+			flags := &Flags{Model: tc.model, Language: "en"}
+			if _, err := runWorkflow(registry, wf, "input", flags, &domain.ChatOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(vendor.models, tc.want) {
+				t.Errorf("step models = %q, want %q", vendor.models, tc.want)
+			}
+		})
+	}
+}
+
 func newWorkflowTest(t *testing.T, vendor *stepVendor, flags *Flags) *core.PluginRegistry {
 	t.Helper()
 	dir := t.TempDir()

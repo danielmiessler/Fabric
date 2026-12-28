@@ -1,4 +1,4 @@
-### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot): feat(youtube): add Suprsonic as an opt-in transcript source
+### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot) and [ksylvan](https://github.com/ksylvan): feat(youtube): add Suprsonic as an opt-in transcript source
 
 - Added Suprsonic as an opt-in transcript source for YouTube processing.
 - Refactored shared transcript HTTP and WebVTT logic into `internal/tools/transcriptutil`, allowing each client to act as a transcript source and removing the need for three separate adapters.

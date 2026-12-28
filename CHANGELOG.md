@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.685 (2026-12-28)
+
+### PR [#2520](https://github.com/danielmiessler/Fabric/pull/2520) by [xiami-sh](https://github.com/xiami-sh) and [ksylvan](https://github.com/ksylvan): fix(ollama): report streams that end before done
+
+- Fix(ollama): report streams that end before done
+- Test(ollama): check early EOF and usage on complete streams
+
 ## v1.4.684 (2026-12-28)
 
 ### PR [#2519](https://github.com/danielmiessler/Fabric/pull/2519) by [dholakashyap](https://github.com/dholakashyap): fix(anthropic): send valid parameters with a thinking budget

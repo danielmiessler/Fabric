@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.681 (2026-12-28)
+
+### PR [#2515](https://github.com/danielmiessler/Fabric/pull/2515) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): send attachments to the first workflow step
+
+- Fix(cli): send attachments to the first workflow step
+- Give the files from `-a` to the first step of a `--workflow` run. Before, Fabric dropped them without a warning.
+
 ## v1.4.680 (2026-12-28)
 
 ### PR [#2514](https://github.com/danielmiessler/Fabric/pull/2514) by [shivanshjain456](https://github.com/shivanshjain456) and [ksylvan](https://github.com/ksylvan): fix(openai,codex): report Responses API error stream events

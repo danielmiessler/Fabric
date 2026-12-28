@@ -476,30 +476,8 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 			Content: strings.TrimSpace(o.Message),
 		}
 
-		for _, attachmentValue := range o.Attachments {
-			var attachment *domain.Attachment
-			if attachment, err = domain.NewAttachment(attachmentValue); err != nil {
-				return
-			}
-			url := attachment.URL
-			if url == nil {
-				var base64Image string
-				if base64Image, err = attachment.Base64Content(); err != nil {
-					return
-				}
-				var mimeType string
-				if mimeType, err = attachment.ResolveType(); err != nil {
-					return
-				}
-				dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, base64Image)
-				url = &dataURL
-			}
-			message.MultiContent = append(message.MultiContent, chat.ChatMessagePart{
-				Type: chat.ChatMessagePartTypeImageURL,
-				ImageURL: &chat.ChatMessageImageURL{
-					URL: *url,
-				},
-			})
+		if message.MultiContent, err = o.attachmentParts(); err != nil {
+			return
 		}
 	} else if o.Message != "" {
 		message = &chat.ChatCompletionMessage{
@@ -514,6 +492,36 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 		if langTag, langErr := language.Parse(o.Language); langErr == nil {
 			ret.Language = langTag.String()
 		}
+	}
+	return
+}
+
+// attachmentParts loads the attachments of -a as message parts.
+func (o *Flags) attachmentParts() (parts []chat.ChatMessagePart, err error) {
+	for _, attachmentValue := range o.Attachments {
+		var attachment *domain.Attachment
+		if attachment, err = domain.NewAttachment(attachmentValue); err != nil {
+			return
+		}
+		url := attachment.URL
+		if url == nil {
+			var base64Image string
+			if base64Image, err = attachment.Base64Content(); err != nil {
+				return
+			}
+			var mimeType string
+			if mimeType, err = attachment.ResolveType(); err != nil {
+				return
+			}
+			dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, base64Image)
+			url = &dataURL
+		}
+		parts = append(parts, chat.ChatMessagePart{
+			Type: chat.ChatMessagePartTypeImageURL,
+			ImageURL: &chat.ChatMessageImageURL{
+				URL: *url,
+			},
+		})
 	}
 	return
 }

@@ -425,3 +425,164 @@ func TestViewFitsWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestNewSelectsDefaultAndIgnoresCase(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Default = ModelOption{Vendor: "Anthropic", Model: "claude-sonnet"}
+	if got := New(cfg).models.Index(); got != 1 {
+		t.Errorf("empty model: cursor on %d, want the default at 1", got)
+	}
+
+	cfg = testConfig(nil)
+	cfg.Model = ModelOption{Model: "CLAUDE-SONNET"}
+	if got := New(cfg).models.Index(); got != 1 {
+		t.Errorf("model without vendor: cursor on %d, want 1", got)
+	}
+}
+
+func TestModelOptionString(t *testing.T) {
+	for _, tc := range []struct {
+		opt  ModelOption
+		want string
+	}{
+		{ModelOption{}, ""},
+		{ModelOption{Vendor: "B"}, "B"},
+		{ModelOption{Model: "m"}, "m"},
+		{ModelOption{Vendor: "B", Model: "m"}, "B|m"},
+	} {
+		if got := tc.opt.String(); got != tc.want {
+			t.Errorf("%+v.String() = %q, want %q", tc.opt, got, tc.want)
+		}
+	}
+}
+
+func TestSecondCtrlCQuitsStuckRun(t *testing.T) {
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+	// The send ignores ctx, so the run does not stop when canceled.
+	send := func(context.Context, Request, chan domain.StreamUpdate) error {
+		<-block
+		return nil
+	}
+	m := New(testConfig(send))
+	m.input.SetValue("text")
+	m, _ = update(t, m, key("ctrl+s"))
+
+	m, cancelCmd := update(t, m, key("ctrl+c"))
+	if cancelCmd != nil || !m.canceling || m.status != i18n.T("tui_status_canceling") {
+		t.Fatalf("first ctrl+c: cmd=%v canceling=%v status=%q", cancelCmd, m.canceling, m.status)
+	}
+	_, quit := update(t, m, key("ctrl+c"))
+	if quit == nil {
+		t.Fatal("second ctrl+c did not quit")
+	}
+	if _, ok := quit().(tea.QuitMsg); !ok {
+		t.Error("second ctrl+c did not return tea.Quit")
+	}
+}
+
+func TestRunErrorShowsFirstLineAndFullOutput(t *testing.T) {
+	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+		return errors.New("first line\n\x1b]52;c;ZXZpbA==\x07second line")
+	}))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+
+	if want := fmt.Sprintf(i18n.T("tui_status_error"), "first line"); m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
+	}
+	if !strings.Contains(m.text, "second line") || strings.Contains(m.text, "\x1b") {
+		t.Errorf("output = %q, want the second line without escape sequences", m.text)
+	}
+}
+
+func TestRunPanicBecomesError(t *testing.T) {
+	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+		panic("boom")
+	}))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+	if m.running || !strings.Contains(m.status, "boom") {
+		t.Errorf("running=%v status=%q, want the run ended with the panic", m.running, m.status)
+	}
+}
+
+func TestEscapesInNamesAreNotShown(t *testing.T) {
+	bad := "pat\x1b]52;c;ZXZpbA==\x07tern"
+	if title := patternItem(bad).Title(); strings.Contains(title, "\x1b") {
+		t.Errorf("pattern title = %q", title)
+	}
+	m := New(testConfig(nil))
+	m.pattern = bad
+	if strings.Contains(m.patternLabel(), "\x1b") {
+		t.Errorf("pattern label = %q", m.patternLabel())
+	}
+}
+
+func TestLongInputShowsLimit(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Input = strings.Repeat("\n", tuiMaxInputLines)
+	if m := New(cfg); m.status != i18n.T("tui_status_input_limit") {
+		t.Errorf("status = %q, want the input limit message", m.status)
+	}
+}
+
+func TestCRLFInputBecomesLF(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Input = "a\r\nb"
+	if got := New(cfg).input.Value(); got != "a\nb" {
+		t.Errorf("input = %q, want a\\nb", got)
+	}
+}
+
+func TestRunWithOnlyExtraContent(t *testing.T) {
+	started := false
+	cfg := testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+		started = true
+		return nil
+	})
+	cfg.Extra = true
+	m, cmd := update(t, New(cfg), key("ctrl+s"))
+	m = drain(t, m, cmd)
+	if !started {
+		t.Errorf("run with only extra content did not start, status = %q", m.status)
+	}
+}
+
+func TestNoticeShowsAtStart(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Notice = "models failed"
+	if m := New(cfg); m.status != "models failed" {
+		t.Errorf("status = %q, want the notice", m.status)
+	}
+}
+
+func TestStreamedChunksAreJoined(t *testing.T) {
+	var want strings.Builder
+	send := func(_ context.Context, _ Request, updates chan domain.StreamUpdate) error {
+		for i := range 500 {
+			c := fmt.Sprintf("%d,", i)
+			want.WriteString(c)
+			updates <- content(c)
+		}
+		return nil
+	}
+	m := New(testConfig(send))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+	if m.text != want.String() {
+		t.Errorf("output has %d bytes, want %d", len(m.text), want.Len())
+	}
+}
+
+func TestMultiLineNoticeKeepsStatusOneLine(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Notice = "models failed\nsecond line"
+	m := New(cfg)
+	if m.status != "models failed" || !strings.Contains(m.text, "second line") {
+		t.Errorf("status = %q, output = %q", m.status, m.text)
+	}
+}

@@ -930,6 +930,18 @@ fabric --keenable_search "golang generics tutorial" -p summarize
 - **Perplexity:** the search key is separate from `PERPLEXITY_API_KEY`, which the Perplexity model vendor uses.
 - **Keenable:** with `KEENABLE_API_KEY`, Fabric uses the keyed endpoint. Without it, Fabric uses the public endpoint.
 
+### Terminal UI
+
+`fabric --tui` opens a terminal UI. Pick a pattern and a model, type or paste the input, and press `ctrl+s` to run. The reply streams into the Output tab.
+
+Keys: `tab` and `shift+tab` switch tabs, `enter` chooses the item under the cursor, `/` filters a list, `ctrl+s` runs, and `esc` or the first `ctrl+c` cancels a run. A second `ctrl+c` quits.
+
+- Without `-m`, the TUI uses the model from `-V` (or `FABRIC_MODEL_<PATTERN>`, or the default). With `-m` and no `-V`, a model that two vendors offer is an error. Use `-V` to choose one.
+- The reply goes to the Output tab only. These flags are refused: `--output`, `--copy`, `--notification`, `--notification-command`, `--workflow`, `--print-prompt`, `--image-file`, `--suppress-think`, `--extract`, `--extract-last`, `--show-metadata` and `--output-session`. A value set in the YAML config file refuses the TUI too.
+- The TUI does not show the sources of `--search`.
+- The input keeps at most 10000 lines. A tab shows as four spaces.
+- The `create_coding_feature` pattern and TTS models do not run in the TUI.
+
 ### Dry Run Mode
 
 Use `--dry-run` to preview what would be sent to the AI model without making an API call:

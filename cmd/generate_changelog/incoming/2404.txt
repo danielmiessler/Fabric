@@ -1,0 +1,5 @@
+### PR [#2404](https://github.com/danielmiessler/Fabric/pull/2404) by [ykakade](https://github.com/ykakade): feat(cli): add an MVP terminal UI with --tui
+
+- Feat(cli): add an MVP terminal UI with --tui
+- Add `fabric --tui`, a terminal UI to pick a pattern and a model, type or paste the input and read the streamed reply in the Output tab.
+- Refuse the flags that the TUI cannot honor, and show the first line of a provider error in the status line.

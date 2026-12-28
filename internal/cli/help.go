@@ -273,7 +273,7 @@ func (h *TranslatedHelpWriter) writeAllFlags() {
 			longTag == "transcript-with-timestamps" || longTag == "comments" ||
 			longTag == "metadata" || longTag == "readability" ||
 			longTag == "input-has-vars" || longTag == "no-variable-replacement" ||
-			longTag == "dry-run" || longTag == "serve" || longTag == "serveOllama" || longTag == "tui" ||
+			longTag == "dry-run" || longTag == "serve" || longTag == "serveOllama" ||
 			longTag == "version" || longTag == "shell-complete-list" ||
 			longTag == "search" || longTag == "suppress-think" ||
 			longTag == "disable-responses-api" || longTag == "split-media-file" ||

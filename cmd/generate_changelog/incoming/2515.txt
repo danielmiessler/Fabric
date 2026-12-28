@@ -1,0 +1,4 @@
+### PR [#2515](https://github.com/danielmiessler/Fabric/pull/2515) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): send attachments to the first workflow step
+
+- Fix(cli): send attachments to the first workflow step
+- Give the files from `-a` to the first step of a `--workflow` run. Before, Fabric dropped them without a warning.

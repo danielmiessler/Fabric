@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,13 +16,21 @@ import (
 const (
 	// MaxResponseBytes bounds a successful response before it is decoded.
 	MaxResponseBytes = 16 << 20
-	// MaxErrorBodyBytes bounds an error response before it is read.
-	MaxErrorBodyBytes = 64 << 10
+	// maxErrorBodyBytes bounds an error response before it is read.
+	maxErrorBodyBytes = 64 << 10
 	// MaxErrorTextBytes bounds how much of an error response goes into the error text.
 	MaxErrorTextBytes = 2 << 10
 )
 
-var ErrResponseTooLarge = fmt.Errorf("response body exceeds %d bytes", MaxResponseBytes)
+// ErrResponseTooLarge reports a response body above MaxResponseBytes.
+var ErrResponseTooLarge responseTooLarge
+
+// responseTooLarge is the type of ErrResponseTooLarge. Its text follows the locale when it is read.
+type responseTooLarge struct{}
+
+func (responseTooLarge) Error() string {
+	return fmt.Sprintf(i18n.T("response_body_too_large"), MaxResponseBytes)
+}
 
 // Subtitles is a subtitle track and the language of the track the API served.
 // The JSON names are those of the Tapline response.
@@ -51,7 +60,7 @@ func Fetch(name string, client *http.Client, req *http.Request, target any) (sta
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errorBody, _ = io.ReadAll(io.LimitReader(resp.Body, MaxErrorBodyBytes))
+		errorBody, _ = io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 		return resp.StatusCode, errorBody, nil
 	}
 
@@ -68,6 +77,15 @@ func Fetch(name string, client *http.Client, req *http.Request, target any) (sta
 	return resp.StatusCode, nil, nil
 }
 
+// Quote bounds and escapes text from outside Fabric before it goes into an error or the log.
+func Quote(text string) string {
+	return strconv.Quote(text[:min(len(text), MaxErrorTextBytes)])
+}
+
+// escapeVTT escapes "<" and ">", because the VTT reader removes tags and reads "-->" as a cue time.
+// It does not escape "&", because the text of an API can already contain entities.
+var escapeVTT = strings.NewReplacer("<", "&lt;", ">", "&gt;")
+
 // VTT writes each segment as one cue with its text on one line, so no text can end a cue early.
 // cue gives the start and end, in seconds, and the text of a segment.
 func VTT[S any](segments []S, cue func(S) (start, end float64, text string)) string {
@@ -75,7 +93,7 @@ func VTT[S any](segments []S, cue func(S) (start, end float64, text string)) str
 	vtt.WriteString("WEBVTT\n")
 	for _, s := range segments {
 		start, end, text := cue(s)
-		fmt.Fprintf(&vtt, "\n%s --> %s\n%s\n", vttTime(start), vttTime(end), strings.Join(strings.Fields(text), " "))
+		fmt.Fprintf(&vtt, "\n%s --> %s\n%s\n", vttTime(start), vttTime(end), escapeVTT.Replace(strings.Join(strings.Fields(text), " ")))
 	}
 	return vtt.String()
 }

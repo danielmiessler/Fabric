@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
@@ -47,13 +48,13 @@ func TestGrabSubtitlesVTTSendsTheRequestAndWritesVTT(t *testing.T) {
 	}, got)
 }
 
-// Suprsonic matches "pt-BR" against every "pt" track, so asking for "pt" after it would only cost another credit.
+// The response does not list "pt", so a request for "pt" after "pt-BR" would only cost another credit.
 func TestGrabSubtitlesVTTFallsBackToTheSpokenLanguage(t *testing.T) {
 	var asked []any
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		language := decodeRequest(t, r)["captions"]
-		asked = append(asked, language)
-		if language != "original" {
+		request := decodeRequest(t, r)
+		asked = append(asked, request)
+		if request["captions"] != "original" {
 			_, _ = w.Write([]byte(languageMissing))
 			return
 		}
@@ -62,8 +63,91 @@ func TestGrabSubtitlesVTTFallsBackToTheSpokenLanguage(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt_BR", []string{"pt", "*"})
 	require.NoError(t, err)
-	require.Equal(t, "de", got.Language)
-	require.Equal(t, []any{"pt-BR", "original"}, asked)
+	require.Equal(t, &transcriptutil.Subtitles{VTT: "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHallo\n", Language: "de"}, got)
+	const videoURL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+	require.Equal(t, []any{
+		map[string]any{"url": videoURL, "captions": "pt-BR", "caption_times": true},
+		map[string]any{"url": videoURL, "captions": "original", "caption_times": true},
+	}, asked)
+}
+
+func TestGrabSubtitlesVTTAsksForAPrimaryLanguageThatTheResponseLists(t *testing.T) {
+	var asked []any
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		language := decodeRequest(t, r)["captions"]
+		asked = append(asked, language)
+		if language != "pt" {
+			_, _ = w.Write([]byte(`{"success":true,"data":{"captions":null,"captions_languages":["pt","en"]}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"success":true,"data":{"captions":{"language":"pt","lines":[{"start":0,"end":1,"text":"Olá"}]}}}`))
+	})
+
+	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt-BR", []string{"pt", "*"})
+	require.NoError(t, err)
+	require.Equal(t, "pt", got.Language)
+	require.Equal(t, []any{"pt-BR", "pt"}, asked)
+}
+
+func TestGrabSubtitlesVTTIgnoresCaseWhenItSkipsAPrimaryLanguage(t *testing.T) {
+	requests := 0
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		_, _ = w.Write([]byte(`{"success":true,"data":{"captions":null,"captions_languages":["de"]}}`))
+	})
+
+	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "EN-us", []string{"en"})
+	require.ErrorIs(t, err, errLanguageUnavailable)
+	require.Equal(t, 1, requests)
+}
+
+func TestGrabSubtitlesVTTReportsAFailureOfTheSecondRequest(t *testing.T) {
+	for name, test := range map[string]struct{ body, want string }{
+		"no track":        {languageMissing, errLanguageUnavailable.Error() + `: "en, de"`},
+		"no list":         {`{"success":true,"data":{}}`, errLanguagesUnknown.Error()},
+		"empty list":      {`{"success":true,"data":{"captions_languages":[]}}`, errNoCaptions.Error()},
+		"track, no lines": {`{"success":true,"data":{"captions":{"language":"en"}}}`, errNoSegments.Error()},
+		"API error":       {`{"success":false,"error":{"status":402,"detail":"No credits left."}}`, "No credits left."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				if requests == 1 {
+					_, _ = w.Write([]byte(languageMissing))
+					return
+				}
+				_, _ = w.Write([]byte(test.body))
+			})
+
+			got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt-BR", []string{"pt", "*"})
+			require.ErrorContains(t, err, test.want)
+			require.Nil(t, got)
+			require.Equal(t, 2, requests)
+		})
+	}
+}
+
+func TestGrabSubtitlesVTTEscapesTheAvailableLanguages(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"data":{"captions":null,"captions_languages":["de\nfake log line"]}}`))
+	})
+
+	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
+	require.EqualError(t, err, errLanguageUnavailable.Error()+`: "de\nfake log line"`)
+}
+
+func TestGrabSubtitlesVTTReportsAConnectionFailureWithoutTheKey(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+	client := NewClient()
+	client.ApiKey.Value = "secret"
+	client.BaseURL = server.URL
+
+	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
+	require.ErrorContains(t, err, "Suprsonic: ")
+	require.NotContains(t, err.Error(), "secret")
+	require.Nil(t, got)
 }
 
 // An empty language and "*" both mean the spoken language, so the request must not repeat.
@@ -79,7 +163,7 @@ func TestGrabSubtitlesVTTDoesNotRepeatTheSpokenLanguage(t *testing.T) {
 
 			_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", language, []string{"*"})
 			require.ErrorIs(t, err, errLanguageUnavailable)
-			require.ErrorContains(t, err, "en, de")
+			require.EqualError(t, err, errLanguageUnavailable.Error()+`: "en, de"`)
 			require.Equal(t, 1, requests)
 		})
 	}
@@ -94,6 +178,7 @@ func TestGrabSubtitlesVTTStopsWhenTheVideoHasNoCaptions(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", []string{"*"})
 	require.ErrorIs(t, err, errNoCaptions)
+	require.ErrorContains(t, err, "Suprsonic: ")
 	require.Nil(t, got)
 	require.Equal(t, 1, requests)
 }
@@ -102,9 +187,9 @@ func TestGrabSubtitlesVTTStopsWhenTheVideoHasNoCaptions(t *testing.T) {
 // list does not show that the video has no captions. Another request could cost a credit.
 func TestGrabSubtitlesVTTStopsWhenTheResponseDoesNotListTheLanguages(t *testing.T) {
 	for name, test := range map[string]struct{ data, want string }{
-		"note without a list": {`{"captions":null,"captions_note":"This video has captions in: en, de."}`, `"This video has captions in: en, de."`},
-		"null list":           {`{"captions":null,"captions_languages":null,"captions_note":"Not in\nthat language."}`, `"Not in\nthat language."`},
-		"no note":             {`{"captions":null}`, "captions_languages"},
+		"note without a list": {`{"captions":null,"captions_note":"This video has captions in: en, de."}`, `: "This video has captions in: en, de."`},
+		"null list":           {`{"captions":null,"captions_languages":null,"captions_note":"Not in\nthat language."}`, `: "Not in\nthat language."`},
+		"no note":             {`{"captions":null}`, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			requests := 0
@@ -116,7 +201,8 @@ func TestGrabSubtitlesVTTStopsWhenTheResponseDoesNotListTheLanguages(t *testing.
 			got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt", []string{"*"})
 			require.ErrorIs(t, err, errLanguagesUnknown)
 			require.NotErrorIs(t, err, errNoCaptions)
-			require.ErrorContains(t, err, test.want)
+			require.ErrorContains(t, err, "Suprsonic: ")
+			require.EqualError(t, err, errLanguagesUnknown.Error()+test.want)
 			require.Nil(t, got)
 			require.Equal(t, 1, requests)
 		})
@@ -131,6 +217,11 @@ func TestGrabSubtitlesVTTReportsAFailedRequest(t *testing.T) {
 	}{
 		"failure with HTTP 200": {http.StatusOK, `{"success":false,"error":{"title":"Video info extraction failed","detail":"The video is private.","status":502}}`,
 			[]string{"502", "The video is private."}},
+		"failure with HTTP 200 and no status": {http.StatusOK, `{"success":false,"data":null,"error":{"detail":"The video is private."},"metadata":null,"credits_used":0}`,
+			[]string{"200", "The video is private."}},
+		"failure with HTTP 200 and no error": {http.StatusOK, `{"success":false,"data":null,"error":null}`,
+			[]string{errNotSuccessful.Error()}},
+		"empty object": {http.StatusOK, `{}`, []string{errNotSuccessful.Error()}},
 		"title without detail": {http.StatusTooManyRequests, `{"success":false,"error":{"title":"Too many requests"}}`,
 			[]string{"429", "Too many requests"}},
 		"bad key": {http.StatusUnauthorized, `{"success":false,"error":{"title":"Unauthorized","detail":"Unknown API key."}}`,
@@ -160,6 +251,7 @@ func TestGrabSubtitlesVTTReportsAFailedRequest(t *testing.T) {
 			}
 			require.NotContains(t, err.Error(), "example.com")
 			require.NotContains(t, err.Error(), "private page")
+			require.NotContains(t, err.Error(), "secret")
 			require.Nil(t, got)
 			require.Equal(t, 1, requests)
 		})
@@ -183,6 +275,7 @@ func TestGrabSubtitlesVTTReportsATranscriptWithoutSegments(t *testing.T) {
 
 	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
 	require.ErrorIs(t, err, errNoSegments)
+	require.ErrorContains(t, err, "Suprsonic: ")
 }
 
 func TestTheClientDoesNotFollowARedirect(t *testing.T) {
@@ -205,6 +298,7 @@ func TestTheClientRejectsAResponseAboveTheSizeLimit(t *testing.T) {
 
 	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
 	require.ErrorIs(t, err, transcriptutil.ErrResponseTooLarge)
+	require.ErrorContains(t, err, "Suprsonic: ")
 }
 
 func TestIsConfiguredNeedsAKey(t *testing.T) {
@@ -216,4 +310,11 @@ func TestIsConfiguredNeedsAKey(t *testing.T) {
 	client.ApiKey.Value = "secret"
 	require.True(t, client.IsConfigured())
 	require.Equal(t, "SUPRSONIC_API_KEY", client.ApiKey.EnvVariable)
+}
+
+func TestNewClientDefaults(t *testing.T) {
+	client := NewClient()
+	require.Equal(t, "https://suprsonic.ai", client.BaseURL)
+	require.False(t, client.ApiKey.Required)
+	require.Equal(t, 90*time.Second, httpClient.Timeout)
 }

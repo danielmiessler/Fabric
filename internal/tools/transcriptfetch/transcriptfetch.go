@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
@@ -24,9 +23,11 @@ const (
 )
 
 var (
-	errNoSegments = errors.New("TranscriptFetch: transcript has no segments")
+	errNoSegments = i18n.Error("transcriptfetch_no_segments")
 	// errLanguageUnavailable reports a video without a track in the requested language.
-	errLanguageUnavailable = errors.New("language_unavailable")
+	errLanguageUnavailable = i18n.Error("transcriptfetch_language_unavailable")
+	// languageUnavailableCode is the API error code that errLanguageUnavailable stands for.
+	languageUnavailableCode = "language_unavailable"
 )
 
 var httpClient = transcriptutil.NewHTTPClient(60 * time.Second)
@@ -145,11 +146,10 @@ func (c *Client) fetch(request transcriptRequest) (ret *transcriptResponse, err 
 // responseError turns a response without a transcript into an error. It wraps
 // errLanguageUnavailable when the video has no track in the requested language.
 func responseError(status int, body []byte) (err error) {
-	text := body[:min(len(body), transcriptutil.MaxErrorTextBytes)]
-	err = fmt.Errorf("TranscriptFetch: "+i18n.T("search_api_request_failed"), status, strconv.Quote(string(text)))
+	err = fmt.Errorf("TranscriptFetch: "+i18n.T("search_api_request_failed"), status, transcriptutil.Quote(string(body)))
 
 	var decoded errorResponse
-	if json.Unmarshal(body, &decoded) == nil && decoded.Error.Code == errLanguageUnavailable.Error() {
+	if json.Unmarshal(body, &decoded) == nil && decoded.Error.Code == languageUnavailableCode {
 		err = fmt.Errorf("%w: %w", err, errLanguageUnavailable)
 	}
 	return

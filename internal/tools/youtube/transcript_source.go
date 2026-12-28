@@ -20,7 +20,9 @@ type transcriptSource interface {
 	GetName() string
 	IsConfigured() bool
 	// GrabSubtitlesVTT returns the subtitles of videoId as a WebVTT document and the language of that track.
-	// It asks for language first, then for each of fallbackLanguages in order. "*" is any language.
+	// It asks for language first, then for each of fallbackLanguages in order. A source can skip a language
+	// that an earlier request included. An empty language is the default of the source.
+	// "*" is the language spoken in the video if the source can select it, else any language.
 	GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (*transcriptutil.Subtitles, error)
 }
 
@@ -72,7 +74,7 @@ func (o *YouTube) tryMethodHosted(source transcriptSource, videoId string, langu
 		return
 	}
 	if language != "" && primaryLanguage(subtitles.Language) != primaryLanguage(language) {
-		debuglog.Log(i18n.T("youtube_hosted_language_differs"), source.GetName(), language, subtitles.Language)
+		debuglog.Log(i18n.T("youtube_hosted_language_differs"), source.GetName(), transcriptutil.Quote(language), transcriptutil.Quote(subtitles.Language))
 	}
 
 	tempDir, err := os.MkdirTemp("", "fabric-youtube-")

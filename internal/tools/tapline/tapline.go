@@ -3,11 +3,9 @@ package tapline
 // see https://api.tapline.sh/openapi.json for more information
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -24,11 +22,18 @@ const (
 )
 
 var (
-	errEmptyMetadata        = errors.New("Tapline: metadata response has no video_id or title")
-	errPlaylistCursorRepeat = errors.New("Tapline: playlist cursor did not change")
-	errPlaylistTooManyPages = fmt.Errorf("Tapline: playlist has more than %d pages", maxPlaylistPages)
-	errPlaylistDepthLimit   = errors.New("Tapline: playlist stopped at its depth limit before the last video")
+	errEmptyMetadata        = i18n.Error("tapline_metadata_incomplete")
+	errPlaylistCursorRepeat = i18n.Error("tapline_playlist_cursor_repeat")
+	errPlaylistTooManyPages = playlistTooManyPages{}
+	errPlaylistDepthLimit   = i18n.Error("tapline_playlist_depth_limit")
 )
+
+// playlistTooManyPages is the type of errPlaylistTooManyPages. Its text follows the locale when it is read.
+type playlistTooManyPages struct{}
+
+func (playlistTooManyPages) Error() string {
+	return fmt.Sprintf(i18n.T("tapline_playlist_too_many_pages"), maxPlaylistPages)
+}
 
 var httpClient = transcriptutil.NewHTTPClient(60 * time.Second)
 
@@ -183,8 +188,7 @@ func (c *Client) getJSON(path string, params url.Values, target any) (err error)
 
 	status, errorBody, err := transcriptutil.Fetch("Tapline", httpClient, req, target)
 	if err == nil && status != http.StatusOK {
-		errorBody = errorBody[:min(len(errorBody), transcriptutil.MaxErrorTextBytes)]
-		err = fmt.Errorf("Tapline: "+i18n.T("search_api_request_failed"), status, strconv.Quote(string(errorBody)))
+		err = fmt.Errorf("Tapline: "+i18n.T("search_api_request_failed"), status, transcriptutil.Quote(string(errorBody)))
 	}
 	return
 }

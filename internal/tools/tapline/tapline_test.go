@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
@@ -183,4 +184,11 @@ func TestIsConfiguredOnlyWithKey(t *testing.T) {
 
 func TestEnvVariableIsTaplineAPIKey(t *testing.T) {
 	require.Equal(t, "TAPLINE_API_KEY", NewClient().ApiKey.EnvVariable)
+}
+
+func TestNewClientDefaults(t *testing.T) {
+	client := NewClient()
+	require.Equal(t, "https://api.tapline.sh", client.BaseURL)
+	require.False(t, client.ApiKey.Required)
+	require.Equal(t, 60*time.Second, httpClient.Timeout)
 }

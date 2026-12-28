@@ -234,7 +234,7 @@ func (o *Client) sendStreamResponses(
 			// A failed response ends the stream without an SDK error.
 			failed := event.AsResponseFailed()
 			e := failed.Response.Error
-			failure = fmt.Errorf("response failed: %s (%s)", e.Message, e.Code)
+			failure = fmt.Errorf(i18n.T("openai_response_failed"), e.Message, e.Code)
 			usage = responseUsage(failed.Response)
 		case string(constant.ResponseOutputTextDelta("").Default()):
 			channel <- domain.StreamUpdate{

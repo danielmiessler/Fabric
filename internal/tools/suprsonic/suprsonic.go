@@ -6,10 +6,9 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,12 +27,14 @@ const (
 )
 
 var (
-	errNoSegments = errors.New("Suprsonic: transcript has no segments")
-	errNoCaptions = errors.New("Suprsonic: this video has no captions")
+	errNoSegments = i18n.Error("suprsonic_no_segments")
+	errNoCaptions = i18n.Error("suprsonic_no_captions")
 	// errLanguagesUnknown reports a response without captions that does not list the languages of the video.
-	errLanguagesUnknown = errors.New("Suprsonic: the response has no captions and no captions_languages list")
+	errLanguagesUnknown = i18n.Error("suprsonic_languages_unknown")
 	// errLanguageUnavailable reports a video without a track in the requested language.
-	errLanguageUnavailable = errors.New("language_unavailable")
+	errLanguageUnavailable = i18n.Error("suprsonic_language_unavailable")
+	// errNotSuccessful reports an HTTP 200 response that is not a success and does not give a cause.
+	errNotSuccessful = i18n.Error("suprsonic_not_successful")
 )
 
 var httpClient = transcriptutil.NewHTTPClient(90 * time.Second)
@@ -108,43 +109,49 @@ type infoResponse struct {
 // It asks for language first, then for each of fallbackLanguages in order, where "*" is the
 // language spoken in the video. An empty language asks for the spoken language too.
 // A request for a language that the video does not have costs a credit when the video has
-// captions in other languages, so no request is repeated for a primary language that missed:
-// Suprsonic already answers "pt-BR" with any "pt" track.
+// captions in other languages. Suprsonic answers "pt-BR" with any "pt" track, so "pt" after "pt-BR"
+// gets a request only if the last response lists "pt".
 func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *transcriptutil.Subtitles, err error) {
 	asked := make(map[string]bool)
+	var available []string
 	for _, candidate := range append([]string{language}, fallbackLanguages...) {
 		if candidate == "" || candidate == anyLanguage {
 			candidate = originalLanguage
 		}
 		candidate = strings.ReplaceAll(candidate, "_", "-")
 		primary, _, _ := strings.Cut(strings.ToLower(candidate), "-")
-		if asked[primary] {
+		if asked[primary] && !slices.Contains(available, candidate) {
 			continue
 		}
 		asked[primary] = true
 
 		var response *infoResponse
-		if response, err = c.fetch(infoRequest{URL: "https://www.youtube.com/watch?v=" + videoId, Captions: candidate, CaptionTimes: true}); err != nil {
+		if response, err = c.fetch(infoRequest{
+			URL: "https://www.youtube.com/watch?v=" + videoId, Captions: candidate, CaptionTimes: true,
+		}); err != nil {
 			return nil, err
 		}
 		if found := response.Data.Captions; found != nil {
 			if len(found.Lines) == 0 {
 				return nil, errNoSegments
 			}
-			return &transcriptutil.Subtitles{VTT: transcriptutil.VTT(found.Lines, func(s segment) (float64, float64, string) { return s.Start, s.End, s.Text }), Language: found.Language}, nil
+			return &transcriptutil.Subtitles{VTT: transcriptutil.VTT(found.Lines, func(s segment) (float64, float64, string) {
+				return s.Start, s.End, s.Text
+			}), Language: found.Language}, nil
 		}
+		available = response.Data.CaptionsLanguages
 		// Without the list, the video can have captions or not, and another request can cost a credit.
-		if response.Data.CaptionsLanguages == nil {
+		if available == nil {
 			if note := response.Data.CaptionsNote; note != "" {
-				return nil, fmt.Errorf("%w: %s", errLanguagesUnknown, quote(note))
+				return nil, fmt.Errorf("%w: %s", errLanguagesUnknown, transcriptutil.Quote(note))
 			}
 			return nil, errLanguagesUnknown
 		}
 		// A video without any captions has none in the next language either.
-		if len(response.Data.CaptionsLanguages) == 0 {
+		if len(available) == 0 {
 			return nil, errNoCaptions
 		}
-		err = fmt.Errorf("Suprsonic: %w: %s", errLanguageUnavailable, quote(strings.Join(response.Data.CaptionsLanguages, ", ")))
+		err = fmt.Errorf("%w: %s", errLanguageUnavailable, transcriptutil.Quote(strings.Join(available, ", ")))
 	}
 	return nil, err
 }
@@ -180,6 +187,9 @@ func (c *Client) fetch(request infoRequest) (ret *infoResponse, err error) {
 	}
 	// A request can fail with HTTP 200; the status is then in the error.
 	if !ret.Success {
+		if ret.Error == (apiError{}) {
+			return nil, errNotSuccessful
+		}
 		return nil, responseError(cmp.Or(ret.Error.Status, status), ret.Error)
 	}
 	return
@@ -188,18 +198,6 @@ func (c *Client) fetch(request infoRequest) (ret *infoResponse, err error) {
 // responseError turns a failed request into an error with the detail, else the title, that
 // Suprsonic gave. The rest of the response stays out of the error text.
 func responseError(status int, failure apiError) error {
-	text := failure.Detail
-	if text == "" {
-		text = failure.Title
-	}
-	if text == "" {
-		text = http.StatusText(status)
-	}
-	text = quote(text)
+	text := transcriptutil.Quote(cmp.Or(failure.Detail, failure.Title, http.StatusText(status)))
 	return fmt.Errorf("Suprsonic: "+i18n.T("search_api_request_failed"), status, text)
-}
-
-// quote bounds and escapes text from a response before it goes into an error.
-func quote(text string) string {
-	return strconv.Quote(text[:min(len(text), transcriptutil.MaxErrorTextBytes)])
 }

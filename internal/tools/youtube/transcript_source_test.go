@@ -111,6 +111,7 @@ func TestTranscriptFetchGoesBeforeSuprsonic(t *testing.T) {
 	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("Suprsonic was called although TranscriptFetch answered")
 	})
+	installFakeYtDlp(t)
 
 	if _, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", ""); err != nil {
 		t.Fatalf("GrabTranscriptWithArgs returned error: %v", err)
@@ -128,7 +129,7 @@ func TestSuprsonicAnswersWhenTheSourcesBeforeItFail(t *testing.T) {
 	if err != nil || got != "We're no strangers to love You know the rules" {
 		t.Fatalf("unexpected transcript %q, error %v", got, err)
 	}
-	if !strings.Contains(log.String(), "TranscriptFetch transcript failed, falling back to Suprsonic") {
+	if !strings.Contains(log.String(), "TranscriptFetch transcript failed, falling back to Suprsonic: TranscriptFetch: ") {
 		t.Fatalf("expected a message naming both sources, got %q", log.String())
 	}
 }
@@ -148,7 +149,37 @@ func TestASuprsonicErrorIsReturnedWithTheYtDlpError(t *testing.T) {
 			t.Errorf("expected %q in the error, got %v", want, err)
 		}
 	}
-	if !strings.Contains(log.String(), "Suprsonic transcript failed, falling back to yt-dlp") {
+	if !strings.Contains(log.String(), "Suprsonic transcript failed, falling back to yt-dlp: Suprsonic: ") {
 		t.Fatalf("expected a message naming yt-dlp, got %q", log.String())
+	}
+}
+
+func TestSuprsonicKeepsCaptionTextWithAngleBrackets(t *testing.T) {
+	yt := NewYouTube()
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"data":{"captions":{"language":"en","lines":[` +
+			`{"start":0,"end":1,"text":"if a < b and c > d then"},{"start":1,"end":2,"text":"a --> b"}]}}}`))
+	})
+	installFakeYtDlp(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "if a < b and c > d then a --> b" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+}
+
+func TestTheLanguageMessageEscapesTheLanguages(t *testing.T) {
+	yt := NewYouTube()
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(strings.Replace(suprsonicTestBody, `"language":"en"`, `"language":"de\n\u001b[31m"`, 1)))
+	})
+	installFakeYtDlp(t)
+	log := captureLog(t)
+
+	if _, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "fr\nfake", ""); err != nil {
+		t.Fatalf("GrabTranscriptWithArgs returned error: %v", err)
+	}
+	if want := `no "fr\nfake" subtitles; using the "de\n\x1b[31m" track`; !strings.Contains(log.String(), want) {
+		t.Fatalf("expected %q in the log, got %q", want, log.String())
 	}
 }

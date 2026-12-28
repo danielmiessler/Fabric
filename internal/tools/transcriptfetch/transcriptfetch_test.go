@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
@@ -99,6 +101,20 @@ func TestGrabSubtitlesVTTStopsOnAnyOtherError(t *testing.T) {
 	require.Equal(t, 1, requests)
 }
 
+// The error text has a limit, but the client must find an error code that comes after that limit.
+func TestGrabSubtitlesVTTBoundsAndEscapesTheErrorText(t *testing.T) {
+	message := "a\n" + strings.Repeat("e", transcriptutil.MaxErrorTextBytes)
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte("{\n\"error\":{\"message\":" + strconv.Quote(message) + `,"code":"language_unavailable"}}`))
+	})
+
+	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
+	require.ErrorIs(t, err, errLanguageUnavailable)
+	require.ErrorContains(t, err, `"{\n\"error\"`)
+	require.NotContains(t, err.Error(), strings.Repeat("e", transcriptutil.MaxErrorTextBytes))
+}
+
 func TestGrabSubtitlesVTTReportsATranscriptWithoutSegments(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"ok":true,"data":{"language":"en","segments":[]}}`))
@@ -128,6 +144,7 @@ func TestTheClientRejectsAResponseAboveTheSizeLimit(t *testing.T) {
 
 	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
 	require.ErrorIs(t, err, transcriptutil.ErrResponseTooLarge)
+	require.ErrorContains(t, err, "TranscriptFetch: ")
 }
 
 func TestIsConfiguredNeedsAKey(t *testing.T) {
@@ -139,4 +156,11 @@ func TestIsConfiguredNeedsAKey(t *testing.T) {
 	client.ApiKey.Value = "secret"
 	require.True(t, client.IsConfigured())
 	require.Equal(t, "TRANSCRIPTFETCH_API_KEY", client.ApiKey.EnvVariable)
+}
+
+func TestNewClientDefaults(t *testing.T) {
+	client := NewClient()
+	require.Equal(t, "https://transcriptfetch.com", client.BaseURL)
+	require.False(t, client.ApiKey.Required)
+	require.Equal(t, 60*time.Second, httpClient.Timeout)
 }

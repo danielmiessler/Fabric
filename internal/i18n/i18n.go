@@ -98,6 +98,14 @@ func T(messageID string) string {
 	return translator.MustLocalize(&i18n.LocalizeConfig{MessageID: messageID})
 }
 
+// Error is an error whose text is a message ID. Its text is read when it is printed,
+// so a package-level Error follows the locale that is set at that time.
+type Error string
+
+func (e Error) Error() string {
+	return T(string(e))
+}
+
 func userLocaleDir() string {
 	dir, err := os.UserConfigDir()
 	if err != nil {

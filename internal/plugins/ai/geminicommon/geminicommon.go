@@ -4,6 +4,7 @@ package geminicommon
 import (
 	"context"
 	"fmt"
+	"github.com/danielmiessler/fabric/internal/i18n"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -109,7 +110,7 @@ func BlockedError(response *genai.GenerateContentResponse) error {
 		return nil
 	}
 	if feedback := response.PromptFeedback; feedback != nil && feedback.BlockReason != "" {
-		return reasonError("the prompt was blocked", string(feedback.BlockReason), feedback.BlockReasonMessage)
+		return reasonError(i18n.T("gemini_prompt_blocked"), string(feedback.BlockReason), feedback.BlockReasonMessage)
 	}
 	for _, candidate := range response.Candidates {
 		if candidate == nil {
@@ -119,7 +120,7 @@ func BlockedError(response *genai.GenerateContentResponse) error {
 		case genai.FinishReasonSafety, genai.FinishReasonRecitation, genai.FinishReasonBlocklist,
 			genai.FinishReasonProhibitedContent, genai.FinishReasonSPII, genai.FinishReasonImageSafety,
 			genai.FinishReasonImageProhibitedContent, genai.FinishReasonImageRecitation:
-			return reasonError("the response was stopped", string(candidate.FinishReason), candidate.FinishMessage)
+			return reasonError(i18n.T("gemini_response_stopped"), string(candidate.FinishReason), candidate.FinishMessage)
 		}
 	}
 	return nil

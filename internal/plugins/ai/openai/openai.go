@@ -291,7 +291,7 @@ func withProviderErrorMessage(err error) error {
 }
 
 func failedResponseError(e responses.ResponseError) error {
-	return fmt.Errorf("response failed: %s (%s)", e.Message, e.Code)
+	return fmt.Errorf(i18n.T("openai_response_failed"), e.Message, e.Code)
 }
 
 func (o *Client) sendResponses(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {

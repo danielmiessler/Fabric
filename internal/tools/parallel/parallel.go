@@ -4,10 +4,13 @@ package parallel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -56,7 +59,7 @@ func (t requestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 // the server's default Fast mode. Explicit credentials are never retried anonymously.
 func (c *Client) Search(query string) (string, error) {
 	if strings.TrimSpace(query) == "" {
-		return "", fmt.Errorf("Parallel search requires a non-empty query")
+		return "", errors.New(i18n.T("parallel_query_required"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -74,7 +77,7 @@ func (c *Client) Search(query string) (string, error) {
 		MaxRetries:           -1,
 	}, &mcp.ClientSessionOptions{ProtocolVersion: "2025-11-25"})
 	if err != nil {
-		return "", fmt.Errorf("Parallel MCP connection: %w", err)
+		return "", fmt.Errorf(i18n.T("parallel_mcp_connection_failed"), err)
 	}
 	defer session.Close()
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -82,7 +85,7 @@ func (c *Client) Search(query string) (string, error) {
 		Arguments: map[string]any{"objective": query, "search_queries": []string{query}},
 	})
 	if err != nil {
-		return "", fmt.Errorf("Parallel search: %w", err)
+		return "", fmt.Errorf(i18n.T("parallel_search_failed"), err)
 	}
 	texts := []string{}
 	for _, content := range result.Content {
@@ -91,7 +94,7 @@ func (c *Client) Search(query string) (string, error) {
 		}
 	}
 	if result.IsError {
-		return "", fmt.Errorf("Parallel search: %s", strings.Join(texts, "\n"))
+		return "", fmt.Errorf(i18n.T("parallel_search_failed"), errors.New(strings.Join(texts, "\n")))
 	}
 	var payload []byte
 	if result.StructuredContent != nil {
@@ -100,7 +103,7 @@ func (c *Client) Search(query string) (string, error) {
 		payload = []byte(strings.Join(texts, "\n"))
 	}
 	if err != nil {
-		return "", fmt.Errorf("Parallel search response: %w", err)
+		return "", fmt.Errorf(i18n.T("parallel_search_response_failed"), err)
 	}
 	return formatResults(payload)
 }
@@ -117,7 +120,7 @@ func formatResults(payload []byte) (string, error) {
 		} `json:"warnings"`
 	}
 	if err := json.Unmarshal(payload, &response); err != nil {
-		return "", fmt.Errorf("Parallel search response: %w", err)
+		return "", fmt.Errorf(i18n.T("parallel_search_response_failed"), err)
 	}
 	sections := []string{}
 	for _, r := range response.Results {

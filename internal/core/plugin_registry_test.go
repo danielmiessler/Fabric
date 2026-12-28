@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"strings"
@@ -483,6 +485,44 @@ func TestInteractivePerplexitySearchSetup(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "search-key", reloaded.Perplexity.ApiKey.Value)
 	require.Equal(t, "chat-key", os.Getenv("PERPLEXITY_API_KEY"))
+}
+
+func TestInteractiveSuprsonicSetup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir()) // Without yt-dlp, only Suprsonic can answer.
+	t.Setenv("TAPLINE_API_KEY", "")
+	t.Setenv("TRANSCRIPTFETCH_API_KEY", "")
+	t.Setenv("SUPRSONIC_API_KEY", "")
+	db := fsdb.NewDb(t.TempDir())
+	registry, err := NewPluginRegistry(db)
+	require.NoError(t, err)
+
+	setSetupInput(t, "\n")
+	var setupErr error
+	menu := captureStdout(t, func() { setupErr = registry.runInteractiveSetup() })
+	require.NoError(t, setupErr)
+	label := regexp.QuoteMeta(registry.Suprsonic.GetSetupDescription())
+	choice := regexp.MustCompile(`\[(\d+)\]\s+` + label).FindSubmatch(menu)
+	require.Len(t, choice, 2)
+	setSetupInput(t, string(choice[1])+"\nsecret\n\n")
+	require.NoError(t, registry.runInteractiveSetup())
+	require.NoError(t, os.Unsetenv("SUPRSONIC_API_KEY"))
+	require.NoError(t, db.LoadEnvFile())
+	reloaded, err := NewPluginRegistry(db)
+	require.NoError(t, err)
+	require.NoError(t, reloaded.Configure())
+
+	var authorization string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"success":true,"data":{"captions":{"language":"en","lines":[{"start":1,"end":2,"text":"hello"}]}}}`))
+	}))
+	t.Cleanup(server.Close)
+	reloaded.Suprsonic.BaseURL = server.URL
+	got, err := reloaded.YouTube.GrabTranscript("dQw4w9WgXcQ", "en")
+	require.NoError(t, err)
+	require.Equal(t, "hello", got)
+	require.Equal(t, "Bearer secret", authorization)
 }
 
 func TestConfigureReadsExaAndOlostepAPIKeys(t *testing.T) {

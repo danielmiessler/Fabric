@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/danielmiessler/fabric/internal/i18n"
+
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
@@ -40,7 +42,7 @@ type patternResolver interface {
 // stepLabel returns the "[step N/TOTAL pattern]" prefix. Every workflow log line
 // and error starts with it, so one grep pattern finds them all.
 func stepLabel(idx, total int, pattern string) string {
-	return fmt.Sprintf("[step %d/%d %s]", idx+1, total, pattern)
+	return fmt.Sprintf(i18n.T("workflow_step_label"), idx+1, total, pattern)
 }
 
 // LoadWorkflow parses a workflow definition from a YAML or JSON file (JSON is
@@ -48,17 +50,17 @@ func stepLabel(idx, total int, pattern string) string {
 func LoadWorkflow(path string) (wf *Workflow, err error) {
 	absPath, err := util.GetAbsolutePath(path)
 	if err != nil {
-		return nil, fmt.Errorf("invalid workflow path: %w", err)
+		return nil, fmt.Errorf(i18n.T("workflow_invalid_path"), err)
 	}
 
 	data, err := os.ReadFile(absPath)
 	if err != nil {
-		return nil, fmt.Errorf("error reading workflow file: %w", err)
+		return nil, fmt.Errorf(i18n.T("workflow_read_failed"), err)
 	}
 
 	wf = &Workflow{}
 	if err = yaml.Unmarshal(data, wf); err != nil {
-		return nil, fmt.Errorf("error parsing workflow file: %w", err)
+		return nil, fmt.Errorf(i18n.T("workflow_parse_failed"), err)
 	}
 	return
 }
@@ -74,7 +76,7 @@ func LoadWorkflow(path string) (wf *Workflow, err error) {
 // that don't have a configured fsdb.
 func (wf *Workflow) Validate(patterns patternResolver) error {
 	if len(wf.Steps) == 0 {
-		return fmt.Errorf("workflow has no steps")
+		return errors.New(i18n.T("workflow_no_steps"))
 	}
 
 	var prev string
@@ -84,16 +86,16 @@ func (wf *Workflow) Validate(patterns patternResolver) error {
 		label := stepLabel(i, total, name)
 
 		if name == "" {
-			return fmt.Errorf("%s missing required field 'pattern'", stepLabel(i, total, "?"))
+			return fmt.Errorf(i18n.T("workflow_missing_pattern"), stepLabel(i, total, "?"))
 		}
 		if name == prev {
-			return fmt.Errorf("%s repeats the previous step", label)
+			return fmt.Errorf(i18n.T("workflow_repeats_previous_step"), label)
 		}
 		prev = name
 
 		if patterns != nil && !fsdb.LooksLikePatternFilePath(name) {
 			if _, err := patterns.GetRaw(name); err != nil {
-				return fmt.Errorf("%s pattern not found: %w", label, err)
+				return fmt.Errorf(i18n.T("workflow_pattern_not_found"), label, err)
 			}
 		}
 	}
@@ -121,9 +123,9 @@ func runWorkflow(
 		label := stepLabel(i, total, step.Pattern)
 		stepErr := func(e error) error {
 			if _, ok := errors.AsType[*domain.ProviderError](e); ok {
-				return fmt.Errorf("%s failed: provider error", label)
+				return fmt.Errorf(i18n.T("workflow_step_provider_error"), label)
 			}
-			return fmt.Errorf("%s failed: %w", label, e)
+			return fmt.Errorf(i18n.T("workflow_step_failed"), label, e)
 		}
 
 		stepInput, usedOverride := resolveStepInputWithOverride(step, input)
@@ -203,15 +205,15 @@ func runWorkflow(
 // Keep the original indentation and trailing spaces for code extraction.
 func extractStepOutput(session *fsdb.Session, preserveWhitespace bool) (string, error) {
 	if session == nil {
-		return "", fmt.Errorf("model returned no session")
+		return "", errors.New(i18n.T("workflow_model_no_session"))
 	}
 	last := session.GetLastMessage()
 	if last == nil {
-		return "", fmt.Errorf("model returned no message")
+		return "", errors.New(i18n.T("workflow_model_no_message"))
 	}
 	out := strings.TrimSpace(last.Content)
 	if out == "" {
-		return "", fmt.Errorf("model returned empty output")
+		return "", errors.New(i18n.T("workflow_model_empty_output"))
 	}
 	if preserveWhitespace {
 		return last.Content, nil
@@ -228,7 +230,7 @@ func handleWorkflowProcessing(currentFlags *Flags, registry *core.PluginRegistry
 	}
 
 	if err = wf.Validate(registry.Db.Patterns); err != nil {
-		return fmt.Errorf("workflow %s is invalid: %w", currentFlags.Workflow, err)
+		return fmt.Errorf(i18n.T("workflow_invalid"), currentFlags.Workflow, err)
 	}
 
 	if messageTools != "" {
@@ -251,7 +253,7 @@ func handleWorkflowProcessing(currentFlags *Flags, registry *core.PluginRegistry
 	// control sequences from the displayed copy only.
 	if !currentFlags.Stream || chatOptions.SuppressThink || chatOptions.BufferStream {
 		if _, err = fmt.Println(domain.SanitizeTerminalOutput(strings.TrimSuffix(result, "\n"))); err != nil {
-			return fmt.Errorf("writing workflow output to stdout: %w", err)
+			return fmt.Errorf(i18n.T("workflow_stdout_write_failed"), err)
 		}
 	}
 

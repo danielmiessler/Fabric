@@ -394,6 +394,7 @@ Fabric 支持广泛的 AI 供应商：
 - GrokAI
 - Groq
 - Guts Verse
+- HaryAI
 - Hopscotch
 - Hostinger Router
 - Impact Relay
@@ -439,6 +440,7 @@ Fabric 支持广泛的 AI 供应商：
 - Venice AI
 - Voight
 - Vuto
+- Wafer
 - Wiro
 - WorldRouter
 - 星渡 Xindu（Responses API，请选择当前密钥分组可用的模型）

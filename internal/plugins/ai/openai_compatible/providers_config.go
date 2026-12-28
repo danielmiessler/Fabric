@@ -489,6 +489,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.gutsverse.com/v1",
 		ImplementsResponses: false,
 	},
+	"HaryAI": {
+		Name:                "HaryAI",
+		BaseURL:             "https://api.haryai.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"Hopscotch": {
 		Name:                "Hopscotch",
 		BaseURL:             "https://api.hopscotchlabs.ai/v1",
@@ -788,6 +794,12 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Vuto",
 		BaseURL:             "https://vuto.ai/v2",
 		ImplementsResponses: false,
+	},
+	"Wafer": {
+		Name:                "Wafer",
+		BaseURL:             "https://pass.wafer.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"WebWright": {
 		Name:                "WebWright",

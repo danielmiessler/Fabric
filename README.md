@@ -410,6 +410,7 @@ Fabric supports a wide range of AI providers:
 - GrokAI
 - Groq
 - Guts Verse
+- HaryAI
 - Hopscotch
 - Hostinger Router
 - Impact Relay
@@ -458,6 +459,7 @@ Fabric supports a wide range of AI providers:
 - Venice AI
 - Voight
 - Vuto
+- Wafer
 - Wiro
 - WorldRouter
 - Xindu (Responses API, select a model available to your key group)

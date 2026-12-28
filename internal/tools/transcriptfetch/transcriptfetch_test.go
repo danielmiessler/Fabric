@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,7 +42,7 @@ func TestGrabSubtitlesVTTSendsTheRequestAndWritesVTT(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", []string{"*"})
 	require.NoError(t, err)
-	require.Equal(t, &Subtitles{
+	require.Equal(t, &transcriptutil.Subtitles{
 		VTT:      "WEBVTT\n\n00:00:01.360 --> 00:00:03.040\nWe're no strangers to love\n\n01:01:02.000 --> 01:01:04.000\nYou know\n",
 		Language: "en",
 	}, got)
@@ -98,6 +101,20 @@ func TestGrabSubtitlesVTTStopsOnAnyOtherError(t *testing.T) {
 	require.Equal(t, 1, requests)
 }
 
+// The error text has a limit, but the client must find an error code that comes after that limit.
+func TestGrabSubtitlesVTTBoundsAndEscapesTheErrorText(t *testing.T) {
+	message := "a\n" + strings.Repeat("e", transcriptutil.MaxErrorTextBytes)
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte("{\n\"error\":{\"message\":" + strconv.Quote(message) + `,"code":"language_unavailable"}}`))
+	})
+
+	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
+	require.ErrorIs(t, err, errLanguageUnavailable)
+	require.ErrorContains(t, err, `"{\n\"error\"`)
+	require.NotContains(t, err.Error(), strings.Repeat("e", transcriptutil.MaxErrorTextBytes))
+}
+
 func TestGrabSubtitlesVTTReportsATranscriptWithoutSegments(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"ok":true,"data":{"language":"en","segments":[]}}`))
@@ -122,11 +139,12 @@ func TestTheClientDoesNotFollowARedirect(t *testing.T) {
 
 func TestTheClientRejectsAResponseAboveTheSizeLimit(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(strings.Repeat(" ", maxResponseBytes+1)))
+		_, _ = w.Write([]byte(strings.Repeat(" ", transcriptutil.MaxResponseBytes+1)))
 	})
 
 	_, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "en", nil)
-	require.ErrorIs(t, err, errResponseTooLarge)
+	require.ErrorIs(t, err, transcriptutil.ErrResponseTooLarge)
+	require.ErrorContains(t, err, "TranscriptFetch: ")
 }
 
 func TestIsConfiguredNeedsAKey(t *testing.T) {
@@ -138,4 +156,11 @@ func TestIsConfiguredNeedsAKey(t *testing.T) {
 	client.ApiKey.Value = "secret"
 	require.True(t, client.IsConfigured())
 	require.Equal(t, "TRANSCRIPTFETCH_API_KEY", client.ApiKey.EnvVariable)
+}
+
+func TestNewClientDefaults(t *testing.T) {
+	client := NewClient()
+	require.Equal(t, "https://transcriptfetch.com", client.BaseURL)
+	require.False(t, client.ApiKey.Required)
+	require.Equal(t, 60*time.Second, httpClient.Timeout)
 }

@@ -6,7 +6,9 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +35,7 @@ func TestGrabSubtitlesVTTSendsKeyLanguagesAndUserAgent(t *testing.T) {
 
 	got, err := client.GrabSubtitlesVTT("dQw4w9WgXcQ", "pt-BR", []string{"pt", "*"})
 	require.NoError(t, err)
-	require.Equal(t, &Subtitles{VTT: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOlá\n", Language: "pt"}, got)
+	require.Equal(t, &transcriptutil.Subtitles{VTT: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOlá\n", Language: "pt"}, got)
 }
 
 func TestGrabMetadataDecodesFields(t *testing.T) {
@@ -182,4 +184,11 @@ func TestIsConfiguredOnlyWithKey(t *testing.T) {
 
 func TestEnvVariableIsTaplineAPIKey(t *testing.T) {
 	require.Equal(t, "TAPLINE_API_KEY", NewClient().ApiKey.EnvVariable)
+}
+
+func TestNewClientDefaults(t *testing.T) {
+	client := NewClient()
+	require.Equal(t, "https://api.tapline.sh", client.BaseURL)
+	require.False(t, client.ApiKey.Required)
+	require.Equal(t, 60*time.Second, httpClient.Timeout)
 }

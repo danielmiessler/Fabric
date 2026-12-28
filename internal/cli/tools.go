@@ -36,7 +36,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 
 				if len(videos) == 0 {
 					if currentFlags.IsChatRequest() {
-						err = fmt.Errorf("playlist %s contains no videos", playlistId)
+						err = fmt.Errorf(i18n.T("youtube_playlist_no_videos"), playlistId)
 						return
 					}
 					handled = true
@@ -46,7 +46,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 				for _, video := range videos {
 					var message string
 					if message, err = processYoutubeVideo(currentFlags, registry, video.Id); err != nil {
-						err = fmt.Errorf("video %s (%s): %w", video.Id, video.Title, err)
+						err = fmt.Errorf(i18n.T("youtube_playlist_video_failed"), video.Id, video.Title, err)
 						return
 					}
 

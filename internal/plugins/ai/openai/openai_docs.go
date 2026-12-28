@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/danielmiessler/fabric/internal/i18n"
+
 	"github.com/openai/openai-go/v3/shared"
 )
 
@@ -88,10 +90,10 @@ func fetchOpenAIModelPage(ctx context.Context, pageURL string) (string, error) {
 // maxOpenAIDocRedirects times. The models request keeps refuseRedirect, because it has a key.
 func openAIDocsRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) > maxOpenAIDocRedirects {
-		return errors.New("too many redirects for an OpenAI model page")
+		return errors.New(i18n.T("openai_docs_too_many_redirects"))
 	}
 	if req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host {
-		return errors.New("refused a redirect of an OpenAI model page to another origin")
+		return errors.New(i18n.T("openai_docs_redirect_refused"))
 	}
 	return nil
 }

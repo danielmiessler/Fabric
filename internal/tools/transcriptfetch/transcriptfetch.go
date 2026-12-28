@@ -7,14 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 )
 
 const (
@@ -22,28 +20,17 @@ const (
 	userAgent      = "fabric-youtube-transcriptfetch"
 	// anyLanguage in a list of fallback languages asks for the language spoken in the video.
 	anyLanguage = "*"
-	// maxResponseBytes bounds a successful response before it is decoded.
-	maxResponseBytes = 16 << 20
-	// maxErrorBodyBytes bounds an error response before its code is read.
-	maxErrorBodyBytes = 64 << 10
-	// maxErrorTextBytes bounds how much of an error response goes into the error text.
-	maxErrorTextBytes = 2 << 10
 )
 
 var (
-	errResponseTooLarge = fmt.Errorf("TranscriptFetch: response body exceeds %d bytes", maxResponseBytes)
-	errNoSegments       = errors.New("TranscriptFetch: transcript has no segments")
+	errNoSegments = i18n.Error("transcriptfetch_no_segments")
 	// errLanguageUnavailable reports a video without a track in the requested language.
-	errLanguageUnavailable = errors.New("language_unavailable")
+	errLanguageUnavailable = i18n.Error("transcriptfetch_language_unavailable")
+	// languageUnavailableCode is the API error code that errLanguageUnavailable stands for.
+	languageUnavailableCode = "language_unavailable"
 )
 
-// The client never follows redirects: following one could send the API key to another host.
-var httpClient = &http.Client{
-	Timeout: 60 * time.Second,
-	CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
-}
+var httpClient = transcriptutil.NewHTTPClient(60 * time.Second)
 
 type Client struct {
 	*plugins.PluginBase
@@ -72,12 +59,6 @@ func NewClient() (ret *Client) {
 // IsConfigured reports whether an API key is set; the key is optional during setup.
 func (c *Client) IsConfigured() bool {
 	return c != nil && c.ApiKey.Value != ""
-}
-
-// Subtitles is a subtitle track and the language of the track TranscriptFetch served.
-type Subtitles struct {
-	VTT      string
-	Language string
 }
 
 type transcriptRequest struct {
@@ -110,7 +91,7 @@ type errorResponse struct {
 // It asks for language first, then for each of fallbackLanguages in order, where "*" is the
 // language spoken in the video. An empty language asks for the spoken language too.
 // A request for a language that the video does not have is free.
-func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *Subtitles, err error) {
+func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLanguages []string) (ret *transcriptutil.Subtitles, err error) {
 	asked := make(map[string]bool)
 	for _, candidate := range append([]string{language}, fallbackLanguages...) {
 		if candidate == anyLanguage {
@@ -126,7 +107,9 @@ func (c *Client) GrabSubtitlesVTT(videoId string, language string, fallbackLangu
 			if len(response.Data.Segments) == 0 {
 				return nil, errNoSegments
 			}
-			return &Subtitles{VTT: segmentsToVTT(response.Data.Segments), Language: response.Data.Language}, nil
+			return &transcriptutil.Subtitles{VTT: transcriptutil.VTT(response.Data.Segments, func(s segment) (float64, float64, string) {
+				return s.Start, s.Start + s.Duration, s.Text
+			}), Language: response.Data.Language}, nil
 		}
 		if !errors.Is(err, errLanguageUnavailable) {
 			return nil, err
@@ -149,56 +132,25 @@ func (c *Client) fetch(request transcriptRequest) (ret *transcriptResponse, err 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
 
-	var resp *http.Response
-	if resp, err = httpClient.Do(req); err != nil {
-		return nil, fmt.Errorf("TranscriptFetch: "+i18n.T("search_failed_execute_request"), err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, responseError(resp)
-	}
-
-	var body []byte
-	if body, err = io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1)); err != nil {
-		return nil, fmt.Errorf("TranscriptFetch: "+i18n.T("search_failed_decode_response"), err)
-	}
-	if len(body) > maxResponseBytes {
-		return nil, errResponseTooLarge
-	}
 	ret = &transcriptResponse{}
-	if err = json.Unmarshal(body, ret); err != nil {
-		return nil, fmt.Errorf("TranscriptFetch: "+i18n.T("search_failed_decode_response"), err)
+	status, errorBody, err := transcriptutil.Fetch("TranscriptFetch", httpClient, req, ret)
+	if err == nil && status != http.StatusOK {
+		err = responseError(status, errorBody)
+	}
+	if err != nil {
+		return nil, err
 	}
 	return
 }
 
 // responseError turns a response without a transcript into an error. It wraps
 // errLanguageUnavailable when the video has no track in the requested language.
-func responseError(resp *http.Response) (err error) {
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-	text := body[:min(len(body), maxErrorTextBytes)]
-	err = fmt.Errorf("TranscriptFetch: "+i18n.T("search_api_request_failed"), resp.StatusCode, strconv.Quote(string(text)))
+func responseError(status int, body []byte) (err error) {
+	err = fmt.Errorf("TranscriptFetch: "+i18n.T("search_api_request_failed"), status, transcriptutil.Quote(string(body)))
 
 	var decoded errorResponse
-	if json.Unmarshal(body, &decoded) == nil && decoded.Error.Code == errLanguageUnavailable.Error() {
+	if json.Unmarshal(body, &decoded) == nil && decoded.Error.Code == languageUnavailableCode {
 		err = fmt.Errorf("%w: %w", err, errLanguageUnavailable)
 	}
 	return
-}
-
-// segmentsToVTT writes each segment as one cue with its text on one line, so no text can end a cue early.
-func segmentsToVTT(segments []segment) string {
-	var vtt strings.Builder
-	vtt.WriteString("WEBVTT\n")
-	for _, s := range segments {
-		fmt.Fprintf(&vtt, "\n%s --> %s\n%s\n", vttTime(s.Start), vttTime(s.Start+s.Duration), strings.Join(strings.Fields(s.Text), " "))
-	}
-	return vtt.String()
-}
-
-// vttTime formats seconds as HH:MM:SS.mmm.
-func vttTime(seconds float64) string {
-	ms := int64(seconds*1000 + 0.5)
-	return fmt.Sprintf("%02d:%02d:%02d.%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)
 }

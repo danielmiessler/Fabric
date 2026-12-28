@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,6 +17,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
@@ -79,7 +82,7 @@ func (c *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		// Stop the child first. It can block on a full stdout pipe and Wait would not return.
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		return fmt.Errorf("claude: reading stream output: %w", scanErr)
+		return fmt.Errorf("claude: "+i18n.T("claudecode_reading_stream_output"), scanErr)
 	}
 	if err := cmd.Wait(); err != nil {
 		return fail(err, &stderr)
@@ -140,7 +143,7 @@ func command(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *doma
 	// error return after MkdirTemp, because then the caller does not.
 	tmpDir, err := os.MkdirTemp("", "claudecode-*")
 	if err != nil {
-		return nil, fmt.Errorf("claudecode: cannot make a working folder: %w", err)
+		return nil, fmt.Errorf("claudecode: "+i18n.T("claudecode_working_folder"), err)
 	}
 	dirs := make(map[string]bool)
 	for _, m := range msgs {
@@ -156,7 +159,7 @@ func command(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *doma
 					tmpFile, err := decodeDataURL(url, tmpDir)
 					if err != nil {
 						os.RemoveAll(tmpDir)
-						return nil, fmt.Errorf("claudecode: image not sent: %w", err)
+						return nil, fmt.Errorf("claudecode: "+i18n.T("claudecode_image_not_sent"), err)
 					}
 					dirs[tmpDir] = true
 					prompt = append(prompt, "Please analyze the file at: "+filepath.Base(tmpFile))
@@ -201,7 +204,7 @@ func text(m *chat.ChatCompletionMessage) (string, error) {
 func decodeDataURL(dataURL string, tmpDir string) (string, error) {
 	parts := strings.Split(dataURL, ",")
 	if len(parts) != 2 {
-		return "", fmt.Errorf("invalid data URL format")
+		return "", errors.New(i18n.T("ollama_invalid_data_url_format"))
 	}
 
 	header := parts[0]

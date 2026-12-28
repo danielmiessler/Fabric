@@ -540,6 +540,8 @@
   "searchapi_setup_description": "SearchApi - Google を検索して結果をチャットに送信 (キーの取得: https://www.searchapi.io)",
   "seed_for_lmm_generation": "LMM生成で使用するシード",
   "send_desktop_notification": "コマンド完了時にデスクトップ通知を送信",
+  "serpapi_search_help": "SerpApi でウェブを検索し、タイトル、リンク、スニペットを返す",
+  "serpapi_setup_description": "SerpApi でウェブを検索（キーの取得: https://serpapi.com/manage-api-key）",
   "serply_search_help": "Serply を使用して Google を検索し、結果をチャットに送信",
   "serply_setup_description": "Serply - Google を検索して結果をチャットに送信",
   "serve_fabric_api_ollama_endpoints": "ollamaエンドポイント付きのFabric REST APIを提供",

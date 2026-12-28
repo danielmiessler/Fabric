@@ -540,6 +540,8 @@
   "searchapi_setup_description": "SearchApi - برای جستجو در Google و ارسال نتایج به گفتگو (دریافت کلید از https://www.searchapi.io)",
   "seed_for_lmm_generation": "Seed برای استفاده در تولید LMM",
   "send_desktop_notification": "ارسال اعلان دسک‌تاپ هنگام تکمیل دستور",
+  "serpapi_search_help": "جستجو در وب با SerpApi و دریافت عنوان‌ها، پیوندها و گزیده‌ها",
+  "serpapi_setup_description": "جستجوی وب با SerpApi (دریافت کلید از https://serpapi.com/manage-api-key)",
   "serply_search_help": "جستجو در Google با استفاده از Serply و ارسال نتایج به گفتگو",
   "serply_setup_description": "Serply - برای جستجو در Google و ارسال نتایج به گفتگو",
   "serve_fabric_api_ollama_endpoints": "سرویس API REST Fabric با نقاط پایانی ollama",

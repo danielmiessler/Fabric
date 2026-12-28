@@ -114,6 +114,7 @@ function __fabric_register_completions
         complete -c $cmd -l firecrawl_search -x -d "Search the web using Firecrawl and send the top pages to chat as Markdown"
         complete -c $cmd -l parallel_search -x -d "Search the web using Parallel and return source excerpts"
         complete -c $cmd -l searchapi_search -x -d "Search Google using SearchApi and send the results to chat"
+        complete -c $cmd -l serpapi_search -x -d "Search the web using SerpApi and return titles, links and snippets"
         complete -c $cmd -l sofya_search -x -d "Search the web using Sofya and send the top pages to chat as Markdown"
         complete -c $cmd -l specstream_search -x -d "Search the web using SpecStream and send the top results with page passages to chat"
         complete -c $cmd -l contextdev_search -x -d "Search the web using Context.dev and return relevant passages"

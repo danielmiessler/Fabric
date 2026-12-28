@@ -1,0 +1,3 @@
+### PR [#2513](https://github.com/danielmiessler/Fabric/pull/2513) by [ilyazub](https://github.com/ilyazub): feat: add SerpApi web search (--serpapi_search)
+
+- Added `--serpapi_search` (SerpApi, `SERPAPI_API_KEY`, optional `SERPAPI_ENGINE`) using `searchutil.NewHTTPClient`, `searchutil.Do`, and `searchutil.Section`.

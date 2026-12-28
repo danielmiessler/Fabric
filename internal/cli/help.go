@@ -62,6 +62,7 @@ var flagDescriptionMap = map[string]string{
 	"firecrawl_search":           "firecrawl_search_help",
 	"parallel_search":            "parallel_search_help",
 	"searchapi_search":           "searchapi_search_help",
+	"serpapi_search":             "serpapi_search_help",
 	"sofya_search":               "sofya_search_help",
 	"specstream_search":          "specstream_search_help",
 	"contextdev_search":          "contextdev_search_help",

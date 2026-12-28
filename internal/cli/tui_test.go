@@ -135,7 +135,7 @@ func TestHandleTUI(t *testing.T) {
 	}()
 	printed := captureStdout(t, func() {
 		err = cfg.Send(context.Background(), tui.Request{
-			ModelOption: tui.ModelOption{Vendor: "TestVendor", Model: "model-b"}, Pattern: "extract_wisdom", Input: "the input",
+			Vendor: "TestVendor", Model: "model-b", Pattern: "extract_wisdom", Input: "the input",
 		}, updates)
 	})
 	close(updates)

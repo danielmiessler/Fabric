@@ -186,6 +186,32 @@ func TestHandleChatProcessingSanitizesOutput(t *testing.T) {
 	}
 }
 
+func TestHandleChatProcessingAudioOutput(t *testing.T) {
+	vendor := &stepVendor{Client: dryrun.NewClient(), reply: "FABRIC_AUDIO_DATA:audio"}
+	registry := newStepRegistry(t, vendor, &Workflow{})
+	output := filepath.Join(t.TempDir(), "missing", "speech.wav")
+	flags := &Flags{Message: "in", Model: "test-tts", Language: "en", Output: output}
+	var err error
+	printed := captureStdout(t, func() { err = handleChatProcessing(flags, registry, "") })
+	if err == nil || len(vendor.inputs) != 1 {
+		t.Fatalf("expected a write error after one model call, got %v after %d calls", err, len(vendor.inputs))
+	}
+	if len(printed) != 0 {
+		t.Errorf("failed audio write printed %q", printed)
+	}
+
+	must(t, os.Mkdir(filepath.Dir(output), 0o700))
+	printed = captureStdout(t, func() { must(t, handleChatProcessing(flags, registry, "")) })
+	if !strings.Contains(string(printed), output) {
+		t.Errorf("success message %q does not name %s", printed, output)
+	}
+	data, err := os.ReadFile(output)
+	must(t, err)
+	if string(data) != "audio" {
+		t.Errorf("saved %q, want audio", data)
+	}
+}
+
 // TestHandleChatProcessingNotificationKeepsResult checks that the notification
 // does not change the result of the command. A failed notification is only
 // logged, and the error of -o is still returned.

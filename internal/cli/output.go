@@ -59,16 +59,20 @@ func CreateAudioOutputFile(audioData []byte, fileName string) (err error) {
 		fileName += ".wav"
 	}
 
-	// Unlike CreateOutputFile, this function overwrites and prints nothing.
-	// handleChatProcessing checks for an existing file before the TTS call and prints the success message.
-	var file *os.File
-	if file, err = os.Create(fileName); err != nil {
-		err = fmt.Errorf(i18n.T("error_creating_audio_file"), err)
-		return
+	// Another process may have created the file during the TTS call.
+	file, err := os.OpenFile(fileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	if os.IsExist(err) {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), fileName)
 	}
-	defer file.Close()
+	if err != nil {
+		return fmt.Errorf(i18n.T("error_creating_audio_file"), err)
+	}
 
-	if _, err = file.Write(audioData); err != nil {
+	_, err = file.Write(audioData)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		err = fmt.Errorf(i18n.T("error_writing_audio_data"), err)
 	}
 	return

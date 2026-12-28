@@ -30,6 +30,10 @@ type modelsCacheEntry struct {
 	URL       string    `json:"url"`
 	FetchedAt time.Time `json:"fetched_at"`
 	Models    []string  `json:"models"`
+	// Reasoning has the capabilities by model name. Its entries use their own
+	// cache key, so they do not replace a model list.
+	Reasoning       map[string]reasoningOff `json:"reasoning,omitempty"`
+	ReasoningFailed bool                    `json:"reasoning_failed,omitempty"`
 }
 
 var cacheNameSanitizer = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -46,25 +50,29 @@ func modelsCacheFile(dir, providerName, fullURL string) string {
 // readModelsCache returns the cached list for the provider and URL. A maxAge of
 // 0 or less accepts an entry of any age. An empty cached list is a miss.
 func readModelsCache(providerName, fullURL string, maxAge time.Duration) ([]string, bool) {
-	dir, err := modelsCacheDir()
-	if err != nil {
-		return nil, false
-	}
-	data, err := os.ReadFile(modelsCacheFile(dir, providerName, fullURL))
-	if err != nil {
-		return nil, false
-	}
-	var entry modelsCacheEntry
-	if err := json.Unmarshal(data, &entry); err != nil {
-		return nil, false
-	}
-	if entry.URL != fullURL || len(entry.Models) == 0 {
-		return nil, false
-	}
-	if maxAge > 0 && time.Since(entry.FetchedAt) > maxAge {
+	entry, ok := readCacheEntry(providerName, fullURL, maxAge)
+	if !ok || len(entry.Models) == 0 {
 		return nil, false
 	}
 	return entry.Models, true
+}
+
+func readCacheEntry(providerName, fullURL string, maxAge time.Duration) (entry modelsCacheEntry, ok bool) {
+	dir, err := modelsCacheDir()
+	if err != nil {
+		return
+	}
+	data, err := os.ReadFile(modelsCacheFile(dir, providerName, fullURL))
+	if err != nil {
+		return
+	}
+	if err := json.Unmarshal(data, &entry); err != nil || entry.URL != fullURL {
+		return modelsCacheEntry{}, false
+	}
+	if maxAge > 0 && time.Since(entry.FetchedAt) > maxAge {
+		return modelsCacheEntry{}, false
+	}
+	return entry, true
 }
 
 // writeModelsCache skips an empty list, so a transient empty response does not
@@ -73,6 +81,10 @@ func writeModelsCache(providerName, fullURL string, models []string) error {
 	if len(models) == 0 {
 		return nil
 	}
+	return writeCacheEntry(providerName, modelsCacheEntry{URL: fullURL, FetchedAt: time.Now(), Models: models})
+}
+
+func writeCacheEntry(providerName string, entry modelsCacheEntry) error {
 	dir, err := modelsCacheDir()
 	if err != nil {
 		return err
@@ -80,10 +92,9 @@ func writeModelsCache(providerName, fullURL string, models []string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	entry := modelsCacheEntry{URL: fullURL, FetchedAt: time.Now(), Models: models}
 	data, err := json.Marshal(entry)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(modelsCacheFile(dir, providerName, fullURL), data, 0o600)
+	return os.WriteFile(modelsCacheFile(dir, providerName, entry.URL), data, 0o600)
 }

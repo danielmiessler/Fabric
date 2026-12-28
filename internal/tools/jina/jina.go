@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/plugins"
@@ -39,7 +40,7 @@ func (jc *Client) ScrapeURL(url string) (ret string, err error) {
 }
 
 func (jc *Client) ScrapeQuestion(question string) (ret string, err error) {
-	return jc.request(fmt.Sprintf("https://s.jina.ai/%s", question))
+	return jc.request(fmt.Sprintf("https://s.jina.ai/%s", url.PathEscape(question)))
 }
 
 func (jc *Client) request(requestURL string) (ret string, err error) {

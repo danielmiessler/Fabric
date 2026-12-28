@@ -52,6 +52,60 @@ func TestTextPlugin(t *testing.T) {
 			value:     "o'reilly's book",
 			want:      "O'Reilly's Book",
 		},
+		{
+			name:      "title contraction at end",
+			operation: "title",
+			value:     "don't",
+			want:      "Don't",
+		},
+		{
+			name:      "title contractions before a space or punctuation",
+			operation: "title",
+			value:     "it's what we're after, isn't it? i'll say they've won",
+			want:      "It's What We're After, Isn't It? I'll Say They've Won",
+		},
+		{
+			name:      "title typographic apostrophe",
+			operation: "title",
+			value:     "it’s o’reilly’s",
+			want:      "It’s O’Reilly’s",
+		},
+		{
+			name:      "title quoted words",
+			operation: "title",
+			value:     "'tis the 'quoted' word",
+			want:      "'Tis The 'Quoted' Word",
+		},
+		{
+			name:      "title ordinals",
+			operation: "title",
+			value:     "the 1st, 2nd, 3rd and 4th place",
+			want:      "The 1st, 2nd, 3rd And 4th Place",
+		},
+		{
+			name:      "title decades",
+			operation: "title",
+			value:     "from the 1970s to the 1990's",
+			want:      "From The 1970s To The 1990's",
+		},
+		{
+			name:      "title letter after digit",
+			operation: "title",
+			value:     "3d model",
+			want:      "3D Model",
+		},
+		{
+			name:      "title single-letter words",
+			operation: "title",
+			value:     "a guide to vitamin c in food",
+			want:      "A Guide To Vitamin C In Food",
+		},
+		{
+			name:      "title combining mark",
+			operation: "title",
+			value:     "re\u0301sume\u0301s here",
+			want:      "Re\u0301sume\u0301s Here",
+		},
 
 		{
 			name:      "trim spaces",

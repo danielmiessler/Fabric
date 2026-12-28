@@ -105,7 +105,7 @@ func (o *PatternsEntity) applyVariables(
 	// expand variables in the user input.
 	withSentinel := strings.ReplaceAll(pattern.Pattern, "{{input}}", template.InputSentinel)
 
-	// Pass input so that an extension call can use {{input}} in its
+	// Pass input so that plugins and extensions can use {{input}} in their
 	// value parameter.
 	apply := template.ApplyTemplate
 	if o.NoSystemPlugins {
@@ -185,7 +185,12 @@ func (o *PatternsEntity) PrintLatestPatterns(latestNumber int) (err error) {
 		err = fmt.Errorf(i18n.T("patterns_error_read_unique_file"), err)
 		return
 	}
-	uniquePatterns := strings.Split(string(contents), "\n")
+	var uniquePatterns []string
+	for line := range strings.SplitSeq(string(contents), "\n") {
+		if name := strings.TrimRight(line, "\r"); name != "" {
+			uniquePatterns = append(uniquePatterns, name)
+		}
+	}
 	if latestNumber > len(uniquePatterns) {
 		latestNumber = len(uniquePatterns)
 	}

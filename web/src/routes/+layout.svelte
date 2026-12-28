@@ -3,7 +3,7 @@
   import ToastContainer from '$lib/components/ui/toast/ToastContainer.svelte';
   import Footer from '$lib/components/home/Footer.svelte';
   import Header from '$lib/components/home/Header.svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { fly } from 'svelte/transition';
   import { onMount } from 'svelte';
   import { toastStore } from '$lib/store/toast-store';
@@ -19,7 +19,7 @@
   its own layout. The structure below does what AppShell did for this page.
   A column fills the window. The header and the footer keep their height,
   and the middle section scrolls. -->
-{#key $page.url.pathname}
+{#key page.url.pathname}
   <div class="relative flex h-full w-full flex-col overflow-hidden">
     <div class="fixed inset-0 bg-gradient-to-br from-primary-500/20 via-tertiary-500/20 to-secondary-500/20 -z-10"></div>
     <header class="flex-none">

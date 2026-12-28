@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -11,7 +12,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
-// GetAbsolutePath resolves a given path to its absolute form, handling ~, ./, ../, UNC paths, and symlinks.
+// GetAbsolutePath resolves a given path to its absolute form, handling ~, ~user, ./, ../, UNC paths, and symlinks.
 func GetAbsolutePath(path string) (string, error) {
 	if path == "" {
 		return "", errors.New(i18n.T("util_error_path_is_empty"))
@@ -23,11 +24,11 @@ func GetAbsolutePath(path string) (string, error) {
 	}
 
 	if strings.HasPrefix(path, "~") {
-		home, err := os.UserHomeDir()
+		var err error
+		path, err = expandTilde(path)
 		if err != nil {
-			return "", errors.New(i18n.T("util_error_resolve_home_directory"))
+			return "", err
 		}
-		path = filepath.Join(home, path[1:])
 	}
 
 	absPath, err := filepath.Abs(path)
@@ -45,6 +46,32 @@ func GetAbsolutePath(path string) (string, error) {
 	}
 
 	return "", fmt.Errorf(i18n.T("util_error_resolve_symlinks"), err)
+}
+
+// expandTilde expands a leading tilde in path.
+// "~" and "~/..." (and "~\..." on Windows) expand to the current user's home
+// directory. "~user" and "~user/..." resolve to the named user's home directory.
+func expandTilde(path string) (string, error) {
+	username, tail, _ := strings.Cut(filepath.ToSlash(path[1:]), "/")
+
+	// Bare tilde or tilde followed by a path separator: current user's home.
+	if username == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", errors.New(i18n.T("util_error_resolve_home_directory"))
+		}
+		return filepath.Join(home, tail), nil
+	}
+
+	u, err := user.Lookup(username)
+	if err != nil {
+		return "", fmt.Errorf(i18n.T("util_error_resolve_user_home_directory"), username, err)
+	}
+	if u.HomeDir == "" {
+		return "", fmt.Errorf(i18n.T("util_error_user_no_home_directory"), username)
+	}
+
+	return filepath.Join(u.HomeDir, tail), nil
 }
 
 // Helper function to check if a symlink points to a directory

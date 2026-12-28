@@ -2,7 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -83,6 +85,15 @@ func Cli(version string) (err error) {
 		}
 	}
 
+	// CreateOutputFile refuses an existing file, so check the path before any download or model call.
+	if currentFlags.Output != "" {
+		if _, statErr := os.Lstat(currentFlags.Output); statErr == nil {
+			return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), currentFlags.Output)
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return statErr
+		}
+	}
+
 	if currentFlags.TranscribeFile != "" {
 		var transcriptionMessage string
 		if transcriptionMessage, err = handleTranscription(currentFlags, registry); err != nil {
@@ -100,13 +111,8 @@ func Cli(version string) (err error) {
 	}
 
 	var messageTools string
-	if messageTools, err = handleToolProcessing(currentFlags, registry); err != nil {
+	if messageTools, handled, err = handleToolProcessing(currentFlags, registry); err != nil || handled {
 		return
-	}
-
-	// handleToolProcessing already printed the tool output.
-	if messageTools != "" && !currentFlags.IsChatRequest() {
-		return nil
 	}
 
 	if handled, err = handlePromptExport(currentFlags, registry, messageTools); err != nil || handled {

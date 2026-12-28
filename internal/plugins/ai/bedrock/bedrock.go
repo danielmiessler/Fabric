@@ -175,15 +175,6 @@ func fetchBedrockRegions() []string {
 	return regions
 }
 
-// maskSecret returns the first 4 and last 4 characters of a secret, or "****"
-// when the secret has 12 characters or fewer.
-func maskSecret(s string) string {
-	if len(s) <= 12 {
-		return "****"
-	}
-	return s[:4] + "..." + s[len(s)-4:]
-}
-
 // NewClient returns a new Bedrock plugin client.
 // Client initialization is deferred to configure() so that explicit credentials
 // from the .env file or --setup can be used when available.
@@ -230,40 +221,17 @@ func (c *BedrockClient) Setup() (err error) {
 	}
 
 	switch authChoice.Value {
+	// Ask shows a saved credential as a mask, and Enter keeps the saved value.
 	case "1":
-		// Show a saved key masked.
-		savedKey := c.bedrockAPIKey.Value
-		if savedKey != "" {
-			c.bedrockAPIKey.Value = maskSecret(savedKey)
-		}
 		if err = c.bedrockAPIKey.Ask("Bedrock"); err != nil {
 			return
 		}
-		// Enter keeps the masked value, so restore the saved key.
-		if c.bedrockAPIKey.Value == maskSecret(savedKey) {
-			c.bedrockAPIKey.Value = savedKey
-		}
 	case "2":
-		savedAccess := c.bedrockAccessKey.Value
-		if savedAccess != "" {
-			c.bedrockAccessKey.Value = maskSecret(savedAccess)
-		}
 		if err = c.bedrockAccessKey.Ask("Bedrock"); err != nil {
 			return
 		}
-		if c.bedrockAccessKey.Value == maskSecret(savedAccess) {
-			c.bedrockAccessKey.Value = savedAccess
-		}
-
-		savedSecret := c.bedrockSecretKey.Value
-		if savedSecret != "" {
-			c.bedrockSecretKey.Value = maskSecret(savedSecret)
-		}
 		if err = c.bedrockSecretKey.Ask("Bedrock"); err != nil {
 			return
-		}
-		if c.bedrockSecretKey.Value == maskSecret(savedSecret) {
-			c.bedrockSecretKey.Value = savedSecret
 		}
 	default:
 		return fmt.Errorf(i18n.T("bedrock_setup_invalid_auth_selection"), authChoice.Value)

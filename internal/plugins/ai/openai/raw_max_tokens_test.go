@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func rawMaxTokensMessages() []*chat.ChatCompletionMessage {
+func testUserMessages() []*chat.ChatCompletionMessage {
 	return []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "My msg"}}
 }
 
@@ -17,7 +17,7 @@ func rawMaxTokensMessages() []*chat.ChatCompletionMessage {
 func TestBuildResponseParams_RawKeepsMaxOutputTokens(t *testing.T) {
 	opts := &domain.ChatOptions{Model: "gpt-5", Raw: true, MaxTokens: 50, Temperature: 0.8, TopP: 0.9}
 
-	params := NewClient().buildResponseParams(rawMaxTokensMessages(), opts)
+	params := NewClient().buildResponseParams(testUserMessages(), opts)
 
 	assert.True(t, params.MaxOutputTokens.Valid())
 	assert.EqualValues(t, 50, params.MaxOutputTokens.Value)
@@ -28,7 +28,7 @@ func TestBuildResponseParams_RawKeepsMaxOutputTokens(t *testing.T) {
 func TestBuildResponseParams_RawWithoutMaxTokensSendsNoLimit(t *testing.T) {
 	opts := &domain.ChatOptions{Model: "gpt-5", Raw: true}
 
-	params := NewClient().buildResponseParams(rawMaxTokensMessages(), opts)
+	params := NewClient().buildResponseParams(testUserMessages(), opts)
 
 	assert.False(t, params.MaxOutputTokens.Valid())
 }
@@ -38,7 +38,7 @@ func TestBuildChatCompletionParams_RawReasoningModelUsesMaxCompletionTokens(t *t
 		t.Run(model, func(t *testing.T) {
 			opts := &domain.ChatOptions{Model: model, Raw: true, MaxTokens: 50, Temperature: 0.8, TopP: 0.9}
 
-			params := NewClient().buildChatCompletionParams(rawMaxTokensMessages(), opts)
+			params := NewClient().buildChatCompletionParams(testUserMessages(), opts)
 
 			assert.True(t, params.MaxCompletionTokens.Valid())
 			assert.EqualValues(t, 50, params.MaxCompletionTokens.Value)
@@ -53,7 +53,7 @@ func TestBuildChatCompletionParams_RawReasoningModelUsesMaxCompletionTokens(t *t
 func TestBuildChatCompletionParams_RawOtherModelKeepsMaxTokens(t *testing.T) {
 	opts := &domain.ChatOptions{Model: "glm-4.6", Raw: true, MaxTokens: 50, Temperature: 0.8}
 
-	params := NewClient().buildChatCompletionParams(rawMaxTokensMessages(), opts)
+	params := NewClient().buildChatCompletionParams(testUserMessages(), opts)
 
 	assert.True(t, params.MaxTokens.Valid())
 	assert.EqualValues(t, 50, params.MaxTokens.Value)
@@ -64,7 +64,7 @@ func TestBuildChatCompletionParams_RawOtherModelKeepsMaxTokens(t *testing.T) {
 func TestBuildChatCompletionParams_NotRawStillSendsMaxTokensAndSampling(t *testing.T) {
 	opts := &domain.ChatOptions{Model: "gpt-4.1", MaxTokens: 50, Temperature: 0.8, TopP: 0.9, Seed: 7}
 
-	params := NewClient().buildChatCompletionParams(rawMaxTokensMessages(), opts)
+	params := NewClient().buildChatCompletionParams(testUserMessages(), opts)
 
 	assert.EqualValues(t, 50, params.MaxTokens.Value)
 	assert.False(t, params.MaxCompletionTokens.Valid())
@@ -76,7 +76,7 @@ func TestBuildChatCompletionParams_NotRawStillSendsMaxTokensAndSampling(t *testi
 func TestBuildChatCompletionParams_RawStillDropsPenaltiesAndSeed(t *testing.T) {
 	opts := &domain.ChatOptions{Model: "gpt-5", Raw: true, PresencePenalty: 0.5, FrequencyPenalty: 0.5, Seed: 7}
 
-	params := NewClient().buildChatCompletionParams(rawMaxTokensMessages(), opts)
+	params := NewClient().buildChatCompletionParams(testUserMessages(), opts)
 
 	assert.False(t, params.PresencePenalty.Valid())
 	assert.False(t, params.FrequencyPenalty.Valid())

@@ -1,0 +1,80 @@
+package youtube
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+const transcriptFetchTestBody = `{"ok":true,"data":{"language":"en","segments":[` +
+	`{"start":1.36,"duration":1.68,"text":"We're no strangers to love"},{"start":18.64,"duration":3.24,"text":"You know the rules"}]}}`
+
+// setTranscriptFetch sets the TranscriptFetch key of yt and sends its TranscriptFetch requests to handler.
+func setTranscriptFetch(t *testing.T, yt *YouTube, handler http.HandlerFunc) {
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	yt.TranscriptFetch.ApiKey.Value = "secret"
+	yt.TranscriptFetch.BaseURL = server.URL
+}
+
+func TestGrabTranscriptUsesTranscriptFetchWhenOnlyItsKeyIsSet(t *testing.T) {
+	yt := NewYouTube()
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(transcriptFetchTestBody)) })
+	installFakeYtDlp(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "We're no strangers to love You know the rules" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+	got, err = yt.GrabTranscriptWithTimestampsWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "[00:00:01] We're no strangers to love\n[00:00:18] You know the rules" {
+		t.Fatalf("unexpected timestamped transcript %q, error %v", got, err)
+	}
+}
+
+func TestTaplineGoesBeforeTranscriptFetch(t *testing.T) {
+	yt := newTaplineYouTube(t, func(w http.ResponseWriter, r *http.Request) { writeTaplineSubtitles(w, "en") })
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("TranscriptFetch was called although Tapline answered")
+	})
+
+	if _, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", ""); err != nil {
+		t.Fatalf("GrabTranscriptWithArgs returned error: %v", err)
+	}
+}
+
+func TestTranscriptFetchAnswersWhenTaplineFails(t *testing.T) {
+	yt := newTaplineYouTube(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusPaymentRequired) })
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(transcriptFetchTestBody)) })
+	installFakeYtDlp(t)
+	log := captureLog(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "We're no strangers to love You know the rules" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+	if !strings.Contains(log.String(), "Tapline transcript failed, falling back to TranscriptFetch") {
+		t.Fatalf("expected a message naming both sources, got %q", log.String())
+	}
+}
+
+func TestGrabTranscriptReturnsEveryErrorWhenAllSourcesFail(t *testing.T) {
+	yt := newTaplineYouTube(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusPaymentRequired) })
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	t.Setenv("PATH", t.TempDir())
+	log := captureLog(t)
+
+	_, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"Tapline: ", "402", "TranscriptFetch: ", "401", "yt-dlp"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("expected %q in the error, got %v", want, err)
+		}
+	}
+	if !strings.Contains(log.String(), "TranscriptFetch transcript failed, falling back to yt-dlp") {
+		t.Fatalf("expected a message naming yt-dlp, got %q", log.String())
+	}
+}

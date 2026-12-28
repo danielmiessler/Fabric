@@ -1,6 +1,7 @@
 package fsdb
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -56,6 +57,30 @@ func TestDb_SaveEnv(t *testing.T) {
 	}
 	if _, err := os.Stat(db.EnvFilePath); os.IsNotExist(err) {
 		t.Errorf("expected .env file to be saved")
+	}
+	assertEnvMode(t, db.EnvFilePath)
+}
+
+// SaveEnv keeps an entry that is not a saved setting, for example the key of
+// the REST server, and removes an entry that the user reset in the setup.
+func TestDb_SaveEnv_KeepsOtherEntries(t *testing.T) {
+	db := NewDb(t.TempDir())
+	before := "FABRIC_API_KEY=server-key\nOPENAI_API_KEY=old\nYOUTUBE_API_KEY=reset-me\n"
+	if err := os.WriteFile(db.EnvFilePath, []byte(before), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("YOUTUBE_API_KEY", "") // what a reset in the setup does
+
+	if err := db.SaveEnv("OPENAI_API_KEY=new\n"); err != nil {
+		t.Fatalf("SaveEnv() error = %v", err)
+	}
+	got, err := db.ReadEnvFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"FABRIC_API_KEY": "server-key", "OPENAI_API_KEY": "new"}
+	if !maps.Equal(got, want) {
+		t.Errorf("SaveEnv() wrote %v, want %v", got, want)
 	}
 	assertEnvMode(t, db.EnvFilePath)
 }

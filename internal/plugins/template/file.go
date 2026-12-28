@@ -211,6 +211,11 @@ func (p *FilePlugin) lastNLines(root *os.Root, rel string, n int) ([]string, err
 	// is there.
 	limited := &io.LimitedReader{R: file, N: MaxFileSize + 1}
 	scanner := bufio.NewScanner(limited)
+	// A line can be as long as the file. The default limit is 64 KB.
+	// The buffer has two more bytes than MaxFileSize. One is for the byte that
+	// LimitedReader uses to find a file that is too large. The other lets the
+	// scanner find the end of the file when all the other bytes are full.
+	scanner.Buffer(nil, MaxFileSize+2)
 
 	lineCount := 0
 	for scanner.Scan() {

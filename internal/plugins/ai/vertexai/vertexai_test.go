@@ -13,6 +13,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/vertex"
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
@@ -491,16 +492,22 @@ func TestSendStreamClaudeHonorsContextCancellation(t *testing.T) {
 	require.ErrorIs(t, <-errCh, context.Canceled)
 }
 
-// Vertex AI reads the API version from the body. A model that takes sampling
-// values must get the Vertex AI name of the legacy version there, not the
-// first-party name from the header. Other models get the SDK's current version.
-func TestSendClaudeSamplingUsesLegacyVertexVersion(t *testing.T) {
-	var body map[string]any
-	var header []string
+// claudeRequest is the last request that the test server got.
+type claudeRequest struct {
+	version []string // the anthropic-version header
+	body    map[string]any
+}
+
+// newClaudeTestClient returns a client that uses the Vertex AI request format
+// and a fake credential. Its requests go to a local test server.
+func newClaudeTestClient(t *testing.T) (*Client, *claudeRequest) {
+	t.Helper()
+	request := &claudeRequest{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		header = r.Header.Values("anthropic-version")
-		body = nil // Decode into a non-nil map keeps the keys of the last request.
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		request.version = r.Header.Values("anthropic-version")
+		request.body = nil // Decode into a non-nil map keeps the keys of the last request.
+		// require must not run in the server goroutine.
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&request.body))
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"id":"msg_1","type":"message","role":"assistant","model":"m","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`))
 	}))
@@ -513,18 +520,96 @@ func TestSendClaudeSamplingUsesLegacyVertexVersion(t *testing.T) {
 		option.WithBaseURL(server.URL),
 		option.WithMaxRetries(0),
 	)
-	client := &Client{client: &anthropicClient}
+	return &Client{client: &anthropicClient}, request
+}
+
+// Vertex AI reads the API version from the body. A model that takes sampling
+// values must get the Vertex AI name of the legacy version there, not the
+// first-party name from the header. Other models get the SDK's current version.
+func TestSendClaudeSamplingUsesLegacyVertexVersion(t *testing.T) {
+	client, request := newClaudeTestClient(t)
 	msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}
 
 	_, err := client.sendClaude(context.Background(), msgs, &domain.ChatOptions{Model: "claude-sonnet-4-6@20260101", Temperature: 0.3, TopP: domain.DefaultTopP})
 	require.NoError(t, err)
-	assert.Empty(t, header)
-	assert.Equal(t, legacyVertexAPIVersion, body["anthropic_version"])
-	assert.Equal(t, 0.3, body["temperature"])
+	assert.Empty(t, request.version)
+	assert.Equal(t, legacyVertexAPIVersion, request.body["anthropic_version"])
+	assert.Equal(t, 0.3, request.body["temperature"])
 
 	_, err = client.sendClaude(context.Background(), msgs, &domain.ChatOptions{Model: "claude-opus-5-5", Temperature: 0.3, TopP: 0.5})
 	require.NoError(t, err)
-	assert.Equal(t, "2026-10-21", body["anthropic_version"])
-	assert.NotContains(t, body, "temperature")
-	assert.NotContains(t, body, "top_p")
+	assert.Equal(t, "2026-10-21", request.body["anthropic_version"])
+	assert.NotContains(t, request.body, "temperature")
+	assert.NotContains(t, request.body, "top_p")
+}
+
+func TestSendClaudeMessages(t *testing.T) {
+	tests := []struct {
+		name string
+		msgs []*chat.ChatCompletionMessage
+		want string
+	}{
+		{"a session with a different pattern on the second turn",
+			[]*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleSystem, Content: "A"},
+				{Role: chat.ChatMessageRoleUser, Content: "q1"},
+				{Role: chat.ChatMessageRoleAssistant, Content: "r1"},
+				{Role: chat.ChatMessageRoleSystem, Content: "B"},
+				{Role: chat.ChatMessageRoleUser, Content: "q2"},
+			},
+			`[{"role":"user","content":[{"type":"text","text":"A\n\nq1"}]},
+			  {"role":"assistant","content":[{"type":"text","text":"r1"}]},
+			  {"role":"user","content":[{"type":"text","text":"B\n\nq2"}]}]`},
+		{"an attachment",
+			[]*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleUser, MultiContent: []chat.ChatMessagePart{
+					{Type: chat.ChatMessagePartTypeText, Text: "describe"},
+					{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: "data:image/png;base64,SGVsbG8="}},
+				}},
+			},
+			`[{"role":"user","content":[{"type":"text","text":"describe"},
+			  {"type":"image","source":{"type":"base64","media_type":"image/png","data":"SGVsbG8="}}]}]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, request := newClaudeTestClient(t)
+
+			_, err := client.sendClaude(context.Background(), tt.msgs, &domain.ChatOptions{Model: "claude-test"})
+			require.NoError(t, err)
+			got, err := json.Marshal(request.body["messages"])
+			require.NoError(t, err)
+			require.JSONEq(t, tt.want, string(got))
+		})
+	}
+}
+
+// Claude on Vertex AI does not accept URL sources. The client must return an
+// error before it sends a request.
+func TestClaudeRejectsRemoteAttachments(t *testing.T) {
+	for name, url := range map[string]string{
+		"image": "https://example.com/photo.png",
+		"PDF":   "https://example.com/report.pdf",
+	} {
+		msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, MultiContent: []chat.ChatMessagePart{
+			{Type: chat.ChatMessagePartTypeText, Text: "describe"},
+			{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: url}},
+		}}}
+		opts := &domain.ChatOptions{Model: "claude-test"}
+
+		t.Run(name+" with Send", func(t *testing.T) {
+			client, request := newClaudeTestClient(t)
+			_, err := client.Send(context.Background(), msgs, opts)
+			require.EqualError(t, err, i18n.T("vertexai_claude_remote_attachment"))
+			require.Nil(t, request.body)
+		})
+		t.Run(name+" with SendStream", func(t *testing.T) {
+			client, request := newClaudeTestClient(t)
+			channel := make(chan domain.StreamUpdate, 1)
+			err := client.SendStream(context.Background(), msgs, opts, channel)
+			require.EqualError(t, err, i18n.T("vertexai_claude_remote_attachment"))
+			require.Nil(t, request.body)
+			_, open := <-channel
+			require.False(t, open)
+		})
+	}
 }

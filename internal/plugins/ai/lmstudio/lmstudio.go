@@ -146,7 +146,7 @@ func (c *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 			continue
 		}
 
-		if after, ok := bytes.CutPrefix(line, []byte("data: ")); ok {
+		if after, ok := bytes.CutPrefix(line, []byte("data:")); ok {
 			line = after
 		}
 
@@ -157,6 +157,14 @@ func (c *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		var result map[string]any
 		if err = json.Unmarshal(line, &result); err != nil {
 			continue
+		}
+
+		// The server can report a failure inside a stream that has status 200.
+		if failure := result["error"]; failure != nil {
+			if detail, ok := failure.(map[string]any); ok && detail["message"] != nil {
+				failure = detail["message"]
+			}
+			return fmt.Errorf("%v", failure)
 		}
 
 		if usage, ok := result["usage"].(map[string]any); ok {

@@ -43,11 +43,14 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools"
 	"github.com/danielmiessler/fabric/internal/tools/contextdev"
 	"github.com/danielmiessler/fabric/internal/tools/custom_patterns"
+	"github.com/danielmiessler/fabric/internal/tools/exa"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
 	"github.com/danielmiessler/fabric/internal/tools/jina"
 	"github.com/danielmiessler/fabric/internal/tools/keenable"
 	"github.com/danielmiessler/fabric/internal/tools/lang"
+	"github.com/danielmiessler/fabric/internal/tools/olostep"
 	"github.com/danielmiessler/fabric/internal/tools/parallel"
+	"github.com/danielmiessler/fabric/internal/tools/perplexitysearch"
 	"github.com/danielmiessler/fabric/internal/tools/searchapi"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
 	"github.com/danielmiessler/fabric/internal/tools/sofya"
@@ -55,6 +58,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/spotify"
 	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/danielmiessler/fabric/internal/tools/tinyfish"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
 	"github.com/danielmiessler/fabric/internal/tools/youtube"
 	"github.com/danielmiessler/fabric/internal/util"
 )
@@ -78,10 +82,14 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 		SpecStream:     specstream.NewClient(),
 		ContextDev:     contextdev.NewClient(),
 		TinyFish:       tinyfish.NewClient(),
+		Perplexity:     perplexitysearch.NewClient(),
+		Exa:            exa.NewClient(),
+		Olostep:        olostep.NewClient(),
 		Spotify:        spotify.NewSpotify(),
 		Strategies:     strategy.NewStrategiesManager(),
 	}
 	ret.Tapline = ret.YouTube.Tapline
+	ret.TranscriptFetch = ret.YouTube.TranscriptFetch
 
 	var homedir string
 	if homedir, err = os.UserHomeDir(); err != nil {
@@ -169,6 +177,7 @@ type PluginRegistry struct {
 	CustomPatterns     *custom_patterns.CustomPatterns
 	YouTube            *youtube.YouTube
 	Tapline            *tapline.Client
+	TranscriptFetch    *transcriptfetch.Client
 	Language           *lang.Language
 	Jina               *jina.Client
 	Keenable           *keenable.Client
@@ -180,6 +189,9 @@ type PluginRegistry struct {
 	SpecStream         *specstream.Client
 	ContextDev         *contextdev.Client
 	TinyFish           *tinyfish.Client
+	Perplexity         *perplexitysearch.Client
+	Exa                *exa.Client
+	Olostep            *olostep.Client
 	Spotify            *spotify.Spotify
 	TemplateExtensions *template.ExtensionManager
 	Strategies         *strategy.StrategiesManager
@@ -199,6 +211,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 
 	o.YouTube.SetupFillEnvFileContent(&envFileContent)
 	o.Tapline.SetupFillEnvFileContent(&envFileContent)
+	o.TranscriptFetch.SetupFillEnvFileContent(&envFileContent)
 	o.Jina.SetupFillEnvFileContent(&envFileContent)
 	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
@@ -209,6 +222,9 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	o.SpecStream.SetupFillEnvFileContent(&envFileContent)
 	o.ContextDev.SetupFillEnvFileContent(&envFileContent)
 	o.TinyFish.SetupFillEnvFileContent(&envFileContent)
+	o.Perplexity.SetupFillEnvFileContent(&envFileContent)
+	o.Exa.SetupFillEnvFileContent(&envFileContent)
+	o.Olostep.SetupFillEnvFileContent(&envFileContent)
 	o.Spotify.SetupFillEnvFileContent(&envFileContent)
 	o.Language.SetupFillEnvFileContent(&envFileContent)
 
@@ -367,7 +383,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Parallel, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Tapline, o.TinyFish, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -556,6 +572,7 @@ func (o *PluginRegistry) Configure() (err error) {
 	// These plugins are optional. Ignore their configuration errors.
 	_ = o.YouTube.Configure()
 	_ = o.Tapline.Configure()
+	_ = o.TranscriptFetch.Configure()
 	_ = o.Jina.Configure()
 	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()
@@ -566,6 +583,9 @@ func (o *PluginRegistry) Configure() (err error) {
 	_ = o.SpecStream.Configure()
 	_ = o.ContextDev.Configure()
 	_ = o.TinyFish.Configure()
+	_ = o.Perplexity.Configure()
+	_ = o.Exa.Configure()
+	_ = o.Olostep.Configure()
 	_ = o.Spotify.Configure()
 	_ = o.Language.Configure()
 	return

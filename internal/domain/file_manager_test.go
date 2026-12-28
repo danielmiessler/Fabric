@@ -169,6 +169,60 @@ func TestParseFileChanges_BracketsInContent(t *testing.T) {
 	}
 }
 
+func TestParseFileChanges_BackslashesInContent(t *testing.T) {
+	tests := []struct {
+		name        string
+		input       string
+		wantContent string
+	}{
+		{
+			name:        "Escaped backslash before C",
+			input:       `[{"operation":"create","path":"paths.py","content":"ROOT = 'C:\\Code'"}]`,
+			wantContent: `ROOT = 'C:\Code'`,
+		},
+		{
+			name:        "Escaped backslashes before C and other letters",
+			input:       `[{"operation":"create","path":"User.php","content":"namespace App\\Http\\Controllers;"}]`,
+			wantContent: `namespace App\Http\Controllers;`,
+		},
+		{
+			name:        "Unescaped backslashes",
+			input:       `[{"operation":"create","path":"User.php","content":"namespace App\Http\Controllers;"}]`,
+			wantContent: `namespace App\Http\Controllers;`,
+		},
+		{
+			name:        "Escaped backslash and raw newline",
+			input:       "[{\"operation\":\"create\",\"path\":\"digits.py\",\"content\":\"import re\nre.compile(r'\\\\d+')\"}]",
+			wantContent: "import re\nre.compile(r'\\d+')",
+		},
+		{
+			name:        "Raw newline and escaped backslash at the end",
+			input:       "[\n{\"operation\":\"create\",\"path\":\"Makefile\",\"content\":\"all:\n\techo a \\\\\"}\n]",
+			wantContent: "all:\n\techo a \\",
+		},
+		{
+			name:        "Raw newline and escaped quote",
+			input:       "[{\"operation\":\"create\",\"path\":\"hello.py\",\"content\":\"print(\\\"a\\\")\nprint(\\\"b\\\")\"}]",
+			wantContent: "print(\"a\")\nprint(\"b\")",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, got, err := ParseFileChanges(FileChangesMarker + "\n" + tt.input)
+			if err != nil {
+				t.Fatalf("ParseFileChanges() error = %v", err)
+			}
+			if len(got) != 1 {
+				t.Fatalf("ParseFileChanges() got %d file changes, want 1", len(got))
+			}
+			if got[0].Content != tt.wantContent {
+				t.Errorf("File content = %q, want %q", got[0].Content, tt.wantContent)
+			}
+		})
+	}
+}
+
 func TestApplyFileChanges(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "file-manager-test")
 	if err != nil {

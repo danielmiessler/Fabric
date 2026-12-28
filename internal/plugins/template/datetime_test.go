@@ -70,6 +70,24 @@ func TestDateTimePlugin(t *testing.T) {
 			},
 		},
 		{
+			name:      "endofweek returns the Saturday of the current week",
+			operation: "endofweek",
+			validate: func(got string) error {
+				end, err := time.Parse("2006-01-02", got)
+				if err != nil {
+					return err
+				}
+				start, err := time.Parse("2006-01-02", now.AddDate(0, 0, -int(now.Weekday())).Format("2006-01-02"))
+				if err != nil {
+					return err
+				}
+				if end.Weekday() != time.Saturday || end.Sub(start) != 6*24*time.Hour {
+					return fmt.Errorf("expected Saturday 6 days after %s, got %s", start.Format("2006-01-02"), got)
+				}
+				return nil
+			},
+		},
+		{
 			name:      "relative positive hours",
 			operation: "rel",
 			value:     "2h",

@@ -1,5 +1,521 @@
 # Changelog
 
+## v1.4.676 (2026-12-28)
+
+### PR [#2509](https://github.com/danielmiessler/Fabric/pull/2509) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): check the -o file before calling the model
+
+- Fix(cli): check the -o file before calling the model
+- Stop with the same error before a transcription, a YouTube download or a model call when the `-o` file already exists. Before, the check came after the answer, so the calls were wasted.
+
+## v1.4.675 (2026-12-28)
+
+### PR [#2511](https://github.com/danielmiessler/Fabric/pull/2511) by [sunsiyuan](https://github.com/sunsiyuan), [technoabsurdist](https://github.com/technoabsurdist) and [ksylvan](https://github.com/ksylvan): feat(providers): add HaryAI and Wafer as OpenAI-compatible providers
+
+- Added HaryAI as an OpenAI-compatible provider. From [#2507](https://github.com/danielmiessler/Fabric/pull/2507) by [sunsiyuan](https://github.com/sunsiyuan).
+- Added Wafer as an OpenAI-compatible provider. From [#2508](https://github.com/danielmiessler/Fabric/pull/2508) by [technoabsurdist](https://github.com/technoabsurdist).
+
+## v1.4.674 (2026-12-27)
+
+### PR [#2506](https://github.com/danielmiessler/Fabric/pull/2506) by [yqc1](https://github.com/yqc1): fix(openai): report failed Responses API calls without streaming
+
+- Fix(openai): report failed Responses API calls without streaming
+Return the provider error when a non-streaming response has failed, even if it contains partial text. This keeps scripts from accepting a truncated answer as a successful result.
+
+## v1.4.673 (2026-12-27)
+
+### PR [#2504](https://github.com/danielmiessler/Fabric/pull/2504) by [boonyongyang](https://github.com/boonyongyang): fix(youtube): keep caption lines that start with NOTE, STYLE, Kind: or Language:
+
+- Keep YouTube caption lines that start with `NOTE`, `STYLE`, `Kind:` or `Language:` in transcripts, with and without timestamps.
+
+## v1.4.672 (2026-12-27)
+
+### PR [#2505](https://github.com/danielmiessler/Fabric/pull/2505) by [avirenusurya](https://github.com/avirenusurya): fix(core): keep file changes in the reply when they are not applied
+
+- Fix(core): keep file changes in the reply when they are not applied
+- Show the full reply of `create_coding_feature` when Fabric cannot parse or write its file changes. Before, the changes were removed from the output, the output file and the session, and only a warning was left.
+
+## v1.4.671 (2026-12-27)
+
+### PR [#2503](https://github.com/danielmiessler/Fabric/pull/2503) by [tiepviet](https://github.com/tiepviet): fix(core): apply variables and {{input}} to the input text when there is an attachment
+
+- Fix: with `--attachment`, apply `--input-has-vars` and the `{{input}}` of a pattern to the input text, as without an attachment
+
+## v1.4.670 (2026-12-27)
+
+### PR [#2502](https://github.com/danielmiessler/Fabric/pull/2502) by [ksylvan](https://github.com/ksylvan): ci: run the race tests in a parallel job and keep the OpenAI test local
+
+- CI: the `Go Build` workflow runs the race tests in their own job, in parallel with the other Go tests. The `Run tests` check fails if the Go, race or formatting job does not succeed.
+- The race job also hashes `go.sum` into its cache key, so that each Go job saves its own cache.
+- Replaced the real OpenAI requests in the image warning test with a local server. The test now checks the request, the returned text and the saved image.
+- Ran eight independent tests in parallel in the `fsdb`, `bedrock`, `lmstudio` and `githelper` packages. Refs #2483.
+
+## v1.4.669 (2026-12-27)
+
+### PR [#2499](https://github.com/danielmiessler/Fabric/pull/2499) by [Unwin41](https://github.com/Unwin41): fix(template): do not capitalize contraction endings in text:title
+
+- Fix: `{{plugin:text:title:...}}` gives "Don't" and "1st" instead of "Don'T" and "1St", and capitalizes single-letter words
+
+### Direct commits
+
+- Docs: update README navigation and simplify AI provider setup instructions
+
+- Rename the upgrading section link to include replacement
+
+- Add web search and prompt export navigation links
+- Remove Anubis Router and Ainestra Cloud setup instructions
+
+- Standardize Markdown formatting for the web search table
+- Docs: update README to highlight 71 new AI providers in v1.4.668
+
+- Update the AI provider count from 68 to 71
+- Highlight DropRouter, Ainestra Cloud, and Voight as new providers
+
+- Update the provider release reference to v1.4.668
+- Reorder recent major features to prioritize the latest release
+
+## v1.4.668 (2026-12-26)
+
+### PR [#2498](https://github.com/danielmiessler/Fabric/pull/2498) by [Seenfinity](https://github.com/Seenfinity): feat(providers): add Voight as an OpenAI-compatible provider
+
+- Feat(providers): add Voight as an OpenAI-compatible provider
+
+## v1.4.667 (2026-12-26)
+
+### PR [#2444](https://github.com/danielmiessler/Fabric/pull/2444) by [arturict](https://github.com/arturict) and [ksylvan](https://github.com/ksylvan): fix(template): let the file plugin tail read lines longer than 64 KB
+
+- Fix: `{{plugin:file:tail:PATH|N}}` reads files with a line of more than 64 KB, up to the 1 MB file limit, instead of stopping with "token too long"
+
+## v1.4.666 (2026-12-26)
+
+### PR [#2432](https://github.com/danielmiessler/Fabric/pull/2432) by [skssingh-source](https://github.com/skssingh-source) and [ksylvan](https://github.com/ksylvan): fix: pass the user input to template plugins that use {{input}}
+
+- Fabric now replaces `{{input}}` with the user's text before a template plugin runs, just as it does for extensions. For example, `{{plugin:text:lower:{{input}}}}` now returns the input in lowercase instead of an internal placeholder.
+
+## v1.4.665 (2026-12-26)
+
+### PR [#2497](https://github.com/danielmiessler/Fabric/pull/2497) by [AthrunChen](https://github.com/AthrunChen): feat(providers): add Ainestra Cloud as an OpenAI-compatible provider
+
+- Added Ainestra Cloud as an OpenAI-compatible provider.
+
+## v1.4.664 (2026-12-26)
+
+### PR [#2468](https://github.com/danielmiessler/Fabric/pull/2468) by [avirenusurya](https://github.com/avirenusurya) and [ksylvan](https://github.com/ksylvan): fix(anthropic): send the pattern of each session turn to Claude
+
+- Claude models now get the pattern, context, strategy, and language of each turn in a `--session`. Before, Claude got only those of the first turn.
+- Claude on Vertex AI now accepts local image and PDF attachments. It does not accept image or PDF URLs, and Fabric shows an error if you attach one.
+
+## v1.4.663 (2026-12-26)
+
+### PR [#2460](https://github.com/danielmiessler/Fabric/pull/2460) by [Neaj-Morshad-101](https://github.com/Neaj-Morshad-101) and [ksylvan](https://github.com/ksylvan): fix(lmstudio): return errors sent inside the response stream
+
+- Fabric now shows the errors that LM Studio sends inside a response stream. Before, it reported an empty response or accepted an incomplete reply as complete.
+
+## v1.4.662 (2026-12-26)
+
+### PR [#2492](https://github.com/danielmiessler/Fabric/pull/2492) by [JaredStivala](https://github.com/JaredStivala) and [ksylvan](https://github.com/ksylvan): feat(providers): add DropRouter as an OpenAI-compatible provider
+
+- Feat(providers): add DropRouter as an OpenAI-compatible provider
+
+## v1.4.661 (2026-12-26)
+
+### PR [#2493](https://github.com/danielmiessler/Fabric/pull/2493) by [PettingFishV](https://github.com/PettingFishV) and [ksylvan](https://github.com/ksylvan): fix(youtube): keep lines that are said again later in the plain transcript
+
+- Keep lines in the plain `-y` transcript that are said again later in the video. Only a repeat within 10 seconds is dropped, as in the transcript with timestamps.
+
+## v1.4.660 (2026-12-26)
+
+### PR [#2495](https://github.com/danielmiessler/Fabric/pull/2495) by [ksylvan](https://github.com/ksylvan): ci: restore and save a release build cache
+
+- Added build cache restoration to the release job, selecting the newest cache that matches the Go version, `go.sum`, and `.goreleaser.yaml`.
+- Wired the restored cache into GoReleaser through `GOCACHE` to speed up release builds.
+- Saved a fresh cache after each build using a key scoped to the workflow run ID, leaving the test job, release arguments, and publishing steps unchanged.
+
+### Direct commits
+
+- Docs: update README sponsor paragraph
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+
+## v1.4.659 (2026-12-26)
+
+### PR [#2494](https://github.com/danielmiessler/Fabric/pull/2494) by [ksylvan](https://github.com/ksylvan): ci: seed a release build cache and reuse it on a nearby commit
+
+- Added a CI benchmark that runs three jobs for a seed commit and a target commit: the seed job saves a dedicated GOCACHE, the baseline job builds the target using the setup-go cache, and the reuse job restores the seed cache before building the target.
+- Made both target jobs read-only, and added `seed` and `target` inputs that accept commit SHAs.
+- Extended the benchmark report to show per-step times along with total job times.
+
+## v1.4.658 (2026-12-26)
+
+### PR [#2491](https://github.com/danielmiessler/Fabric/pull/2491) by [ksylvan](https://github.com/ksylvan): ci: add a manual benchmark for a dedicated release build cache
+
+- Added a manually triggered CI workflow to benchmark release build caching, comparing the current release cache against cold and warm dedicated GOCACHE runs
+- Built a GoReleaser v2.20.7 snapshot during the benchmark without publishing any artifacts
+
+## v1.4.657 (2026-12-26)
+
+### PR [#2489](https://github.com/danielmiessler/Fabric/pull/2489) by [olivervr3](https://github.com/olivervr3): feat(providers): add Lebrel as an OpenAI-compatible provider
+
+- Feat(providers): add Lebrel as an OpenAI-compatible provider
+
+## v1.4.656 (2026-12-26)
+
+### PR [#2488](https://github.com/danielmiessler/Fabric/pull/2488) by [pcaarvalho](https://github.com/pcaarvalho) and [ksylvan](https://github.com/ksylvan): fix(codex): return the error of a failed response without streaming
+
+- Fix(codex): return the error of a failed response without streaming
+Without `-s`, a Codex response that fails on the server now returns its
+error, instead of an empty or partial answer.
+
+## v1.4.655 (2026-12-26)
+
+### PR [#2487](https://github.com/danielmiessler/Fabric/pull/2487) by [ksylvan](https://github.com/ksylvan): test: remove fixed waits from four slow tests
+
+- Set a 1ms retry wait in the Codex HTTP error test, so the SDK still retries but does not use its default backoff.
+- Used `testing/synctest` for the one-second wait between YouTube playlist pages.
+- Replaced a fixed server delay and a sleep in the OpenAI reasoning tests with signals that show each caller joined the shared discovery.
+- Kept all tests, assertions and production code. Refs #2483.
+
+## v1.4.654 (2026-12-26)
+
+### PR [#2486](https://github.com/danielmiessler/Fabric/pull/2486) by [ksylvan](https://github.com/ksylvan): ci: run the Nix formatting check in parallel with the Go tests
+
+- CI: the `Go Build` workflow runs the Nix formatting check in its own job, in parallel with the Go tests. The `Run tests` check fails if the Go job or the formatting job does not succeed.
+
+## v1.4.653 (2026-12-26)
+
+### PR [#2485](https://github.com/danielmiessler/Fabric/pull/2485) by [ksylvan](https://github.com/ksylvan): chore(web): migrate to SvelteKit 3 and TypeScript 6
+
+- Migrated the web app to SvelteKit 3 and TypeScript 6, moving configuration from `svelte.config.js` into the `sveltekit()` plugin in `vite.config.ts`, since SvelteKit 3 no longer reads `svelte.config.js`.
+- Raised the minimum supported Node.js version to 22.17 (breaking change for older environments).
+- Replaced `$app/stores` with `$app/state` and `$app/environment` with `$app/env` to match the new SvelteKit APIs.
+- Removed the `cookie` dependency overrides, as SvelteKit 3 requires `cookie` 2.
+- Extended `$app/tsconfig`, preserved `$lib` imports via an alias, and deleted the unused `jsconfig.json`. Fixes #2349.
+
+## v1.4.652 (2026-12-26)
+
+### PR [#2484](https://github.com/danielmiessler/Fabric/pull/2484) by [ksylvan](https://github.com/ksylvan): ci: keep race objects in the Go build cache
+
+- CI: the `Go Build` job keeps the race test objects in its build cache when a restored cache is more than 5 days old. The `Go Build` cache key includes `ci.yml`, so the release workflow no longer shares that cache.
+
+## v1.4.651 (2026-12-26)
+
+### PR [#2482](https://github.com/danielmiessler/Fabric/pull/2482) by [ksylvan](https://github.com/ksylvan): feat(openai): discover how each model turns reasoning off
+
+- Feature: `--thinking=off` now finds the capability of the selected model instead of using a list of model names. Fabric reads the OpenRouter model list and the public OpenAI model pages, and keeps the result in the model cache for 24 hours. New models work without a Fabric release.
+- `--thinking=off` now works for OpenRouter models that let you turn reasoning off.
+- Fabric writes a warning to stderr if a model from OpenAI or an OpenAI-compatible provider cannot turn reasoning off, or if Fabric cannot verify it. The request then uses the provider default.
+
+## v1.4.650 (2026-12-26)
+
+### PR [#2480](https://github.com/danielmiessler/Fabric/pull/2480) by [ksylvan](https://github.com/ksylvan): fix(openai): send reasoning effort "none" for --thinking=off
+
+- Fix: `--thinking=off` turns reasoning off for Dory2-Metal and for the OpenAI models that support the effort `none`, for example `gpt-5.6-terra`. Fabric sends the setting in Chat Completions and in Responses. Other models and providers get the same requests as before. Reported by [maralski](https://github.com/maralski) in [#2477](https://github.com/danielmiessler/Fabric/pull/2477).
+
+## v1.4.649 (2026-12-26)
+
+### PR [#2477](https://github.com/danielmiessler/Fabric/pull/2477) by [maralski](https://github.com/maralski): feat(providers): add Dory2-Metal as a local OpenAI-compatible provider
+
+- Add Dory2-Metal, a local server for Nemotron-Labs-Dory2.0-4B on Apple silicon, as an OpenAI-compatible provider that needs no API key.
+
+## v1.4.648 (2026-12-26)
+
+### PR [#2478](https://github.com/danielmiessler/Fabric/pull/2478) by [ksylvan](https://github.com/ksylvan): fix(code2context): scan ".git" root paths and trim -ignore patterns
+
+- Fix: `code2context` returns the files of a project when its folder path contains ".git", for example `mysite.github.io`. Credit: [#2435](https://github.com/danielmiessler/Fabric/pull/2435) by [skssingh-source](https://github.com/skssingh-source).
+- Fix: `code2context -ignore` no longer skips the whole project for an empty pattern, and a space after a comma no longer stops a pattern from matching. Credit: [#2474](https://github.com/danielmiessler/Fabric/pull/2474) by [farisbasha](https://github.com/farisbasha).
+- Fix: `code2context` does not read git metadata when the root folder is a `.git` folder or is in one.
+
+## v1.4.647 (2026-12-25)
+
+### PR [#2473](https://github.com/danielmiessler/Fabric/pull/2473) by [clean99](https://github.com/clean99): fix(gemini): list all models, not only the first page
+
+- Read every page of the Gemini model list, so `fabric -L` and `-V Gemini -m <model>` also know the models after the first 50.
+
+## v1.4.646 (2026-12-25)
+
+### PR [#2472](https://github.com/danielmiessler/Fabric/pull/2472) by [anubisrouter](https://github.com/anubisrouter) and [ksylvan](https://github.com/ksylvan): Add Anubis Router as an OpenAI-compatible provider
+
+- List only the Anubis Router models available to the current API key and plan, without using the shared model cache.
+
+## v1.4.645 (2026-12-25)
+
+### PR [#2430](https://github.com/danielmiessler/Fabric/pull/2430) by [qirh](https://github.com/qirh) and [ksylvan](https://github.com/ksylvan): feat(perplexity): add X-Pplx-Integration header to Perplexity requests
+
+- Added the `X-Pplx-Integration` header to outgoing Perplexity API requests.
+
+## v1.4.644 (2026-12-25)
+
+### PR [#2461](https://github.com/danielmiessler/Fabric/pull/2461) by [chandlercasey13](https://github.com/chandlercasey13) and [ksylvan](https://github.com/ksylvan): feat(youtube): add TranscriptFetch as a second opt-in transcript source
+
+- Added TranscriptFetch (`TRANSCRIPTFETCH_API_KEY`) as an opt-in source for YouTube transcripts, asked after Tapline and before yt-dlp.
+- Added a `transcriptSource` interface that Tapline and TranscriptFetch share, so a hosted transcript goes through the same parsing and fallbacks whichever service serves it.
+- Made the transcript fallback messages name the source, in every locale.
+
+## v1.4.643 (2026-12-25)
+
+### PR [#2470](https://github.com/danielmiessler/Fabric/pull/2470) by [clean99](https://github.com/clean99): fix(youtube): get the transcript of videos with a long non-Latin title
+
+- Name the temporary subtitle file after the video ID instead of the title, so the transcript of a video with a long Thai, Hindi, Chinese or Japanese title no longer fails with "no VTT files found in directory" on Linux.
+
+## v1.4.642 (2026-12-25)
+
+### PR [#2471](https://github.com/danielmiessler/Fabric/pull/2471) by [clean99](https://github.com/clean99): fix(jina): send the whole question when it contains #, ? or %
+
+- Encode the question that `-q` puts into the `s.jina.ai` URL, so a question with `#`, `?` or `%` is no longer cut or refused.
+
+## v1.4.641 (2026-12-25)
+
+### PR [#2469](https://github.com/danielmiessler/Fabric/pull/2469) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix: send PDF and other attachments to OpenAI Responses and Gemini
+
+- Send PDF attachments to the OpenAI Responses API as `input_file` parts, from a local file or a `.pdf` URL. Before, the API stopped with a 400 error. From [#2465](https://github.com/danielmiessler/Fabric/pull/2465) by [socaseinpoint](https://github.com/socaseinpoint).
+- Send attachments to Gemini and Vertex AI Gemini models as inline data, with and without `--stream`. Before, Fabric dropped them with no error. From [#2464](https://github.com/danielmiessler/Fabric/pull/2464) by [socaseinpoint](https://github.com/socaseinpoint).
+- Share one safe attachment loader, `util.LoadAttachment`, between Ollama and Gemini. It reads only public addresses and stops at 20 MB.
+- Share the PDF URL check, `util.IsPDFURL`, between the Anthropic and OpenAI vendors.
+- Add tests for the request body of `Send` and `SendStream`, for Chat Completions, which does not change, and for remote, cancelled and unreadable Gemini attachments.
+
+## v1.4.640 (2026-12-25)
+
+### PR [#2467](https://github.com/danielmiessler/Fabric/pull/2467) by [shakeebshams](https://github.com/shakeebshams): feat(providers): add CommentLLM as an OpenAI-compatible provider
+
+- Feat(providers): add CommentLLM as an OpenAI-compatible provider
+
+## v1.4.639 (2026-12-25)
+
+### PR [#2413](https://github.com/danielmiessler/Fabric/pull/2413) by [Chkhikvadze](https://github.com/Chkhikvadze): docs: preview a Fabric prompt with Desearch results
+
+- Docs: preview a Fabric prompt with Desearch results
+
+### PR [#2439](https://github.com/danielmiessler/Fabric/pull/2439) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(patterns): do not print an empty line with --latest
+
+- Fix `--latest` printing an empty line instead of the newest pattern.
+
+## v1.4.638 (2026-12-24)
+
+### PR [#2462](https://github.com/danielmiessler/Fabric/pull/2462) by [lingozhi](https://github.com/lingozhi) and [ksylvan](https://github.com/ksylvan): feat(providers): add Scenepond OpenAI-compatible provider
+
+- Added Scenepond as an OpenAI-compatible provider at `https://open.scenepond.ai/v1`.
+- Scenepond now lists models with the active API key without reusing cached results from other keys.
+
+## v1.4.637 (2026-12-24)
+
+### PR [#2463](https://github.com/danielmiessler/Fabric/pull/2463) by [socaseinpoint](https://github.com/socaseinpoint): fix(youtube): keep non-Latin letters in playlist file names
+
+- Keep letters, marks and numbers of all scripts in the file names that `--playlist` writes, so a playlist with Russian, Chinese or Hindi titles no longer stops at the second video.
+- Cut these file names at 240 bytes.
+
+## v1.4.636 (2026-12-24)
+
+### PR [#2457](https://github.com/danielmiessler/Fabric/pull/2457) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): decode character references in transcripts
+
+- Fix(youtube): decode character references in transcripts
+
+## v1.4.635 (2026-12-24)
+
+### PR [#2458](https://github.com/danielmiessler/Fabric/pull/2458) by [sweetyknight](https://github.com/sweetyknight) and [ksylvan](https://github.com/ksylvan): feat(providers): add Kitool with key-scoped model discovery
+
+- Added the Kitool provider with key-scoped model discovery.
+- Merged the main branch into `codex/kitool-provider` and consolidated shared key-scoped model tests.
+
+## v1.4.634 (2026-12-24)
+
+### PR [#2459](https://github.com/danielmiessler/Fabric/pull/2459) by [ksylvan](https://github.com/ksylvan): feat(providers): add Flatkey as an OpenAI-compatible provider
+
+- Added Flatkey (<https://router.flatkey.ai/v1>) to the OpenAI-compatible provider map, enabling it as a supported provider.
+- Authenticated Flatkey requests using the `FLATKEY_API_KEY` environment variable.
+- Extended the `TestCreateClient` table test to cover the new Flatkey provider.
+- Updated the three provider lists in the README to document Flatkey support.
+
+## v1.4.633 (2026-12-24)
+
+### PR [#2455](https://github.com/danielmiessler/Fabric/pull/2455) by [vermakhushboo](https://github.com/vermakhushboo), [Olostep-devs](https://github.com/Olostep-devs) and [ksylvan](https://github.com/ksylvan): feat: add Exa and Olostep web search (--exa_search, --olostep_search)
+
+- Added `--exa_search` (Exa, `EXA_API_KEY`) to search the web and return relevant passages from each page.
+- Added `--olostep_search` (Olostep, `OLOSTEP_API_KEY`) to search the web and return the full Markdown of the top pages.
+- Added `searchutil.DoLimit` and `searchutil.Section`, so both tools share the redirect-blocking client, bounded reads and result formatting.
+
+## v1.4.632 (2026-12-22)
+
+### PR [#2442](https://github.com/danielmiessler/Fabric/pull/2442) by [pcaarvalho](https://github.com/pcaarvalho): fix(core): report an empty streamed reply as an error
+
+- Fix(core): report an empty streamed reply as an error
+Without --stream, a reply with no text fails with "empty response". With
+--stream, most vendors send a final newline, so the reply was "\n", the
+check did not match, and Fabric printed a blank line and exited with 0.
+A named session also kept the blank reply.
+Ignore surrounding whitespace in the check, so both modes fail the same way.
+
+## v1.4.631 (2026-12-24)
+
+### PR [#2454](https://github.com/danielmiessler/Fabric/pull/2454) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add Xindu provider
+
+- Added the Xindu provider (`https://xindu.xyz/v1`, `XINDU_API_KEY`) as an opt-in Responses API provider.
+- Listed the new Xindu provider in the project READMEs.
+- Opted Xindu into key-scoped model discovery, so each key group sees only its own models.
+
+## v1.4.630 (2026-12-24)
+
+### PR [#2453](https://github.com/danielmiessler/Fabric/pull/2453) by [honqusafu-eng](https://github.com/honqusafu-eng) and [ksylvan](https://github.com/ksylvan): feat(providers): add key-scoped model discovery and refuse redirects on direct /models fetch
+
+- Added an opt-in `KeyScopedModels` flag to `openai_compatible.ProviderConfig`, allowing flagged providers to list models through the SDK client using the active API key.
+- Ensured key-scoped providers bypass the URL-keyed model cache entirely, with no fallback on empty lists or errors.
+- Fixed unconfigured client handling so it returns a descriptive error instead of causing a nil-pointer panic.
+- Enabled key-scoped model discovery for 15 providers, including GrokAI, Mistral, Langdock, LiteLLM, Cheaper Inference, Synthorai, the New API gateways, and the LiteLLM gateways.
+- Hardened security by refusing HTTP redirects in the direct `/models` fetch clients, preventing API keys from being forwarded to another URL, with a new test pinning openai-go's cross-origin refusal behavior.
+
+## v1.4.629 (2026-12-24)
+
+### Direct commits
+
+- Fix(setup): keep saved secrets and .env entries across setup
+Bedrock setup masked saved credentials itself, and Enter wrote the mask
+to the environment. A later default-model choice then saved the mask.
+Remove Bedrock's own mask so the shared SetupQuestion prompt, which
+already hides secrets, handles it.
+SaveEnv now merges into the existing .env file instead of overwriting
+it, so entries it does not manage (FABRIC_API_KEY, FABRIC_CORS_ORIGINS,
+FABRIC_MODEL_*) survive fabric -U, --changeDefaultModel and --setup.
+An entry is removed only when its env var is empty, which is what a
+reset leaves behind.
+Default vendor/model and language resets now empty their env var so the
+merge removes the stale setting.
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+
+## v1.4.628 (2026-12-24)
+
+### PR [#2446](https://github.com/danielmiessler/Fabric/pull/2446) by [avirenusurya](https://github.com/avirenusurya): fix(domain): keep backslashes intact when parsing file changes
+
+- Fixed `create_coding_feature` writing no files, or files with an extra backslash, when the content has backslashes such as PHP namespaces or Windows paths.
+- `ParseFileChanges` now parses valid JSON as received, and the repair step for invalid JSON keeps `\\` pairs intact.
+
+### PR [#2449](https://github.com/danielmiessler/Fabric/pull/2449) by [homer-fish](https://github.com/homer-fish): docs: add Optional TinyFish web search section to README
+
+- Docs: add Optional TinyFish web search section to README
+
+## v1.4.627 (2026-12-24)
+
+### PR [#2451](https://github.com/danielmiessler/Fabric/pull/2451) by [ksylvan](https://github.com/ksylvan): feat(providers): add Guts Verse, Sidehop, and BeatAPI OpenAI-compatible providers
+
+- Added Guts Verse, Sidehop, and BeatAPI as OpenAI-compatible providers. Credit: [#2447](https://github.com/danielmiessler/Fabric/pull/2447) by [bynguts](https://github.com/bynguts), [#2440](https://github.com/danielmiessler/Fabric/pull/2440) by [hotairbag](https://github.com/hotairbag), and [#2437](https://github.com/danielmiessler/Fabric/pull/2437) by [erickkkyt](https://github.com/erickkkyt).
+- Added Sidehop to the provider lists in the README files.
+
+## v1.4.626 (2026-12-24)
+
+### PR [#2450](https://github.com/danielmiessler/Fabric/pull/2450) by [MaxUaLLM](https://github.com/MaxUaLLM): fix(youtube): do not report a rate limit when the title or ID contains 429
+
+- Fix(youtube): do not report a rate limit when the title or ID contains 429
+
+## v1.4.625 (2026-12-23)
+
+### PR [#2426](https://github.com/danielmiessler/Fabric/pull/2426) by [andrewmadson-pplx](https://github.com/andrewmadson-pplx) and [ksylvan](https://github.com/ksylvan): feat: add Perplexity web search via --perplexity_search flag
+
+- Added Perplexity web search support through the new `--perplexity_search` flag.
+- Simplified the Perplexity search redirect tests.
+- Added a changelog entry for the incoming changes.
+
+## v1.4.624 (2026-12-22)
+
+### PR [#2438](https://github.com/danielmiessler/Fabric/pull/2438) by [sevenv1](https://github.com/sevenv1) and [ksylvan](https://github.com/ksylvan): fix(server): find the strategies folder on Windows in GET /strategies
+
+- Fixed the `GET /strategies` endpoint to locate the strategies folder on Windows by using `os.UserHomeDir`.
+- Simplified cross-platform home directory setup in the strategies handler tests.
+- Set `HOME` and `USERPROFILE` consistently across all platforms, and cleared both variables when testing fallback behavior.
+- Removed platform-specific conditionals and the unnecessary `runtime` import.
+- Added the corresponding changelog entry for this change.
+
+## v1.4.623 (2026-12-21)
+
+### PR [#2436](https://github.com/danielmiessler/Fabric/pull/2436) by [BullModel](https://github.com/BullModel): feat(providers): add BullModel as an OpenAI-compatible provider
+
+- Feat(providers): add BullModel OpenAI-compatible provider
+
+## v1.4.622 (2026-12-20)
+
+### PR [#2433](https://github.com/danielmiessler/Fabric/pull/2433) by [skssingh-source](https://github.com/skssingh-source): fix: return valid JSON from the Ollama /api/version endpoint
+
+- Fix: return valid JSON from the Ollama-compatible `/api/version` endpoint and correct the start command in the README
+
+## v1.4.621 (2026-12-21)
+
+### PR [#2420](https://github.com/danielmiessler/Fabric/pull/2420) by [SMAbbasHussain](https://github.com/SMAbbasHussain) and [ksylvan](https://github.com/ksylvan): fix(youtube): address playlist follow-up fixes (#2410)
+
+- Fixed YouTube playlist follow-up issues reported in #2410.
+- Simplified YouTube playlist processing by using direct boolean assignment for tool handling and removing redundant delay checks during pagination.
+- Consolidated CSV title sanitization and formula injection checks, and returned CSV writer errors directly after flushing.
+- Removed the Windows test double and skipped the affected playlist tests.
+- Simplified mock chat responses in CLI tests using inline JSON.
+
+## v1.4.620 (2026-12-20)
+
+### PR [#2415](https://github.com/danielmiessler/Fabric/pull/2415) by [cooldk](https://github.com/cooldk) and [ksylvan](https://github.com/ksylvan): feat: add Kunavo with chat-only model discovery
+
+- Added Kunavo chat model discovery to the OpenAI-compatible providers.
+- Simplified Kunavo chat model filtering logic and its associated tests.
+- Removed the non-empty model ID requirement for chat models.
+- Streamlined test coverage by removing configuration, authentication, and context cancellation assertions.
+- Added a changelog entry for this release.
+
+## v1.4.619 (2026-12-19)
+
+### PR [#2427](https://github.com/danielmiessler/Fabric/pull/2427) by [agent-n41](https://github.com/agent-n41): Add DarkAPI to the OpenAI-compatible provider list
+
+- Feat: add DarkAPI to the OpenAI-compatible provider list
+
+## v1.4.618 (2026-12-19)
+
+### PR [#2425](https://github.com/danielmiessler/Fabric/pull/2425) by [pcaarvalho](https://github.com/pcaarvalho): feat(providers): add Scrokroad as an OpenAI-compatible provider
+
+- Added Scrokroad as a new OpenAI-compatible provider.
+
+## v1.4.617 (2026-12-18)
+
+### PR [#2424](https://github.com/danielmiessler/Fabric/pull/2424) by [founden-bot](https://github.com/founden-bot): feat(providers): add GenMagic as an OpenAI-compatible provider
+
+- Feat(providers): add GenMagic as an OpenAI-compatible provider
+
+## v1.4.616 (2026-12-18)
+
+### PR [#2423](https://github.com/danielmiessler/Fabric/pull/2423) by [DesolateYH](https://github.com/DesolateYH) and  [ksylvan](https://github.com/ksylvan): fix(util): resolve ~user paths instead of expanding under current home
+
+- Fixed `GetAbsolutePath` so that `~user` and `~user/...` paths resolve through `os/user.Lookup` instead of being silently expanded under the current user's home directory (for example, `~alice/file.txt` no longer becomes `$HOME/alice/file.txt`).
+- Limited current-home expansion to bare `~` and `~/...` paths, plus `~\...` on Windows.
+- Added explicit errors when a named user cannot be found or has no home directory.
+- Added user-specific home directory error translations across fourteen locales.
+- Added unit tests covering current-home expansion, `~user` resolution, unknown users, plain paths, localized lookup errors, and symlink resolution fallbacks.
+
+## v1.4.615 (2026-12-01)
+
+### PR [#2374](https://github.com/danielmiessler/Fabric/pull/2374) by [adityajai119](https://github.com/adityajai119): fix(template): return Saturday for datetime endofweek
+
+- Fix(template): return Saturday for datetime endofweek
+
+## v1.4.614 (2026-12-15)
+
+### PR [#2418](https://github.com/danielmiessler/Fabric/pull/2418) by [robpalumbowow](https://github.com/robpalumbowow): feat(providers): add Hopscotch as an OpenAI-compatible provider
+
+- Added Hopscotch as an OpenAI-compatible provider, including a new ProviderMap entry with the base URL `https://api.hopscotchlabs.ai/v1` and authentication via the `HOPSCOTCH_API_KEY` environment variable.
+- Added a `TestCreateClient` test case covering the new Hopscotch provider.
+- Updated the README provider lists (English, Chinese, Arabic) to document Hopscotch.
+
+## v1.4.613 (2026-12-15)
+
+### PR [#2416](https://github.com/danielmiessler/Fabric/pull/2416) by [mathkartel](https://github.com/mathkartel): feat(providers): add NotHoly as an OpenAI-compatible provider
+
+- Added NotHoly as a new OpenAI-compatible provider.
+
+## v1.4.612 (2026-12-17)
+
+### PR [#2373](https://github.com/danielmiessler/Fabric/pull/2373) by [adityajai119](https://github.com/adityajai119): fix(youtube): keep numeric caption lines in VTT transcripts
+
+- Fix(youtube): keep numeric caption lines in VTT transcripts
+
+## v1.4.611 (2026-12-17)
+
+### PR [#2417](https://github.com/danielmiessler/Fabric/pull/2417) by [Totara-thib](https://github.com/Totara-thib) and [ksylvan](https://github.com/ksylvan): chore(ci): lock GoReleaser and the Nix installer by commit, keep tokens out of .git/config
+
+- Disabled credential persistence in checkouts that never push, so the job token is no longer written to `.git/config` for the test, patterns artifact, and release build jobs.
+- Added `.github/workflows/actions.lock` to pin every workflow action to an exact commit, protecting the jobs that push to `main` and publish releases from moved tags.
+- Added lockfile verification to the Go Build workflow on pull requests, with the verification action itself pinned in the lockfile.
+- Scoped the patterns workflow to `contents: read` permissions instead of relying on the repository default, and removed a redundant Git fetch step.
+- Documented how contributors should refresh and verify the lockfile after changing any `uses:` line.
+
 ## v1.4.610 (2026-12-16)
 
 ### PR [#2386](https://github.com/danielmiessler/Fabric/pull/2386) by [bibbycodes](https://github.com/bibbycodes) and and [ksylvan](https://github.com/ksylvan): feat(youtube): add opt-in Tapline source for transcripts, comments, metadata and playlists

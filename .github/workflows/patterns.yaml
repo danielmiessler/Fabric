@@ -5,20 +5,23 @@ on:
     paths:
       - "data/patterns/**" # Trigger only on changes to files in the patterns folder
 
+permissions:
+  contents: read
+
 jobs:
   zip-and-upload:
     name: Zip and Upload Patterns Folder
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify Changes in Patterns Folder
         id: check-changes
         run: |
-          git fetch origin
           if git diff --quiet HEAD~1 -- data/patterns; then
             echo "No changes detected in patterns folder."
             echo "changes=false" >> $GITHUB_OUTPUT
@@ -32,7 +35,7 @@ jobs:
 
       - name: Upload Patterns Artifact
         if: steps.check-changes.outputs.changes == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v6.0.0
         with:
           name: patterns
           path: patterns.zip

@@ -125,3 +125,28 @@ func TestFilePluginTailLargeLineCount(t *testing.T) {
 		t.Fatalf("tail returned %q, want all 3 lines", got)
 	}
 }
+
+// TestFilePluginTailLongLine checks that tail reads a line of more than 64 KB,
+// for example from a JSON lines file, up to a line that fills MaxFileSize.
+func TestFilePluginTailLongLine(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	long := strings.Repeat("a", 100*1024)
+	full := strings.Repeat("a", MaxFileSize)
+	for _, tc := range []struct{ name, content, want string }{
+		{"long last line", "first\n" + long, long},
+		{"one line of MaxFileSize", full, full},
+		{"long line before the last line", long + "\nlast", "last"},
+	} {
+		if err := os.WriteFile("long.txt", []byte(tc.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := (&FilePlugin{}).Apply("tail", "long.txt|1")
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		} else if got != tc.want {
+			// Do not print the lines, because they can be 1 MB long.
+			t.Errorf("%s: got %d bytes that are not correct, want %d bytes", tc.name, len(got), len(tc.want))
+		}
+	}
+}

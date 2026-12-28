@@ -153,6 +153,14 @@ func runWorkflow(
 		// output of a step goes to the next step as literal text.
 		stepInputHasVars := flags.InputHasVars && (i == 0 || usedOverride)
 
+		msg := &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: stepInput}
+		// The attachments belong to the input of the run, so only the first step gets them.
+		if i == 0 && len(flags.Attachments) > 0 {
+			if msg.MultiContent, err = flags.attachmentParts(); err != nil {
+				return "", stepErr(err)
+			}
+		}
+
 		req := &domain.ChatRequest{
 			ContextName:           flags.Context,
 			PatternName:           step.Pattern,
@@ -162,22 +170,7 @@ func runWorkflow(
 			StrategyName:          flags.Strategy,
 			Language:              language,
 			Meta:                  meta,
-		}
-		if stepInput != "" {
-			req.Message = &chat.ChatCompletionMessage{
-				Role:    chat.ChatMessageRoleUser,
-				Content: stepInput,
-			}
-		}
-
-		// The attachments belong to the input of the run, so only the first step gets them.
-		if i == 0 && len(flags.Attachments) > 0 {
-			if req.Message == nil {
-				req.Message = &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser}
-			}
-			if req.Message.MultiContent, err = flags.attachmentParts(); err != nil {
-				return "", stepErr(err)
-			}
+			Message:               msg,
 		}
 
 		// Copy the options so per-step changes do not leak into the next step.

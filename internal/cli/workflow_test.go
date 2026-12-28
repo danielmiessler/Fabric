@@ -374,8 +374,11 @@ func TestResolveStepModel(t *testing.T) {
 }
 
 func TestRunWorkflowAttachments(t *testing.T) {
-	const url = "https://example.com/diagram.png"
-	image := chat.ChatMessagePart{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: url}}
+	// A local PNG keeps the test offline. Its header is enough for the MIME type.
+	png := filepath.Join(t.TempDir(), "diagram.png")
+	must(t, os.WriteFile(png, []byte("\x89PNG\r\n\x1a\n"), 0o644))
+	const dataURL = "data:image/png;base64,iVBORw0KGgo="
+	image := chat.ChatMessagePart{Type: chat.ChatMessagePartTypeImageURL, ImageURL: &chat.ChatMessageImageURL{URL: dataURL}}
 	text := chat.ChatMessagePart{Type: chat.ChatMessagePartTypeText, Text: "describe"}
 	wf := &Workflow{Steps: []WorkflowStep{{Pattern: "first"}, {Pattern: "second"}}}
 	for _, tc := range []struct {
@@ -387,7 +390,7 @@ func TestRunWorkflowAttachments(t *testing.T) {
 	} {
 		vendor := &stepVendor{Client: dryrun.NewClient(), reply: "reply"}
 		registry := newStepRegistry(t, vendor, wf)
-		flags := &Flags{Attachments: []string{url}, Language: "en"}
+		flags := &Flags{Attachments: []string{png}, Language: "en"}
 		if _, err := runWorkflow(registry, wf, tc.input, flags, &domain.ChatOptions{}); err != nil {
 			t.Fatal(err)
 		}

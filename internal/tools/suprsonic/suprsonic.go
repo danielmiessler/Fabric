@@ -20,7 +20,6 @@ import (
 
 const (
 	defaultBaseURL = "https://suprsonic.ai"
-	plansURL       = "https://suprsonic.ai/plans"
 	userAgent      = "fabric-youtube-suprsonic"
 	// anyLanguage in a list of fallback languages asks for the language spoken in the video.
 	anyLanguage = "*"
@@ -197,9 +196,6 @@ func responseError(status int, failure apiError) error {
 		text = http.StatusText(status)
 	}
 	text = quote(text)
-	if status == http.StatusPaymentRequired {
-		text += " " + plansURL
-	}
 	return fmt.Errorf("Suprsonic: "+i18n.T("search_api_request_failed"), status, text)
 }
 

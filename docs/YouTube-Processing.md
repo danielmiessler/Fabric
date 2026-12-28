@@ -4,12 +4,12 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
 
 ## Prerequisites
 
-Use [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) for transcripts without an API key. On macOS, run `brew install yt-dlp`.
-For comments, metadata, and playlists, configure a YouTube API key or Tapline with `fabric --setup`.
+For transcripts, use [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) without an API key or enable a supported YouTube transcript service with `fabric --setup`.
+On macOS, run `brew install yt-dlp` to install yt-dlp.
 
 ### Optional hosted transcript providers
 
-Set a key with `fabric --setup` or the environment variable below. Remove the key to disable the provider.
+You can also set a provider's API key with the environment variable below. Remove the key to disable the provider.
 Fabric tries providers in table order, skips providers without keys, and stops at the first transcript.
 If none returns a transcript, Fabric runs yt-dlp.
 
@@ -17,16 +17,19 @@ If none returns a transcript, Fabric runs yt-dlp.
 | --- | --- | --- |
 | [Tapline](https://tapline.sh) | `TAPLINE_API_KEY` | [Varies by endpoint](https://api.tapline.sh/openapi.json). Balance checks are free. |
 | [TranscriptFetch](https://transcriptfetch.com) | `TRANSCRIPTFETCH_API_KEY` | [One per transcript](https://transcriptfetch.com/api/v2/openapi.json). Failed requests are free. |
-| [Suprsonic](https://suprsonic.ai/get-api-key) | `SUPRSONIC_API_KEY` | [One per successful call](https://suprsonic.ai/apis/video-info). No captions: free. A language fallback can cost two credits in total. |
+| [Suprsonic](https://suprsonic.ai) | `SUPRSONIC_API_KEY` | [One per successful call](https://suprsonic.ai/apis/video-info). No captions: free. A language fallback can cost two credits in total. |
 
 Hosted providers do not use `--yt-dlp-args`. If the requested language (`-g`) is unavailable, Fabric can return captions in another language.
 TranscriptFetch and Suprsonic use existing captions only. Fabric does not request paid audio transcription from them.
 
 **Server access:** Set `--api-key` with `fabric --serve`. Otherwise, any REST client can spend your credits.
 
-For comments, metadata, and playlists, Fabric tries Tapline first, then the YouTube API if you set its key.
+### Comments, metadata, and playlists
+
+These features require a YouTube API key or a provider that supports them. Configure either with `fabric --setup`.
+Of the providers above, only Tapline supports these features in Fabric. If you configure both, Fabric tries Tapline first, then the YouTube API.
 Tapline returns about 20 top-level comments without replies. Its metadata has an empty `categoryId`.
-If Tapline has no upload time, `publishedAt` contains only the date.
+If the upload time is unavailable, `publishedAt` contains only the date.
 
 ## Basic Usage
 
@@ -48,7 +51,7 @@ fabric -y "https://www.youtube.com/watch?v=VIDEO_ID" --transcript-with-timestamp
 
 ### Extract Comments
 
-Get video comments (requires YouTube API key):
+Get video comments:
 
 ```bash
 fabric -y "https://www.youtube.com/watch?v=VIDEO_ID" --comments --pattern analyze_claims
@@ -215,7 +218,7 @@ fabric -y "https://www.youtube.com/watch?v=VIDEO_ID" --pattern write_blog_post
 
 ### Error Messages
 
-- **"YouTube is not configured"**: Run `fabric --setup` to configure YouTube API
+- **"YouTube is not configured"**: Run `fabric --setup` to configure a [source for comments, metadata, and playlists](#comments-metadata-and-playlists).
 - **"yt-dlp failed"**: Check video URL and try with `--yt-dlp-args` for authentication
 - **"No transcript content found"**: Video may not have subtitles available
 - **"HTTP Error 429: Too Many Requests"**: YouTube rate limit exceeded. This is increasingly common. Solutions:

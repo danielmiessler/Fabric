@@ -196,18 +196,12 @@ func TestSendStreamHonorsContextCancellation(t *testing.T) {
 }
 
 func TestSendStreamRequiresDone(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		done bool
-	}{
-		{"premature EOF", false},
-		{"complete", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, done := range []bool{false, true} {
+		t.Run(fmt.Sprintf("done=%t", done), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				enc := json.NewEncoder(w)
 				_ = enc.Encode(ollamaChatResponse{Message: ollamaMessage{Content: "hello"}})
-				if tc.done {
+				if done {
 					_ = enc.Encode(ollamaChatResponse{Done: true, PromptEvalCount: 3, EvalCount: 1})
 				}
 			}))
@@ -228,7 +222,7 @@ func TestSendStreamRequiresDone(t *testing.T) {
 				}
 			}
 			require.Equal(t, "hello", content)
-			if tc.done {
+			if done {
 				require.NoError(t, err)
 				require.Equal(t, &domain.UsageMetadata{InputTokens: 3, OutputTokens: 1, TotalTokens: 4}, usage)
 			} else {

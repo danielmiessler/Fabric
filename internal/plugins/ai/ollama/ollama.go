@@ -3,6 +3,7 @@ package ollama
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -239,13 +240,10 @@ func (o *Client) SendStream(ctx context.Context, msgs []*chat.ChatCompletionMess
 		}
 	}
 
-	if err = o.chat(ctx, &req, respFunc); err != nil {
-		return err
+	if err = o.chat(ctx, &req, respFunc); err == nil && !done {
+		err = cmp.Or(ctx.Err(), io.ErrUnexpectedEOF)
 	}
-	if !done {
-		return io.ErrUnexpectedEOF
-	}
-	return nil
+	return
 }
 
 func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {

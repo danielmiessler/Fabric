@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.682 (2026-12-28)
+
+### PR [#2516](https://github.com/danielmiessler/Fabric/pull/2516) by [ksylvan](https://github.com/ksylvan): chore: update Go to 1.27.5, Go modules and GitHub Actions
+
+- Update Go to 1.27.5 in `go.mod`, the Dockerfile and the Nix flake.
+- Update the Go modules to their latest compatible releases, including `anthropic-sdk-go` v2.27.0, `openai-go` v3.111.0, Gin v1.13.0 and `go-github` v94.
+- Remove the retired Claude Sonnet 4.5 models from the Anthropic model list.
+- Update the `checkout`, `setup-go`, `upload-artifact` and `goreleaser-action` GitHub Actions, and regenerate `actions.lock`.
+
 ## v1.4.681 (2026-12-28)
 
 ### PR [#2515](https://github.com/danielmiessler/Fabric/pull/2515) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): send attachments to the first workflow step

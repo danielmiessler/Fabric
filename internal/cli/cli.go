@@ -162,10 +162,12 @@ func processYoutubeVideo(
 		}
 		if flags.YouTubeTranscriptWithTimestamps {
 			if transcript, err = registry.YouTube.GrabTranscriptWithTimestampsWithArgs(videoId, language, flags.YtDlpArgs); err != nil {
+				err = youtube.WithYtDlpDetail(err)
 				return
 			}
 		} else {
 			if transcript, err = registry.YouTube.GrabTranscriptWithArgs(videoId, language, flags.YtDlpArgs); err != nil {
+				err = youtube.WithYtDlpDetail(err)
 				return
 			}
 		}

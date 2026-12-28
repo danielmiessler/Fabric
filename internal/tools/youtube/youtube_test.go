@@ -1,6 +1,7 @@
 package youtube
 
 import (
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -206,6 +207,10 @@ func TestDetectError(t *testing.T) {
 		{"file size with 429", "\r[download]  429.00KiB at    2.71MiB/s (00:00:00)", ""},
 		{"rate limit", "[youtube] abcdefghijk: Downloading webpage\nERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests", rateLimit},
 		{"bot detection", "ERROR: [youtube] abcdefghijk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.", botDetection},
+		{"bot detection, straight apostrophe", "ERROR: [youtube] abcdefghijk: Sign in to confirm you're not a bot.", botDetection},
+		// The cookies hint alone is not a bot check. yt-dlp adds it to private and age-restricted videos too.
+		{"private video with cookies hint", "ERROR: [youtube] abcdefghijk: Private video. Use --cookies-from-browser or --cookies for the authentication.", ""},
+		{"age restriction with cookies hint", "ERROR: [youtube] abcdefghijk: Sign in to confirm your age. Use --cookies-from-browser or --cookies for the authentication.", ""},
 	}
 
 	for _, tt := range tests {
@@ -245,5 +250,69 @@ printf 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nfrom yt-dlp\n' > "$out"
 	got, err := NewYouTube().GrabTranscript("dQw4w9WgXcQ", "en")
 	if err != nil || got != "from yt-dlp" {
 		t.Errorf("GrabTranscript() = %q, %v, want %q", got, err, "from yt-dlp")
+	}
+}
+
+// When yt-dlp writes no subtitles, the error must show why yt-dlp failed.
+func TestGrabTranscriptShowsYtDlpFailure(t *testing.T) {
+	tests := []struct {
+		name, output, exit, want string
+	}{
+		{"video error", "[youtube] abc: Downloading webpage\nERROR: [youtube] abc: Private video", "1", `: yt-dlp: "ERROR: [youtube] abc: Private video"`},
+		{"wrong option", "Usage: yt-dlp [OPTIONS] URL [URL...]\n\nyt-dlp: error: no such option: --nope", "2", `: yt-dlp: "yt-dlp: error: no such option: --nope"`},
+		{"no error line", "Traceback (most recent call last):", "1", `: yt-dlp: "exit status 1"`},
+		{"escape sequence", "ERROR: \033]0;title\007bad", "1", `: yt-dlp: "ERROR: \x1b]0;title\abad"`},
+		{"no subtitles", "[info] abc: There are no subtitles for the requested languages", "0", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			binDir := t.TempDir()
+			writeExecutable(t, binDir, "yt-dlp", "#!/usr/bin/env bash\ncat <<'EOF'\n"+tt.output+"\nEOF\nexit "+tt.exit+"\n")
+			t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			_, err := NewYouTube().GrabTranscript("abc", "en")
+			// The REST server gets this error, so it must not contain the yt-dlp detail.
+			if base := i18n.T("youtube_no_vtt_files_found"); err == nil || err.Error() != base {
+				t.Errorf("GrabTranscript() error = %v, want %q", err, base)
+			}
+			// The CLI adds the detail.
+			if want := i18n.T("youtube_no_vtt_files_found") + tt.want; err == nil || WithYtDlpDetail(err).Error() != want {
+				t.Errorf("WithYtDlpDetail() error = %v, want %q", err, want)
+			}
+		})
+	}
+}
+
+// A failed hosted source and a failed yt-dlp run give a joined error. The REST
+// error must keep the hosted error and no yt-dlp detail. WithYtDlpDetail, used
+// only by the CLI, must add the detail and keep the hosted error.
+func TestHostedFailureAddsYtDlpDetailOnlyForCLI(t *testing.T) {
+	yt := newTaplineYouTube(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusPaymentRequired) })
+	binDir := t.TempDir()
+	writeExecutable(t, binDir, "yt-dlp", "#!/usr/bin/env bash\necho 'ERROR: [youtube] abc: Private video. Use --cookies-from-browser or --cookies for the authentication.'\nexit 1\n")
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	_, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	rest := err.Error()
+	for _, want := range []string{"Tapline: ", "402", i18n.T("youtube_no_vtt_files_found")} {
+		if !strings.Contains(rest, want) {
+			t.Errorf("REST error %q does not contain %q", rest, want)
+		}
+	}
+	if strings.Contains(rest, "Private video") || strings.Contains(rest, "yt-dlp:") {
+		t.Errorf("REST error leaks the yt-dlp detail: %q", rest)
+	}
+
+	cli := WithYtDlpDetail(err).Error()
+	for _, want := range []string{"Tapline: ", "402", `: yt-dlp: "ERROR: [youtube] abc: Private video.`} {
+		if !strings.Contains(cli, want) {
+			t.Errorf("CLI error %q does not contain %q", cli, want)
+		}
+	}
+	if strings.Contains(cli, "bot detection") {
+		t.Errorf("private video reported as bot detection: %q", cli)
 	}
 }

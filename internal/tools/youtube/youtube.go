@@ -44,6 +44,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/suprsonic"
 	"github.com/danielmiessler/fabric/internal/tools/tapline"
 	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptutil"
 	"github.com/kballard/go-shellquote"
 
 	"google.golang.org/api/option"
@@ -222,10 +223,10 @@ func detectError(ytOutput io.Reader) error {
 			continue
 		}
 		errorMessages := map[string]string{
-			"HTTP Error 429":                      i18n.T("youtube_rate_limit_exceeded"),
-			"Too Many Requests":                   i18n.T("youtube_rate_limit_exceeded"),
-			"Sign in to confirm you're not a bot": i18n.T("youtube_auth_required_bot_detection"),
-			"Use --cookies-from-browser":          i18n.T("youtube_auth_required_bot_detection"),
+			"HTTP Error 429":    i18n.T("youtube_rate_limit_exceeded"),
+			"Too Many Requests": i18n.T("youtube_rate_limit_exceeded"),
+			// Both apostrophe forms. The cookies hint is not a bot check: private and age-restricted videos also show it.
+			"not a bot": i18n.T("youtube_auth_required_bot_detection"),
 		}
 
 		for key, message := range errorMessages {
@@ -238,6 +239,37 @@ func detectError(ytOutput io.Reader) error {
 		return errors.New(i18n.T("youtube_ytdlp_stderr_error"))
 	}
 	return nil
+}
+
+// ytDlpFailure returns the last error line of the yt-dlp output, for example
+// "ERROR: [youtube] ID: Private video" or "yt-dlp: error: no such option: --x".
+// Without such a line, it returns the text of runErr.
+func ytDlpFailure(ytOutput []byte, runErr error) string {
+	failure := runErr.Error()
+	for line := range strings.Lines(string(ytOutput)) {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "ERROR:") || strings.Contains(line, ": error: ") {
+			failure = line
+		}
+	}
+	return failure
+}
+
+// ytDlpError is the error when yt-dlp wrote no subtitle file. Its text is the
+// same as before the yt-dlp detail was added. detail can show local paths and
+// operator-set arguments, so only WithYtDlpDetail adds it to the message.
+type ytDlpError struct {
+	error
+	detail string
+}
+
+// WithYtDlpDetail returns err with the yt-dlp failure appended. The CLI uses it
+// for the user's own output. The REST server does not, so clients see no detail.
+func WithYtDlpDetail(err error) error {
+	if ytErr, ok := errors.AsType[*ytDlpError](err); ok {
+		return fmt.Errorf("%w: yt-dlp: %s", err, transcriptutil.Quote(ytErr.detail))
+	}
+	return err
 }
 
 // ytDlpLangArgs returns the built-in --sub-langs flag for language. yt-dlp
@@ -296,12 +328,13 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	}
 	langArgs := ytDlpLangArgs(language, userArgs)
 
+	var ytOutput []byte
+	var runErr error
 	for retry := 1; retry >= 0; retry-- {
-		var ytOutput []byte
 		args := slices.Concat(baseArgs, langArgs, userArgs, []string{videoURL})
 		cmd := exec.Command("yt-dlp", args...)
 		debuglog.Debug(debuglog.Trace, "yt-dlp %+v\n", cmd.Args)
-		ytOutput, err = cmd.CombinedOutput()
+		ytOutput, runErr = cmd.CombinedOutput()
 		ytReader := bytes.NewReader(ytOutput)
 		if err = detectError(ytReader); err == nil {
 			break
@@ -314,6 +347,11 @@ func (o *YouTube) tryMethodYtDlpInternal(videoId string, language string, additi
 	}
 	vttFiles, err := o.findVTTFilesWithFallback(tempDir, language)
 	if err != nil {
+		// yt-dlp can fail and still write a subtitle file, so its failure
+		// matters only when there is no file.
+		if runErr != nil {
+			err = &ytDlpError{err, ytDlpFailure(ytOutput, runErr)}
+		}
 		return "", err
 	}
 	return processVTTFileFunc(vttFiles[0])

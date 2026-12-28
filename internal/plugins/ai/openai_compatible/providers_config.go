@@ -799,6 +799,7 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Wafer",
 		BaseURL:             "https://pass.wafer.ai/v1",
 		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"WebWright": {
 		Name:                "WebWright",

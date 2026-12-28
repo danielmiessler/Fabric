@@ -552,6 +552,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		{"HaryAI", "https://api.haryai.com/v1", false},
 		{"Kitool", "https://kitool.ai/v1", false},
 		{"Scenepond", "https://open.scenepond.ai/v1", false},
+		{"Wafer", "https://pass.wafer.ai/v1", false},
 		{"Xindu", "https://xindu.xyz/v1", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

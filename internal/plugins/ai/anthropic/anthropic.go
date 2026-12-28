@@ -147,7 +147,6 @@ func NewClient() (ret *Client) {
 	ret.ApiKey = ret.PluginBase.AddSetupQuestion("API key", false)
 
 	ret.maxTokens = 4096
-	ret.defaultRequiredUserMessage = "Hi"
 	ret.models = []string{
 		string(anthropic.ModelClaudeFable5_2),
 		string(anthropic.ModelClaudeMythos5_2),
@@ -220,10 +219,9 @@ type Client struct {
 	ApiBaseURL *plugins.SetupQuestion
 	ApiKey     *plugins.SetupQuestion
 
-	maxTokens                  int
-	defaultRequiredUserMessage string
-	models                     []string
-	modelBetas                 map[string][]string
+	maxTokens  int
+	models     []string
+	modelBetas map[string][]string
 
 	client anthropic.Client
 }
@@ -304,7 +302,7 @@ func parseThinking(level domain.ThinkingLevel, model string) (
 func (an *Client) SendStream(
 	ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate,
 ) (err error) {
-	messages := an.toMessages(msgs)
+	messages := ToMessages(msgs)
 	if len(messages) == 0 {
 		close(channel)
 		// No messages remain after normalization. This is not an error.
@@ -409,7 +407,7 @@ func (an *Client) buildMessageParams(msgs []anthropic.MessageParam, opts *domain
 func (an *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (
 	ret string, err error) {
 
-	messages := an.toMessages(msgs)
+	messages := ToMessages(msgs)
 	if len(messages) == 0 {
 		// No messages remain after normalization. This is not an error.
 		return
@@ -468,17 +466,19 @@ func (an *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, 
 	return
 }
 
-func (an *Client) toMessages(msgs []*chat.ChatCompletionMessage) (ret []anthropic.MessageParam) {
+// ToMessages changes chat messages into Claude messages. The VertexAI plugin
+// uses it too.
+func ToMessages(msgs []*chat.ChatCompletionMessage) (ret []anthropic.MessageParam) {
 	// Normalization rules:
 	// - The code puts system content at the start of the next user message.
-	//   It does this one time only and ignores later system messages.
+	//   A session can have system content for each turn. The code ignores
+	//   system content that is the same as that of the turn before it.
 	// - Two messages in a row must not have the same role.
 	// - The code ignores empty messages.
 
 	var anthropicMessages []anthropic.MessageParam
-	var systemContent string
+	var systemContent, lastSystemContent string
 
-	isFirstUserMessage := true
 	lastRoleWasUser := false
 
 	for _, msg := range msgs {
@@ -502,10 +502,12 @@ func (an *Client) toMessages(msgs []*chat.ChatCompletionMessage) (ret []anthropi
 			if len(blocks) == 0 {
 				continue
 			}
-			if isFirstUserMessage && systemContent != "" {
+			if systemContent != "" && systemContent != lastSystemContent {
 				blocks = prependSystemContentToBlocks(systemContent, blocks)
-				isFirstUserMessage = false
 			}
+			// A turn without system content clears lastSystemContent. Its user
+			// message can contain a different pattern.
+			lastSystemContent, systemContent = systemContent, ""
 			if lastRoleWasUser {
 				// Add a short assistant message between two user messages.
 				// The chatter.go flow does not usually send this sequence.
@@ -516,15 +518,16 @@ func (an *Client) toMessages(msgs []*chat.ChatCompletionMessage) (ret []anthropi
 		case chat.ChatMessageRoleAssistant:
 			// The system content is not in a message yet. Put it in a new user
 			// message before this assistant message.
-			if isFirstUserMessage && systemContent != "" {
+			if systemContent != "" && systemContent != lastSystemContent {
 				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(systemContent)))
 				lastRoleWasUser = true
-				isFirstUserMessage = false
+				lastSystemContent = systemContent
 			} else if !lastRoleWasUser && len(anthropicMessages) > 0 {
 				// Add a short user message between two assistant messages.
-				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(an.defaultRequiredUserMessage)))
+				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock("Hi")))
 				lastRoleWasUser = true
 			}
+			systemContent = ""
 			anthropicMessages = append(anthropicMessages, anthropic.NewAssistantMessage(anthropic.NewTextBlock(msg.Content)))
 			lastRoleWasUser = false
 		default:

@@ -328,41 +328,17 @@ func (o *YouTube) tryMethodYtDlpWithTimestamps(videoId string, language string, 
 }
 
 func (o *YouTube) readAndCleanVTTFile(filename string) (ret string, err error) {
-	var content []byte
-	if content, err = os.ReadFile(filename); err != nil {
-		return
-	}
-
-	lines := strings.Split(string(content), "\n")
-	var textBuilder strings.Builder
-	seenSegments := make(map[string]struct{})
-
-	for i, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || line == "WEBVTT" || strings.Contains(line, "-->") ||
-			strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
-			strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:") ||
-			isCueIdentifier(lines, i) {
-			continue
-		}
-		line = cleanVTTText(line)
-		if line != "" {
-			if _, exists := seenSegments[line]; !exists {
-				textBuilder.WriteString(line)
-				textBuilder.WriteString(" ")
-				seenSegments[line] = struct{}{}
-			}
-		}
-	}
-
-	ret = strings.TrimSpace(textBuilder.String())
-	if ret == "" {
-		err = errors.New(i18n.T("youtube_no_transcript_content"))
-	}
-	return
+	return o.readVTTFile(filename, false)
 }
 
 func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, err error) {
+	return o.readVTTFile(filename, true)
+}
+
+// readVTTFile returns the caption text of a VTT file. With timestamps, each caption
+// line is on its own line after its start time, and text before the first cue is
+// dropped. Without timestamps, spaces join the caption lines.
+func (o *YouTube) readVTTFile(filename string, withTimestamps bool) (ret string, err error) {
 	var content []byte
 	if content, err = os.ReadFile(filename); err != nil {
 		return
@@ -371,49 +347,46 @@ func (o *YouTube) readAndFormatVTTWithTimestamps(filename string) (ret string, e
 	lines := strings.Split(string(content), "\n")
 	var textBuilder strings.Builder
 	var currentTimestamp string
-	// Map each line to the timestamp where it last appeared. A repeat within
+	// Map each line to the timestamp where it was last written. A repeat within
 	// TimeGapForRepeats seconds is a VTT duplicate. A later repeat is real
 	// content, such as a chorus.
 	seenSegments := make(map[string]string)
 
+	// The header, NOTE and STYLE are never inside a cue. A cue starts at its timing
+	// line and ends at an empty line. A line with only a space does not end it.
+	inCue := false
+
 	for i, line := range lines {
+		if strings.TrimSuffix(line, "\r") == "" {
+			inCue = false
+		}
 		line = strings.TrimSpace(line)
-
-		if line == "" || line == "WEBVTT" || strings.HasPrefix(line, "NOTE") ||
-			strings.HasPrefix(line, "STYLE") || strings.HasPrefix(line, "Kind:") ||
-			strings.HasPrefix(line, "Language:") {
+		if line == "" || line == "WEBVTT" ||
+			!inCue && (strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
+				strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:")) ||
+			isCueIdentifier(lines, i) {
 			continue
 		}
-
 		if strings.Contains(line, "-->") {
-			parts := strings.Split(line, " --> ")
-			if len(parts) >= 1 {
-				currentTimestamp = formatVTTTimestamp(parts[0])
-			}
+			inCue = true
+			start, _, _ := strings.Cut(line, " --> ")
+			currentTimestamp = formatVTTTimestamp(start)
 			continue
 		}
 
-		// Skip cue sequence numbers.
-		if isCueIdentifier(lines, i) {
+		line = cleanVTTText(line)
+		if line == "" || (withTimestamps && currentTimestamp == "") {
 			continue
 		}
+		if lastTimestamp, exists := seenSegments[line]; exists && !shouldIncludeRepeat(lastTimestamp, currentTimestamp) {
+			continue
+		}
+		seenSegments[line] = currentTimestamp
 
-		if line != "" {
-			cleanText := cleanVTTText(line)
-			if cleanText != "" && currentTimestamp != "" {
-				shouldInclude := true
-				if lastTimestamp, exists := seenSegments[cleanText]; exists {
-					if !shouldIncludeRepeat(lastTimestamp, currentTimestamp) {
-						shouldInclude = false
-					}
-				}
-
-				if shouldInclude {
-					timestampedLine := fmt.Sprintf("[%s] %s", currentTimestamp, cleanText)
-					textBuilder.WriteString(timestampedLine + "\n")
-					seenSegments[cleanText] = currentTimestamp
-				}
-			}
+		if withTimestamps {
+			fmt.Fprintf(&textBuilder, "[%s] %s\n", currentTimestamp, line)
+		} else {
+			textBuilder.WriteString(line + " ")
 		}
 	}
 

@@ -1,6 +1,7 @@
 package fsdb
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -141,6 +142,47 @@ func TestGetApplyVariables(t *testing.T) {
 			assert.Equal(t, tt.want, result.Pattern)
 		})
 	}
+}
+
+func TestGetApplyVariables_InputInPluginValue(t *testing.T) {
+	entity, cleanup := setupTestPatternsEntity(t)
+	defer cleanup()
+
+	tests := []struct {
+		name    string
+		pattern string
+		input   string
+		want    string
+	}{
+		{"upper", "{{plugin:text:upper:{{input}}}}", "Hello", "HELLO"},
+		{"lower", "{{plugin:text:lower:{{input}}}}", "Hello", "hello"},
+		{"title", "{{plugin:text:title:{{input}}}}", "hello world", "Hello World"},
+		{"trim", "[{{plugin:text:trim:{{input}}}}]", "  Hello\n", "[Hello]"},
+		{"nested plugins", "{{plugin:text:trim:{{plugin:text:lower:{{input}}}}}}", "  Hello\n", "hello"},
+		{"plain input too", "{{plugin:text:lower:{{input}}}}|{{input}}", "Hello", "hello|Hello"},
+		{"input with braces", "{{plugin:text:lower:{{input}}}}", "func F() {}", "func f() {}"},
+		{"input with a token", "{{plugin:text:lower:{{input}}}}", "A}}{{plugin:sys:os}}", "a}}{{plugin:sys:os}}"},
+		{"repeated input", "{{plugin:text:upper:{{input}} - {{input}}}}", "Hello", "HELLO - HELLO"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			createTestPattern(t, entity, "test-pattern", tt.pattern)
+
+			result, err := entity.GetApplyVariables("test-pattern", nil, tt.input)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, result.Pattern)
+		})
+	}
+}
+
+func TestGetApplyVariables_EmptyInputInPluginValue(t *testing.T) {
+	entity, cleanup := setupTestPatternsEntity(t)
+	defer cleanup()
+	createTestPattern(t, entity, "test-pattern", "{{plugin:text:lower:{{input}}}}")
+
+	_, err := entity.GetApplyVariables("test-pattern", nil, "")
+	require.ErrorContains(t, err, fmt.Sprintf(i18n.T("template_text_empty_input"), "lower"))
 }
 
 func TestGetWithoutVariables(t *testing.T) {

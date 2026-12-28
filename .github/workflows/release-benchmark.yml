@@ -1,41 +1,51 @@
 name: Release Build Benchmark
 
-# This workflow compares three Go build cache cases for the release build:
-#   baseline  the cache that release.yml restores now
-#   cold      an empty build cache that only this workflow uses
-#   warm      the build cache that the cold job saved
+# This workflow measures whether a Go build cache from one release commit speeds
+# up the snapshot build of a nearby release commit.
 #
-# It builds a snapshot. It does not make a tag or a release. The run summary
-# shows the times. Start a new run for each sample. Do not use "Re-run jobs",
-# because a cache key can be saved only one time.
+#   seed      builds the seed commit with an empty dedicated GOCACHE and saves it
+#   baseline  builds the target commit with the setup-go cache that release.yml
+#             uses. It cannot save.
+#   reuse     restores the seed cache and builds the target commit. It cannot save.
 #
-# The first run after a go.sum change also downloads the Go modules in the cold
-# job. The warm job builds the same commit as the cold job, so its time is the
-# best case. A release that changes Go code compiles more.
+# The seed and the target must have the same Go version, go.mod, go.sum and
+# .goreleaser.yaml. The cache key holds the hashes of go.sum and .goreleaser.yaml,
+# so a restore matches only when they are equal. The key has no commit SHA.
 #
-# Each run saves a build cache of approximately 2 GB. If the repository is over
-# its cache limit, GitHub deletes the caches that were not used for the longest
-# time.
+# The workflow builds snapshots only. It makes no tag and no release. Each run
+# saves one cache of about 2 GB under a key that contains the run ID. Start a
+# new run for each sample, because a cache key can be saved only one time.
 on:
   workflow_dispatch:
+    inputs:
+      seed:
+        description: Commit whose build cache seeds the reuse job
+        required: true
+        type: string
+      target:
+        description: Commit that the baseline and reuse jobs build
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
-  baseline:
-    name: baseline
+  seed:
+    name: seed
     runs-on: ubuntu-latest
-    # Do not let the benchmark save a cache under the key that release.yml uses.
-    cache-mode: read
+    cache-mode: write
     env:
-      CASE: baseline
+      CASE: seed
+      SHA: ${{ inputs.seed }}
+      GOCACHE: /home/runner/.cache/release-benchmark-go-build
     outputs: &outputs
       compile: ${{ steps.snapshot.outputs.compile }}
     steps: &steps
       - name: Checkout code
         uses: actions/checkout@v6.1.0
         with:
+          ref: ${{ env.SHA }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -46,17 +56,9 @@ jobs:
           go-version-file: ./go.mod
           cache: ${{ env.CASE == 'baseline' }}
 
-      - name: Cache Go modules
-        if: env.CASE != 'baseline'
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/go/pkg/mod
-          key: release-benchmark-mod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}
-
-      # A change of the Go version, the dependencies, or the build configuration
-      # changes the key. The run ID keeps the samples apart.
       - name: Restore build cache
-        if: env.CASE == 'warm'
+        id: restore
+        if: env.CASE == 'reuse'
         uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ env.GOCACHE }}
@@ -100,7 +102,7 @@ jobs:
           diff <(sha256sum -- *.tar.gz *.zip | sort) <(sort ./*_checksums.txt)
 
       - name: Save build cache
-        if: env.CASE == 'cold'
+        if: env.CASE == 'seed'
         uses: actions/cache/save@v6.1.0
         with:
           path: ${{ env.GOCACHE }}
@@ -109,33 +111,38 @@ jobs:
       - name: Record conditions
         env:
           SETUP_GO_HIT: ${{ steps.setup-go.outputs.cache-hit }}
+          RESTORE_HIT: ${{ steps.restore.outputs.cache-hit }}
+          MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
         run: |
-          echo "- $CASE: $(nproc) x $(lscpu | sed -n 's/^Model name: *//p'), build cache $(du -sh "$(go env GOCACHE)" | cut -f1), setup-go cache hit: ${SETUP_GO_HIT:-not used}" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "- $CASE at $(git rev-parse --short HEAD): $(nproc) vCPU, $(lscpu | sed -n 's/^Model name: *//p'), setup-go cache hit: ${SETUP_GO_HIT:-not used}, build cache hit: ${RESTORE_HIT:-not used}, matched key: ${MATCHED_KEY:-none}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  cold:
-    name: cold
-    runs-on: ubuntu-latest
-    cache-mode: write
-    env:
-      CASE: cold
-      GOCACHE: /home/runner/.cache/release-benchmark-go-build
-    outputs: *outputs
-    steps: *steps
-
-  warm:
-    name: warm
-    needs: cold
+  baseline:
+    name: baseline
     runs-on: ubuntu-latest
     cache-mode: read
     env:
-      CASE: warm
+      CASE: baseline
+      SHA: ${{ inputs.target }}
+    outputs: *outputs
+    steps: *steps
+
+  reuse:
+    name: reuse
+    needs: seed
+    runs-on: ubuntu-latest
+    cache-mode: read
+    env:
+      CASE: reuse
+      SHA: ${{ inputs.target }}
       GOCACHE: /home/runner/.cache/release-benchmark-go-build
     outputs: *outputs
     steps: *steps
 
   report:
     name: Report times
-    needs: [baseline, cold, warm]
+    needs: [seed, baseline, reuse]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -144,19 +151,29 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          COMPILE: ${{ needs.baseline.outputs.compile }} | ${{ needs.cold.outputs.compile }} | ${{ needs.warm.outputs.compile }}
+          SEED_COMPILE: ${{ needs.seed.outputs.compile }}
+          BASELINE_COMPILE: ${{ needs.baseline.outputs.compile }}
+          REUSE_COMPILE: ${{ needs.reuse.outputs.compile }}
         run: |
-          # shellcheck disable=SC2016 # jq expands these variables, not the shell
+          times=$(mktemp)
+          # shellcheck disable=SC2016 # the jq program uses its own variables
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
+            .jobs[] | select(.name == "seed" or .name == "baseline" or .name == "reuse") as $j
+            | ($j.steps[] | select(.started_at and .completed_at)
+                | [$j.name, .name, ((.completed_at | fromdate) - (.started_at | fromdate))]),
+              [$j.name, "Total job", (($j.completed_at | fromdate) - ($j.started_at | fromdate))]
+            | @tsv' > "$times"
           {
-            echo '| Seconds | baseline | cold | warm |'
+            echo '| Seconds | seed | baseline | reuse |'
             echo '| --- | ---: | ---: | ---: |'
-            echo "| **Compile (part of Build snapshot)** | $COMPILE |"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
-              def secs: (.completed_at | fromdate) - (.started_at | fromdate);
-              (.jobs | map({key: .name, value: .}) | from_entries) as $j
-              | [$j.baseline, $j.cold, $j.warm] as $cases
-              | ($j.cold.steps[].name as $n
-                  | [$n, ($cases[] | [.steps[] | select(.name == $n and .conclusion != "skipped") | secs][0] // "-")]),
-                ["**Total job**", ($cases[] | secs)]
-              | "| " + (map(tostring) | join(" | ")) + " |"'
+            echo "| Compile (from the snapshot log) | $SEED_COMPILE | $BASELINE_COMPILE | $REUSE_COMPILE |"
+            awk -F'\t' '
+              !($2 in seen) { seen[$2] = 1; order[++n] = $2 }
+              { t[$2, $1] = $3 }
+              END {
+                for (i = 1; i <= n; i++) {
+                  s = order[i]
+                  printf "| %s | %s | %s | %s |\n", s, t[s, "seed"], t[s, "baseline"], t[s, "reuse"]
+                }
+              }' "$times"
           } >> "$GITHUB_STEP_SUMMARY"

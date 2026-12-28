@@ -757,6 +757,7 @@
   "vendor_not_found": "fournisseur %s introuvable",
   "vendors_no_ai_vendors_configured_read_models": "aucun fournisseur d'IA configuré pour lire les modèles",
   "vendors_all_failed_list_models": "tous les fournisseurs d'IA n'ont pas pu lister les modèles",
+  "vertexai_claude_remote_attachment": "Claude sur Vertex AI n'accepte pas les URL d'images ou de PDF. Téléchargez le fichier et joignez la copie locale.",
   "vertexai_client_not_initialized": "client VertexAI non initialise",
   "vertexai_error_api_status": "l'API a retourné le statut %d: %s",
   "vertexai_error_create_request": "échec de la création de la requête: %w",

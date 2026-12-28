@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -29,16 +28,6 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 				err = registry.YouTube.FetchAndSavePlaylist(playlistId, currentFlags.Output)
 				handled = true
 			} else {
-				if currentFlags.Output != "" {
-					if _, statErr := os.Lstat(currentFlags.Output); statErr == nil {
-						err = fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), currentFlags.Output)
-						return
-					} else if !errors.Is(statErr, os.ErrNotExist) {
-						err = statErr
-						return
-					}
-				}
-
 				var videos []*youtube.VideoMeta
 				if videos, err = registry.YouTube.FetchPlaylistVideos(playlistId); err != nil {
 					err = fmt.Errorf(i18n.T("error_fetching_playlist_videos"), err)

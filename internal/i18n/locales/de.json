@@ -757,6 +757,7 @@
   "vendor_not_found": "Anbieter %s nicht gefunden",
   "vendors_no_ai_vendors_configured_read_models": "Keine KI-Anbieter zum Lesen von Modellen konfiguriert",
   "vendors_all_failed_list_models": "Alle KI-Anbieter konnten keine Modelle auflisten",
+  "vertexai_claude_remote_attachment": "Claude auf Vertex AI akzeptiert keine Bild- oder PDF-URLs. Laden Sie die Datei herunter und hängen Sie die lokale Kopie an.",
   "vertexai_client_not_initialized": "VertexAI-Client nicht initialisiert",
   "vertexai_error_api_status": "API hat Status %d zurückgegeben: %s",
   "vertexai_error_create_request": "Anfrage konnte nicht erstellt werden: %w",

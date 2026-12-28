@@ -306,6 +306,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.aimlapi.com/v1",
 		ImplementsResponses: false,
 	},
+	"Ainestra Cloud": {
+		Name:                "Ainestra Cloud",
+		BaseURL:             "https://api.ainestracloud.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"airub": {
 		Name:                "airub",
 		BaseURL:             "https://api.airub.ru/v1",
@@ -446,6 +452,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.empiriolabs.ai/v1",
 		ImplementsResponses: false,
 	},
+	"DropRouter": {
+		Name:                "DropRouter",
+		BaseURL:             "https://droprouter.com/v1",
+		ImplementsResponses: false,
+	},
 	"Flatkey": {
 		Name:                "Flatkey",
 		BaseURL:             "https://router.flatkey.ai/v1",
@@ -477,6 +488,12 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Guts Verse",
 		BaseURL:             "https://api.gutsverse.com/v1",
 		ImplementsResponses: false,
+	},
+	"HaryAI": {
+		Name:                "HaryAI",
+		BaseURL:             "https://api.haryai.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"Hopscotch": {
 		Name:                "Hopscotch",
@@ -768,10 +785,21 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.venice.ai/api/v1",
 		ImplementsResponses: false,
 	},
+	"Voight": {
+		Name:                "Voight",
+		BaseURL:             "https://gateway.voight.xyz/v1",
+		ImplementsResponses: false,
+	},
 	"Vuto": {
 		Name:                "Vuto",
 		BaseURL:             "https://vuto.ai/v2",
 		ImplementsResponses: false,
+	},
+	"Wafer": {
+		Name:                "Wafer",
+		BaseURL:             "https://pass.wafer.ai/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"WebWright": {
 		Name:                "WebWright",

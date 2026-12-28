@@ -144,6 +144,7 @@ func hangingClient(t *testing.T) *Client {
 }
 
 func TestSendStreamHonorsContextCancellation(t *testing.T) {
+	t.Parallel()
 	client := hangingClient(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
@@ -163,6 +164,7 @@ func TestSendStreamHonorsContextCancellation(t *testing.T) {
 }
 
 func TestListModelsHonorsContextCancellation(t *testing.T) {
+	t.Parallel()
 	client := hangingClient(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
@@ -178,5 +180,55 @@ func TestListModelsHonorsContextCancellation(t *testing.T) {
 		require.ErrorIs(t, err, context.Canceled)
 	case <-time.After(3 * time.Second):
 		t.Fatal("ListModels ignored the cancelled context")
+	}
+}
+
+// LM Studio can answer with status 200 and then report a failure as an event in the stream.
+func TestSendStreamReturnsErrorEvent(t *testing.T) {
+	t.Parallel()
+
+	const failure = "event: error\n" +
+		`data: {"error":{"message":"Input does not fit in context length."}}` + "\n\n"
+
+	for name, tc := range map[string]struct {
+		body    string
+		content string
+	}{
+		"before any content": {body: failure},
+		"after some content": {
+			body:    `data: {"error":null,"choices":[{"delta":{"content":"Hel"}}]}` + "\n\n" + failure,
+			content: "Hel",
+		},
+		"error as a string":   {body: `data: {"error":"Input does not fit in context length."}` + "\n\n"},
+		"no space after data": {body: `data:{"error":{"message":"Input does not fit in context length."}}` + "\n\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+
+			client := NewClient()
+			client.ApiUrl.Value = server.URL
+			client.HttpClient = server.Client()
+
+			ch := make(chan domain.StreamUpdate, 1)
+			err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}, &domain.ChatOptions{Model: "m"}, ch)
+			require.EqualError(t, err, "Input does not fit in context length.")
+
+			// The default case stops the test from blocking if the channel stays open.
+			var content string
+			for open := true; open; {
+				select {
+				case update, ok := <-ch:
+					content += update.Content
+					open = ok
+				default:
+					t.Fatal("channel was not closed")
+				}
+			}
+			require.Equal(t, tc.content, content)
+		})
 	}
 }

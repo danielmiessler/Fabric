@@ -105,7 +105,7 @@ func (o *PatternsEntity) applyVariables(
 	// expand variables in the user input.
 	withSentinel := strings.ReplaceAll(pattern.Pattern, "{{input}}", template.InputSentinel)
 
-	// Pass input so that an extension call can use {{input}} in its
+	// Pass input so that plugins and extensions can use {{input}} in their
 	// value parameter.
 	apply := template.ApplyTemplate
 	if o.NoSystemPlugins {

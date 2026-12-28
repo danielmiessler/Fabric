@@ -83,6 +83,18 @@ Below are the **new features and capabilities** we've added (newest first):
 
 ### Recent Major Features
 
+- [v1.4.668](https://github.com/danielmiessler/fabric/releases/tag/v1.4.668) (Dec 26, 2026) — **Many More AI Providers**: Since April, the README's provider list has grown by 71 providers, including Claude Code through the local CLI ([v1.4.481](https://github.com/danielmiessler/fabric/releases/tag/v1.4.481)), llama.cpp ([v1.4.496](https://github.com/danielmiessler/fabric/releases/tag/v1.4.496)), local Apple Foundation Models ([v1.4.497](https://github.com/danielmiessler/fabric/releases/tag/v1.4.497)), OpenCode Zen and Go ([v1.4.504](https://github.com/danielmiessler/fabric/releases/tag/v1.4.504)), OVHcloud, DropRouter, Ainestra Cloud, Voight, and dozens of OpenAI-compatible providers and routers contributed by the community. See [Supported AI Providers](#supported-ai-providers).
+- [v1.4.651](https://github.com/danielmiessler/fabric/releases/tag/v1.4.651) (Dec 26, 2026) — **Smarter `--thinking=off`**: Fabric now discovers how each model turns reasoning off, using the OpenRouter model list and the public OpenAI model pages, instead of relying on a list of model names, so new models work without a Fabric release.
+- [v1.4.633](https://github.com/danielmiessler/fabric/releases/tag/v1.4.633) (Dec 24, 2026) — **Exa and Olostep Web Search**: Adds `--exa_search` and `--olostep_search`. Fabric now ships 12 standalone web search flags, including Serply, Firecrawl, Keenable (no API key required), Sofya, SearchApi, Parallel, SpecStream, Context.dev, TinyFish, and Perplexity, all documented in one [Optional web search](#optional-web-search) reference.
+- [v1.4.610](https://github.com/danielmiessler/fabric/releases/tag/v1.4.610) (Dec 16, 2026) — **Tapline and TranscriptFetch for YouTube**: Adds opt-in hosted sources for YouTube transcripts, comments, metadata, and playlists, with TranscriptFetch added as a second transcript source in [v1.4.644](https://github.com/danielmiessler/fabric/releases/tag/v1.4.644).
+- [v1.4.517](https://github.com/danielmiessler/fabric/releases/tag/v1.4.517) (Oct 9, 2026) — **Arabic and Turkish Localization**: Adds Arabic localization with Bahrain and Saudi regional variants, following Turkish in [v1.4.475](https://github.com/danielmiessler/fabric/releases/tag/v1.4.475).
+- [v1.4.514](https://github.com/danielmiessler/fabric/releases/tag/v1.4.514) (Oct 5, 2026) — **Prompt Export**: Adds `--print-prompt`, which renders the composed chat messages and exits without calling a model.
+- [v1.4.508](https://github.com/danielmiessler/fabric/releases/tag/v1.4.508) (Oct 3, 2026) — **Configurable CORS**: Adds configurable CORS support to the REST and Ollama servers, with origins set through flags or environment variables.
+- [v1.4.487](https://github.com/danielmiessler/fabric/releases/tag/v1.4.487) (Sep 28, 2026) — **Code Block Extraction**: Adds `--extract` and `--extract-last` to output only the first or last fenced code block of a response.
+- [v1.4.484](https://github.com/danielmiessler/fabric/releases/tag/v1.4.484) (Sep 26, 2026) — **Workflows**: Adds `--workflow` for sequential pattern composition, chaining multiple patterns from a YAML or JSON file and piping each step's output into the next.
+- [v1.4.469](https://github.com/danielmiessler/fabric/releases/tag/v1.4.469) (Aug 3, 2026) — **Web App PDF Handling**: Replaces the PDF.js pipeline with a pdf-inspector WASM worker, and sends one chat request for all attached files instead of one per file.
+- [v1.4.460](https://github.com/danielmiessler/fabric/releases/tag/v1.4.460) (Jul 24, 2026) — **Claude Opus 5**: Adds Claude Opus 5 support and refreshes dependencies, following Claude Opus 4.8 in [v1.4.453](https://github.com/danielmiessler/fabric/releases/tag/v1.4.453), Claude Fable 5 in [v1.4.455](https://github.com/danielmiessler/fabric/releases/tag/v1.4.455), and Claude Sonnet 5 in [v1.4.457](https://github.com/danielmiessler/fabric/releases/tag/v1.4.457).
+- [v1.4.450](https://github.com/danielmiessler/fabric/releases/tag/v1.4.450) (Apr 23, 2026) — **GrokAI Search Grounding**: Adds search grounding for GrokAI through the xAI Responses API, returning grounded results with real source URLs.
 - [v1.4.447](https://github.com/danielmiessler/fabric/releases/tag/v1.4.447) (April 16, 2026) — **Claude Opus 4.7**: Updates the Anthropic SDK to v1.37.0 and adds the new [Claude Opus 4.7](https://www.anthropic.com/news/claude-opus-4-7) to the available models, including 1M-token context window support.
 - [v1.4.437](https://github.com/danielmiessler/fabric/releases/tag/v1.4.437) (March 16, 2026) — **OpenAI Codex PLugin**: Fabric now supports using OpenAI Codex (with your OpenAI subscription) as a backend!
 - [v1.4.417](https://github.com/danielmiessler/fabric/releases/tag/v1.4.417) (Feb 21, 2026) — **Azure AI Gateway Plugin**: Added Azure AI Gateway plugin supporting multiple backends (AWS Bedrock, Azure OpenAI, Google Vertex AI) through a unified Azure APIM Gateway with shared subscription key authentication.
@@ -148,7 +160,7 @@ Keep in mind that many of these were recorded when Fabric was Python-based, so r
     - [Add aliases for all patterns](#add-aliases-for-all-patterns)
       - [Save your files in markdown using aliases](#save-your-files-in-markdown-using-aliases)
     - [Migration](#migration)
-    - [Upgrading](#upgrading)
+    - [Upgrading/Replacing](#upgradingreplacing)
     - [Shell Completions](#shell-completions)
       - [Quick install (no clone required)](#quick-install-no-clone-required)
       - [Zsh Completion](#zsh-completion)
@@ -156,7 +168,9 @@ Keep in mind that many of these were recorded when Fabric was Python-based, so r
       - [Fish Completion](#fish-completion)
   - [Usage](#usage)
     - [Debug Levels](#debug-levels)
+    - [Optional web search](#optional-web-search)
     - [Dry Run Mode](#dry-run-mode)
+    - [Prompt Export](#prompt-export)
     - [Extensions](#extensions)
   - [REST API Server](#rest-api-server)
     - [Ollama Compatibility Mode](#ollama-compatibility-mode)
@@ -365,6 +379,7 @@ Fabric supports a wide range of AI providers:
 - Abacus
 - AIGROW
 - AIML
+- Ainestra Cloud
 - airub
 - AIStupidLevel
 - Anubis Router
@@ -386,6 +401,7 @@ Fabric supports a wide range of AI providers:
 - DemonRoute
 - DigitalOcean
 - Dory2-Metal
+- DropRouter
 - Eden AI
 - Flatkey
 - Fluence
@@ -394,6 +410,7 @@ Fabric supports a wide range of AI providers:
 - GrokAI
 - Groq
 - Guts Verse
+- HaryAI
 - Hopscotch
 - Hostinger Router
 - Impact Relay
@@ -440,7 +457,9 @@ Fabric supports a wide range of AI providers:
 - MartLLM
 - UncensoredLabs
 - Venice AI
+- Voight
 - Vuto
+- Wafer
 - Wiro
 - WorldRouter
 - Xindu (Responses API, select a model available to your key group)
@@ -448,8 +467,6 @@ Fabric supports a wide range of AI providers:
 - Z AI
 
 Run `fabric --setup` to configure your preferred provider(s), or use `fabric --listvendors` to see all available vendors.
-
-For Anubis Router, create an API key at <https://anubisrouter.com/console/keys>, set `ANUBIS_ROUTER_API_KEY`, and select Anubis Router in `fabric --setup`. The base URL is `https://api.anubisrouter.com/v1`, and model names use the `provider/model` format (for example, `anthropic/claude-sonnet-5.5`).
 
 ### Per-Pattern Model Mapping
 
@@ -878,7 +895,7 @@ fabric --keenable_search "golang generics tutorial" -p summarize
 ```
 
 | Flag | Provider | Key | Environment variable | Notes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `--serply_search` | [Serply](https://serply.io/docs) | Required | `SERPLY_API_KEY` | Google results: titles, URLs and snippets |
 | `--firecrawl_search` | [Firecrawl](https://docs.firecrawl.dev/features/search?utm_source=fabric&utm_medium=integration) | Required | `FIRECRAWL_API_KEY` | Full pages as Markdown. [Get a key](https://www.firecrawl.dev/signin?utm_source=fabric&utm_medium=integration) |
 | `--parallel_search` | [Parallel](https://docs.parallel.ai/integrations/mcp/quickstart) | Optional | `PARALLEL_API_KEY` | Source URLs and excerpts. Anonymous use needs no key. A key bills your Parallel account |
@@ -1265,6 +1282,6 @@ Made with [contrib.rocks](https://contrib.rocks).
 
 <img src="https://img.shields.io/badge/Sponsor-❤️-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white" alt="Sponsor">
 
-**I spend hundreds of hours a year on open source. If you'd like to help support this project, you can [sponsor me here](https://github.com/sponsors/danielmiessler). 🙏🏼**
+**If you find Fabric useful, please consider supporting its creator, [Daniel Miessler](https://github.com/sponsors/danielmiessler), and its lead maintainer, [Kayvan Sylvan](https://github.com/sponsors/ksylvan), through GitHub Sponsors. 🙏🏼**
 
 </div>

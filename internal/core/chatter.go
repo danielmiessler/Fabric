@@ -234,13 +234,17 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		if parseErr != nil {
 			// The error can contain a path or an operation from the model.
 			fmt.Printf("%s\n", domain.SanitizeTerminalOutput(fmt.Sprintf(i18n.T("chatter_warning_parse_file_changes_failed"), parseErr)))
+			// Keep the full reply, so that the changes that were not applied are not lost.
+			summary = message
 		} else if len(fileChanges) > 0 {
 			projectRoot, err := os.Getwd()
 			if err != nil {
 				fmt.Printf("%s\n", fmt.Sprintf(i18n.T("chatter_warning_get_current_directory_failed"), err))
+				summary = message
 			} else {
 				if applyErr := domain.ApplyFileChanges(projectRoot, fileChanges); applyErr != nil {
 					fmt.Printf("%s\n", fmt.Sprintf(i18n.T("chatter_warning_apply_file_changes_failed"), applyErr))
+					summary = message
 				} else {
 					fmt.Println(i18n.T("chatter_info_file_changes_applied_successfully"))
 					fmt.Printf("%s\n\n", i18n.T("chatter_help_review_changes_with_git_diff"))
@@ -345,7 +349,6 @@ func (o *Chatter) BuildSession(
 		if systemMessage != "" {
 			session.Append(&chat.ChatCompletionMessage{Role: chat.ChatMessageRoleSystem, Content: systemMessage})
 		}
-		session.Append(msg)
 	} else {
 		// Raw mode, a pattern that contains the input, or no input:
 		// send all of the text in one user message.
@@ -353,17 +356,17 @@ func (o *Chatter) BuildSession(
 		if !inputUsed {
 			text = joinPromptSections(systemMessage, msg.Content)
 		}
-		merged := &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text}
-		if len(msg.MultiContent) > 0 {
-			// Attachments: the text goes first, then the parts from the request.
-			merged.Content = ""
-			if text != "" {
-				merged.MultiContent = []chat.ChatMessagePart{{Type: chat.ChatMessagePartTypeText, Text: text}}
-			}
-			merged.MultiContent = append(merged.MultiContent, msg.MultiContent...)
-		}
-		session.Append(merged)
+		msg = &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text, MultiContent: msg.MultiContent}
 	}
+	if len(msg.MultiContent) > 0 && msg.Content != "" {
+		// Attachments: a message cannot have Content and parts, so the text becomes the first part.
+		withText := *msg
+		withText.MultiContent = append(
+			[]chat.ChatMessagePart{{Type: chat.ChatMessagePartTypeText, Text: msg.Content}}, msg.MultiContent...)
+		withText.Content = ""
+		msg = &withText
+	}
+	session.Append(msg)
 
 	if session.IsEmpty() {
 		session = nil

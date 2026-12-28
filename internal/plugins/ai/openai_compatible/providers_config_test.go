@@ -36,6 +36,16 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Ainestra Cloud",
+			provider: "Ainestra Cloud",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - HaryAI",
+			provider: "HaryAI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Mistral",
 			provider: "Mistral",
 			exists:   true,
@@ -186,8 +196,18 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Voight",
+			provider: "Voight",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Vuto",
 			provider: "Vuto",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - Wafer",
+			provider: "Wafer",
 			exists:   true,
 		},
 		{
@@ -293,6 +313,11 @@ func TestCreateClient(t *testing.T) {
 		{
 			name:     "Existing provider - EmpirioLabs AI",
 			provider: "EmpirioLabs AI",
+			exists:   true,
+		},
+		{
+			name:     "Existing provider - DropRouter",
+			provider: "DropRouter",
 			exists:   true,
 		},
 		{
@@ -521,10 +546,13 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		name, baseURL string
 		responses     bool
 	}{
+		{"Ainestra Cloud", "https://api.ainestracloud.com/v1", false},
 		{"Anubis Router", "https://api.anubisrouter.com/v1", false},
 		{"Flatkey", "https://router.flatkey.ai/v1", false},
+		{"HaryAI", "https://api.haryai.com/v1", false},
 		{"Kitool", "https://kitool.ai/v1", false},
 		{"Scenepond", "https://open.scenepond.ai/v1", false},
+		{"Wafer", "https://pass.wafer.ai/v1", false},
 		{"Xindu", "https://xindu.xyz/v1", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

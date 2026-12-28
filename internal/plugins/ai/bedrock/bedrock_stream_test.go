@@ -123,6 +123,7 @@ func hangingServer(t *testing.T) *httptest.Server {
 
 // Cancelling the caller's context must stop SendStream instead of letting the request run on.
 func TestSendStream_HonorsContextCancellation(t *testing.T) {
+	t.Parallel()
 	server := hangingServer(t)
 	client := NewClient()
 	client.runtimeClient = bedrockruntime.New(bedrockruntime.Options{
@@ -151,6 +152,7 @@ func TestSendStream_HonorsContextCancellation(t *testing.T) {
 
 // Cancelling the caller's context must stop ListModels as well.
 func TestListModels_HonorsContextCancellation(t *testing.T) {
+	t.Parallel()
 	server := hangingServer(t)
 	client := NewClient()
 	client.controlPlaneClient = bedrock.New(bedrock.Options{

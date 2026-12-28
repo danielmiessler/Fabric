@@ -75,6 +75,7 @@ type Flags struct {
 	ParallelSearch                  string               `long:"parallel_search" description:"Search the web using Parallel (anonymous by default) and return source excerpts"`
 	FirecrawlSearch                 string               `long:"firecrawl_search" description:"Search the web using Firecrawl and send the top pages to chat as Markdown"`
 	SearchApiSearch                 string               `long:"searchapi_search" description:"Search Google using SearchApi and send the results to chat"`
+	SerpApiSearch                   string               `long:"serpapi_search" description:"Search the web using SerpApi and return titles, links and snippets"`
 	SofyaSearch                     string               `long:"sofya_search" description:"Search the web using Sofya and send the top pages to chat as Markdown"`
 	SpecStreamSearch                string               `long:"specstream_search" description:"Search the web using SpecStream and send the top results with page passages to chat"`
 	ContextDevSearch                string               `long:"contextdev_search" description:"Search the web using Context.dev and return relevant passages"`
@@ -528,7 +529,7 @@ func (o *Flags) IsChatRequest() (ret bool) {
 
 // isSearchOnly reports whether the run only prints the results of a search tool.
 func (o *Flags) isSearchOnly() bool {
-	return !o.IsChatRequest() && strings.TrimSpace(o.SerplySearch+o.FirecrawlSearch+o.ParallelSearch+o.SearchApiSearch+
+	return !o.IsChatRequest() && strings.TrimSpace(o.SerplySearch+o.FirecrawlSearch+o.ParallelSearch+o.SearchApiSearch+o.SerpApiSearch+
 		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch+o.TinyFishSearch+o.PerplexitySearch+o.ExaSearch+o.OlostepSearch) != ""
 }
 

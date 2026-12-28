@@ -119,6 +119,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 		{currentFlags.FirecrawlSearch, registry.Firecrawl},
 		{currentFlags.ParallelSearch, registry.Parallel},
 		{currentFlags.SearchApiSearch, registry.SearchApi},
+		{currentFlags.SerpApiSearch, registry.SerpApi},
 		{currentFlags.SofyaSearch, registry.Sofya},
 		{currentFlags.SpecStreamSearch, registry.SpecStream},
 		{currentFlags.ContextDevSearch, registry.ContextDev},

@@ -540,6 +540,8 @@
   "searchapi_setup_description": "SearchApi - per cercare su Google e inviare i risultati alla chat (ottieni una chiave su https://www.searchapi.io)",
   "seed_for_lmm_generation": "Seed da utilizzare per la generazione LMM",
   "send_desktop_notification": "Invia notifica desktop quando il comando è completato",
+  "serpapi_search_help": "Cerca sul web con SerpApi e restituisci titoli, link ed estratti",
+  "serpapi_setup_description": "Ricerca web con SerpApi (ottieni una chiave su https://serpapi.com/manage-api-key)",
   "serply_search_help": "Cerca su Google usando Serply e invia i risultati alla chat",
   "serply_setup_description": "Serply - per cercare su Google e inviare i risultati alla chat",
   "serve_fabric_api_ollama_endpoints": "Servi l'API REST di Fabric con endpoint ollama",

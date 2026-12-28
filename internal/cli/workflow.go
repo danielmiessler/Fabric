@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -136,14 +137,7 @@ func runWorkflow(
 		// Progress goes to stderr so stdout holds only the result.
 		fmt.Fprintf(os.Stderr, "%s running...\n", label)
 
-		model := flags.Model
-		if step.Model != "" {
-			model = step.Model
-		}
-		vendor := flags.Vendor
-		if step.Vendor != "" {
-			vendor = step.Vendor
-		}
+		model, vendor := resolveStepModel(step, flags)
 
 		// Only the last step streams. Earlier steps return their output whole.
 		stream := flags.Stream && isLast
@@ -276,6 +270,22 @@ func resolveStepInputWithOverride(step WorkflowStep, carriedInput string) (chose
 		return override, true
 	}
 	return carriedInput, false
+}
+
+// resolveStepModel returns the model and vendor for one step. The step fields
+// come first, then -m and -V. A step without a model or a vendor also uses
+// FABRIC_MODEL_<PATTERN> when -m is not set. A vendor in that value replaces -V.
+func resolveStepModel(step WorkflowStep, flags *Flags) (model string, vendor string) {
+	stepFlags := &Flags{
+		Pattern: step.Pattern,
+		Model:   cmp.Or(step.Model, flags.Model),
+		Vendor:  cmp.Or(step.Vendor, flags.Vendor),
+	}
+	// The variable can name a model from a different vendor.
+	if step.Vendor == "" {
+		applyPatternModel(stepFlags)
+	}
+	return stepFlags.Model, stepFlags.Vendor
 }
 
 func mergeVars(base, override map[string]string) map[string]string {

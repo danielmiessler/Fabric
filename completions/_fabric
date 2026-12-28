@@ -118,6 +118,7 @@ _fabric() {
     '(--firecrawl_search)--firecrawl_search[Search the web using Firecrawl]:query:' \
     '(--parallel_search)--parallel_search[Search the web using Parallel]:query:' \
     '(--searchapi_search)--searchapi_search[Search Google using SearchApi]:query:' \
+    '(--serpapi_search)--serpapi_search[Search the web using SerpApi]:query:' \
     '(--sofya_search)--sofya_search[Search the web using Sofya]:query:' \
     '(--specstream_search)--specstream_search[Search the web using SpecStream]:query:' \
     '(--contextdev_search)--contextdev_search[Search the web using Context.dev]:query:' \

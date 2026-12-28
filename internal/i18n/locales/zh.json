@@ -540,6 +540,8 @@
   "searchapi_setup_description": "SearchApi - 搜索 Google 并将结果发送到聊天（在 https://www.searchapi.io 获取密钥）",
   "seed_for_lmm_generation": "用于 LMM 生成的种子",
   "send_desktop_notification": "命令完成时发送桌面通知",
+  "serpapi_search_help": "使用 SerpApi 搜索网页并返回标题、链接和摘要",
+  "serpapi_setup_description": "SerpApi 网页搜索（在 https://serpapi.com/manage-api-key 获取密钥）",
   "serply_search_help": "使用 Serply 搜索 Google 并将结果发送到聊天",
   "serply_setup_description": "Serply - 搜索 Google 并将结果发送到聊天",
   "serve_fabric_api_ollama_endpoints": "提供带有 ollama 端点的 Fabric REST API 服务",

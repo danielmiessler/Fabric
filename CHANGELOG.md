@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.4.680 (2026-12-28)
+
+### PR [#2514](https://github.com/danielmiessler/Fabric/pull/2514) by [shivanshjain456](https://github.com/shivanshjain456) and [ksylvan](https://github.com/ksylvan): fix(openai,codex): report Responses API error stream events
+
+- Fix(openai,codex): report Responses API error stream events
+- Return the provider error when a Responses API stream emits a flat `error` event (type `"error"` with top-level `code` and `message`), and stop reading trailing deltas in `openai.sendStreamResponses`, `codex.Send`, and `codex.SendStream`.
+
+## v1.4.679 (2026-12-28)
+
+### PR [#2513](https://github.com/danielmiessler/Fabric/pull/2513) by [ilyazub](https://github.com/ilyazub): feat: add SerpApi web search (--serpapi_search)
+
+- Added `--serpapi_search` (SerpApi, `SERPAPI_API_KEY`, optional `SERPAPI_ENGINE`) using `searchutil.NewHTTPClient`, `searchutil.Do`, and `searchutil.Section`.
+
+## v1.4.678 (2026-12-28)
+
+### PR [#2512](https://github.com/danielmiessler/Fabric/pull/2512) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+
+- Fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+- Use the model from `FABRIC_MODEL_<PATTERN>` for a `--workflow` step that sets no model or vendor. Before, the step ran with the default model.
+
 ## v1.4.677 (2026-12-28)
 
 ### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot) and [ksylvan](https://github.com/ksylvan): feat(youtube): add Suprsonic as an opt-in transcript source

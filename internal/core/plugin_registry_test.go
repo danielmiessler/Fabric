@@ -431,6 +431,7 @@ func TestConfigureReadsSearchAPIKey(t *testing.T) {
 	}{
 		{"TINYFISH_API_KEY", func(r *PluginRegistry) plugins.Plugin { return r.TinyFish }},
 		{"PERPLEXITY_SEARCH_API_KEY", func(r *PluginRegistry) plugins.Plugin { return r.Perplexity }},
+		{"SERPAPI_API_KEY", func(r *PluginRegistry) plugins.Plugin { return r.SerpApi }},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			t.Setenv(tc.key, "")
@@ -485,6 +486,29 @@ func TestInteractivePerplexitySearchSetup(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "search-key", reloaded.Perplexity.ApiKey.Value)
 	require.Equal(t, "chat-key", os.Getenv("PERPLEXITY_API_KEY"))
+}
+
+func TestInteractiveSerpApiSetup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SERPAPI_API_KEY", "")
+	db := fsdb.NewDb(t.TempDir())
+	registry, err := NewPluginRegistry(db)
+	require.NoError(t, err)
+
+	setSetupInput(t, "\n")
+	var setupErr error
+	menu := captureStdout(t, func() { setupErr = registry.runInteractiveSetup() })
+	require.NoError(t, setupErr)
+	label := regexp.QuoteMeta(registry.SerpApi.GetSetupDescription())
+	choice := regexp.MustCompile(`\[(\d+)\]\s+` + label).FindSubmatch(menu)
+	require.Len(t, choice, 2)
+	setSetupInput(t, string(choice[1])+"\nserp-key\n\n")
+	require.NoError(t, registry.runInteractiveSetup())
+	require.NoError(t, os.Unsetenv("SERPAPI_API_KEY"))
+	require.NoError(t, db.LoadEnvFile())
+	reloaded, err := NewPluginRegistry(db)
+	require.NoError(t, err)
+	require.Equal(t, "serp-key", reloaded.SerpApi.ApiKey.Value)
 }
 
 func TestInteractiveSuprsonicSetup(t *testing.T) {

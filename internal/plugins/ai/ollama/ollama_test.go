@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -192,6 +193,50 @@ func TestSendStreamHonorsContextCancellation(t *testing.T) {
 	}
 
 	require.ErrorIs(t, <-errCh, context.Canceled)
+}
+
+func TestSendStreamRequiresDone(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		done bool
+	}{
+		{"premature EOF", false},
+		{"complete", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				enc := json.NewEncoder(w)
+				_ = enc.Encode(ollamaChatResponse{Message: ollamaMessage{Content: "hello"}})
+				if tc.done {
+					_ = enc.Encode(ollamaChatResponse{Done: true, PromptEvalCount: 3, EvalCount: 1})
+				}
+			}))
+			t.Cleanup(server.Close)
+			baseURL, err := url.Parse(server.URL)
+			require.NoError(t, err)
+			client := &Client{apiUrl: baseURL, httpClient: server.Client()}
+			updates := make(chan domain.StreamUpdate, 3)
+			msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+			err = client.SendStream(context.Background(), msgs, &domain.ChatOptions{Model: "test"}, updates)
+
+			var content string
+			var usage *domain.UsageMetadata
+			for update := range updates {
+				content += update.Content
+				if update.Usage != nil {
+					usage = update.Usage
+				}
+			}
+			require.Equal(t, "hello", content)
+			if tc.done {
+				require.NoError(t, err)
+				require.Equal(t, &domain.UsageMetadata{InputTokens: 3, OutputTokens: 1, TotalTokens: 4}, usage)
+			} else {
+				require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+				require.Nil(t, usage)
+			}
+		})
+	}
 }
 
 func TestSendStreamClosesChannelOnChatError(t *testing.T) {

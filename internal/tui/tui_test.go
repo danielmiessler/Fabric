@@ -305,7 +305,7 @@ func TestRunStreamsOutput(t *testing.T) {
 
 	want := Request{ModelOption: cfg.Model, Pattern: "summarize", Input: "some text"}
 	if got != want {
-		t.Errorf("request = %+v, want %+v", got, want)
+		t.Errorf("request = %#v, want %#v", got, want)
 	}
 	if m.text != "Hello world\nline    2" {
 		t.Errorf("output = %q", m.text)
@@ -621,5 +621,128 @@ func TestMultiLineNoticeKeepsStatusOneLine(t *testing.T) {
 	m := New(cfg)
 	if m.status != "models failed" || !strings.Contains(m.text, "second line") {
 		t.Errorf("status = %q, output = %q", m.status, m.text)
+	}
+}
+
+// TG13: esc and q do nothing when no run is active. q does not quit.
+func TestEscAndQWithoutRun(t *testing.T) {
+	m := New(testConfig(nil))
+	status := m.status
+	m, cmd := update(t, m, key("esc"))
+	if cmd != nil || m.running || m.status != status {
+		t.Errorf("esc: cmd=%v running=%v status=%q", cmd, m.running, m.status)
+	}
+	_, cmd = update(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
+	if cmd != nil {
+		t.Errorf("q returned a command %T", cmd())
+	}
+}
+
+// TG13: while a run is active, the help line shows the run keys.
+func TestHelpShowsRunKeys(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+	m := New(testConfig(func(ctx context.Context, _ Request, _ chan<- domain.StreamUpdate) error {
+		<-release
+		return ctx.Err()
+	}))
+	m.input.SetValue("text")
+	m, _ = update(t, m, key("ctrl+s"))
+	if !strings.Contains(m.help(), i18n.T("tui_help_running")) {
+		t.Errorf("help during a run = %q, want the run keys", m.help())
+	}
+}
+
+// TG13: a resize keeps the output at its end when it was there.
+func TestResizeKeepsOutputAtEnd(t *testing.T) {
+	m := New(testConfig(nil))
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 40, Height: 12})
+	m.appendOutput(strings.Repeat("line\n", 50))
+	m, _ = update(t, m, key("end"))
+	for _, h := range []int{8, 16} {
+		m, _ = update(t, m, tea.WindowSizeMsg{Width: 40, Height: h})
+		if !m.output.AtBottom() {
+			t.Errorf("height %d: output is not at its end", h)
+		}
+	}
+}
+
+// TG13: a start model that is not in the list is kept, and the cursor stays on the first item.
+func TestStartModelNotInList(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Model = ModelOption{Vendor: "Nope", Model: "unknown"}
+	m := New(cfg)
+	if m.model != cfg.Model {
+		t.Errorf("model = %v, want the start model", m.model)
+	}
+	if got := m.models.Index(); got != 0 {
+		t.Errorf("cursor on %d, want 0", got)
+	}
+}
+
+// TG13: an escape sequence cut off at the end of a reply keeps its ESC out of the screen.
+func TestIncompleteEscapeAtEnd(t *testing.T) {
+	cfg := testConfig(func(_ context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
+		updates <- content("first\x1b[3")
+		return nil
+	})
+	m := New(cfg)
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+	if strings.Contains(m.text, "\x1b") || !strings.HasPrefix(m.text, "first") {
+		t.Errorf("output = %q, want no ESC and the text before it", m.text)
+	}
+}
+
+// TG17: a second run replaces the output of the first.
+func TestSecondRunReplacesOutput(t *testing.T) {
+	replies := []string{"first reply", "second reply"}
+	runs := 0
+	m := New(testConfig(func(_ context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
+		updates <- content(replies[runs])
+		runs++
+		return nil
+	}))
+	m.input.SetValue("text")
+	m, cmd := update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+	m, cmd = update(t, m, key("ctrl+s"))
+	m = drain(t, m, cmd)
+	if m.text != "second reply" {
+		t.Errorf("output = %q, want only the second reply", m.text)
+	}
+}
+
+// TG17: a run with a pattern and no input starts.
+func TestRunWithPatternOnly(t *testing.T) {
+	started := false
+	cfg := testConfig(func(context.Context, Request, chan<- domain.StreamUpdate) error {
+		started = true
+		return nil
+	})
+	cfg.Pattern = "summarize"
+	m, cmd := update(t, New(cfg), key("ctrl+s"))
+	drain(t, m, cmd)
+	if !started {
+		t.Error("run with a pattern and no input did not start")
+	}
+}
+
+// TG19: down and enter choose the item under the cursor.
+func TestDownEnterChoosesSecondPattern(t *testing.T) {
+	m := New(testConfig(nil))
+	m = settle(t, m, keys("down", "down", "enter")...)
+	if m.pattern != "extract_wisdom" {
+		t.Errorf("pattern = %q, want extract_wisdom", m.pattern)
+	}
+}
+
+// TG19: a filter stays applied when the user switches tabs and comes back.
+func TestFilterSurvivesTabSwitch(t *testing.T) {
+	m := New(testConfig(nil))
+	m = settle(t, m, keys(typed("/pap"), "enter", "tab", "shift+tab")...)
+	if n := len(m.patterns.VisibleItems()); n != 1 {
+		t.Errorf("visible patterns after tab switch = %d, want 1", n)
 	}
 }

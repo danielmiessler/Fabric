@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"
@@ -30,6 +33,7 @@ type tuiTestVendor struct {
 	err      error // returned by SendStream when set
 	listErr  error // returned by ListModels when set
 	gotModel string
+	gotTemp  float64
 	gotMsgs  []*chat.ChatCompletionMessage
 	calls    int
 }
@@ -47,6 +51,7 @@ func (v *tuiTestVendor) SendStream(_ context.Context, msgs []*chat.ChatCompletio
 	defer close(ch)
 	v.calls++
 	v.gotModel = opts.Model
+	v.gotTemp = opts.Temperature
 	v.gotMsgs = msgs
 	if v.err != nil {
 		return v.err
@@ -58,7 +63,9 @@ func (v *tuiTestVendor) SendStream(_ context.Context, msgs []*chat.ChatCompletio
 	return nil
 }
 
-func (v *tuiTestVendor) Send(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+func (v *tuiTestVendor) Send(_ context.Context, _ []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (string, error) {
+	v.calls++
+	v.gotModel = opts.Model
 	return strings.Join(v.chunks, ""), nil
 }
 
@@ -219,10 +226,12 @@ func TestValidateTUIFlags(t *testing.T) {
 		{"--output-session", &Flags{TUI: true, OutputSession: true}},
 		{"--notification-command", &Flags{TUI: true, NotificationCommand: "notify"}},
 	} {
-		err := validateTUIFlags(tc.f)
-		if err == nil || !strings.Contains(err.Error(), tc.name) {
-			t.Errorf("%s: err = %v, want an error that names it", tc.name, err)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateTUIFlags(tc.f)
+			if err == nil || !strings.Contains(err.Error(), tc.name) {
+				t.Errorf("err = %v, want an error that names %s", err, tc.name)
+			}
+		})
 	}
 }
 
@@ -465,5 +474,85 @@ func TestRedirectDebugLogOffWritesNothing(t *testing.T) {
 	restore()
 	if path != "" {
 		t.Errorf("path = %q, want none", path)
+	}
+}
+
+// TG16: --temperature reaches the vendor through the TUI.
+func TestTUIPassesTemperatureToVendor(t *testing.T) {
+	vendor := &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}, chunks: []string{"ok"}}
+	registry := newTUITestRegistry(t, vendor)
+	cfg := captureTUI(t)
+
+	if _, err := handleTUI(&Flags{TUI: true, Temperature: 0.3}, registry, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := sendOnce(t, cfg.Send, tui.Request{ModelOption: cfg.Model, Pattern: "summarize", Input: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if vendor.gotTemp != 0.3 {
+		t.Errorf("vendor temperature = %v, want 0.3", vendor.gotTemp)
+	}
+}
+
+// M4: a canceled TUI run ends its URL attachment request, and the vendor is not called.
+func TestTUIAttachmentFollowsCancel(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+
+	vendor := &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}}
+	registry := newTUITestRegistry(t, vendor)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	time.AfterFunc(100*time.Millisecond, cancel)
+
+	req := tui.Request{Vendor: "TestVendor", Model: "model-a", Pattern: "summarize", Input: "x"}
+	done := make(chan error, 1)
+	go func() {
+		done <- sendTUIRequest(ctx, Flags{Attachments: []string{server.URL + "/file.png"}}, registry, req, make(chan domain.StreamUpdate, 64))
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("err = %v, want context.Canceled", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("canceled TUI run kept the attachment request")
+	}
+	if vendor.calls != 0 {
+		t.Errorf("vendor calls = %d, want 0", vendor.calls)
+	}
+}
+
+// If the TUI panics, the debug output goes back to stderr, so later debug lines
+// do not go to the TUI log file.
+func TestHandleTUIRestoresDebugLogOnPanic(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	debuglog.SetLevel(debuglog.Basic)
+	t.Cleanup(func() { debuglog.SetLevel(debuglog.Off) })
+	registry := newTUITestRegistry(t, &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}})
+
+	oldRun := runTUI
+	t.Cleanup(func() { runTUI = oldRun })
+	runTUI = func(tui.Config) error { panic("tui failed") }
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = handleTUI(&Flags{TUI: true}, registry, "")
+	}()
+
+	logs, err := filepath.Glob(filepath.Join(dir, "fabric-tui-debug-*.log"))
+	must(t, err)
+	if len(logs) != 1 {
+		t.Fatalf("debug files = %v, want one", logs)
+	}
+	debuglog.Debug(debuglog.Basic, "after panic marker\n")
+	data, err := os.ReadFile(logs[0])
+	must(t, err)
+	if strings.Contains(string(data), "after panic marker") {
+		t.Error("debug output still goes to the TUI log file after a panic")
 	}
 }

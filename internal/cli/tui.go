@@ -88,7 +88,7 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 
 	// Without models the TUI still starts. It shows the errors in the status line.
 	var models *ai.VendorsModels
-	if models, err = registry.VendorManager.GetModels(); err != nil {
+	if models, err = registry.VendorManager.GetModelsQuiet(); err != nil {
 		notices = append(notices, err.Error())
 		err = nil
 	}
@@ -117,6 +117,8 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 	if err != nil {
 		return true, err
 	}
+	// The restore runs even if the TUI panics, so that stderr is not left on a log file.
+	defer restoreLog()
 	err = runTUI(tui.Config{
 		Patterns: patterns,
 		Models:   options,
@@ -131,7 +133,6 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 			return sendTUIRequest(ctx, flags, registry, req, updates)
 		},
 	})
-	restoreLog()
 	if logPath != "" {
 		fmt.Fprintln(os.Stderr, fmt.Sprintf(i18n.T("tui_debug_log"), logPath))
 	}
@@ -214,7 +215,7 @@ func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegis
 	flags.Message = req.Input
 	flags.Stream = true
 
-	chatter, chatReq, opts, err := prepareChat(&flags, registry, "fabric --tui")
+	chatter, chatReq, opts, err := prepareChat(ctx, &flags, registry, "fabric --tui")
 	if err != nil {
 		return err
 	}

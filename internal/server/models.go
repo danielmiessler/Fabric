@@ -28,7 +28,6 @@ func NewModelsHandler(r *gin.Engine, vendorManager *ai.VendorsManager) {
 // @Router /models/names [get]
 func (h *ModelsHandler) GetModelNames(c *gin.Context) {
 	vendorsModels, err := h.vendorManager.GetModels()
-	vendorsModels.PrintFailures()
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Server failed to retrieve model names"})
 		return

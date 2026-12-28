@@ -56,7 +56,20 @@ func (o *VendorsManager) SetupFillEnvFileContent(envFileContent *bytes.Buffer) {
 	}
 }
 
-func (o *VendorsManager) GetModels() (ret *VendorsModels, err error) {
+// GetModels returns the model catalog. A fresh read prints each vendor that
+// failed to list models, once. A cached catalog prints nothing, so a caller
+// that runs on every request does not repeat the same lines.
+func (o *VendorsManager) GetModels() (*VendorsModels, error) {
+	return o.getModels(true)
+}
+
+// GetModelsQuiet is GetModels without printing. The failures stay on the
+// catalog in Failures. The TUI uses it, because printing draws over the screen.
+func (o *VendorsManager) GetModelsQuiet() (*VendorsModels, error) {
+	return o.getModels(false)
+}
+
+func (o *VendorsManager) getModels(report bool) (ret *VendorsModels, err error) {
 	// Many goroutines can call GetModels, for example from the REST server.
 	// The lock makes sure that only one call reads the models.
 	o.modelsMu.Lock()
@@ -64,8 +77,12 @@ func (o *VendorsManager) GetModels() (ret *VendorsModels, err error) {
 	if o.Models != nil {
 		return o.Models, nil
 	}
+	ret, err = o.readModels()
+	if report {
+		ret.PrintFailures()
+	}
 	// Do not cache a failed discovery. The next call tries the vendors again.
-	if ret, err = o.readModels(); err == nil {
+	if err == nil {
 		o.Models = ret
 	}
 	return
@@ -117,7 +134,7 @@ func (o *VendorsManager) readModels() (ret *VendorsModels, err error) {
 	for result := range resultsChan {
 		if result.err != nil {
 			failed++
-			// The caller prints the failure, or shows it in the TUI.
+			// getModels prints the failure, or the TUI shows it.
 			ret.Failures = append(ret.Failures, fmt.Sprintf("%s %v", result.vendorName, result.err))
 		} else {
 			sort.Slice(result.models, func(i, j int) bool {

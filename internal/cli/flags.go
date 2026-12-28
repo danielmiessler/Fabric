@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -456,7 +457,13 @@ func (o *Flags) BuildChatOptions() (ret *domain.ChatOptions, err error) {
 	return
 }
 
-func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err error) {
+// BuildChatRequest is BuildChatRequestContext without a context.
+func (o *Flags) BuildChatRequest(Meta string) (*domain.ChatRequest, error) {
+	return o.BuildChatRequestContext(context.Background(), Meta)
+}
+
+// BuildChatRequestContext builds the chat request. ctx ends the requests for URL attachments.
+func (o *Flags) BuildChatRequestContext(ctx context.Context, Meta string) (ret *domain.ChatRequest, err error) {
 	ret = &domain.ChatRequest{
 		ContextName:           o.Context,
 		SessionName:           o.Session,
@@ -476,7 +483,7 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 			Content: strings.TrimSpace(o.Message),
 		}
 
-		if message.MultiContent, err = o.attachmentParts(); err != nil {
+		if message.MultiContent, err = o.attachmentParts(ctx); err != nil {
 			return
 		}
 	} else if o.Message != "" {
@@ -497,10 +504,10 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 }
 
 // attachmentParts loads the attachments of -a as message parts.
-func (o *Flags) attachmentParts() (parts []chat.ChatMessagePart, err error) {
+func (o *Flags) attachmentParts(ctx context.Context) (parts []chat.ChatMessagePart, err error) {
 	for _, attachmentValue := range o.Attachments {
 		var attachment *domain.Attachment
-		if attachment, err = domain.NewAttachment(attachmentValue); err != nil {
+		if attachment, err = domain.NewAttachmentContext(ctx, attachmentValue); err != nil {
 			return
 		}
 		url := attachment.URL

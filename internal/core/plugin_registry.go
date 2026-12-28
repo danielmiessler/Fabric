@@ -650,9 +650,7 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 		}
 
 		var models *ai.VendorsModels
-		models, err = vendorManager.GetModels()
-		models.PrintFailures()
-		if err != nil {
+		if models, err = vendorManager.GetModels(); err != nil {
 			// Codex can use a manual model when the model list fails.
 			// GetModels then returns an empty catalog.
 			if models == nil || !strings.EqualFold(vendorName, "Codex") {

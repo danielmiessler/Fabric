@@ -22,7 +22,7 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 		currentFlags.AppendMessage(messageTools)
 	}
 
-	chatter, chatReq, chatOptions, err := prepareChat(currentFlags, registry, strings.Join(os.Args[1:], " "))
+	chatter, chatReq, chatOptions, err := prepareChat(context.Background(), currentFlags, registry, strings.Join(os.Args[1:], " "))
 	if err != nil {
 		return
 	}
@@ -117,8 +117,9 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 
 // prepareChat applies FABRIC_MODEL_<PATTERN> to flags and builds the
 // chatter, the chat request and the chat options. The CLI and the TUI use it.
-// meta is the text that the request records as the command line.
-func prepareChat(flags *Flags, registry *core.PluginRegistry, meta string) (chatter *core.Chatter, chatReq *domain.ChatRequest, chatOptions *domain.ChatOptions, err error) {
+// meta is the text that the request records as the command line. ctx ends the
+// requests for URL attachments.
+func prepareChat(ctx context.Context, flags *Flags, registry *core.PluginRegistry, meta string) (chatter *core.Chatter, chatReq *domain.ChatRequest, chatOptions *domain.ChatOptions, err error) {
 	applyPatternModel(flags)
 
 	if chatter, err = registry.GetChatter(flags.Model, flags.ModelContextLength,
@@ -126,7 +127,7 @@ func prepareChat(flags *Flags, registry *core.PluginRegistry, meta string) (chat
 		return
 	}
 
-	if chatReq, err = flags.BuildChatRequest(meta); err != nil {
+	if chatReq, err = flags.BuildChatRequestContext(ctx, meta); err != nil {
 		return
 	}
 	if chatReq.Language == "" {

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/tui"
 )
 
@@ -257,7 +259,7 @@ func TestGapCancel(t *testing.T) {
 	}()
 	select {
 	case s := <-done:
-		want(t, s, "Canceled")
+		want(t, s, i18n.T("tui_status_canceled"))
 	case <-time.After(5 * time.Second):
 		t.Fatal("cancel did not end the run")
 	}
@@ -280,7 +282,7 @@ func TestGapEmptyReply(t *testing.T) {
 	v.chunks = nil
 	c, err := gapCfg(t, &Flags{Message: "x"}, gapReg(t, v))
 	must(t, err)
-	want(t, screen(run(tui.New(c), nil)), "empty response")
+	want(t, screen(run(tui.New(c), nil)), i18n.T("chatter_error_empty_response"))
 }
 
 // With --session, the second run sends the first exchange too.
@@ -306,7 +308,7 @@ func TestGapPrepareErrs(t *testing.T) {
 	} {
 		c, err := gapCfg(t, f, r)
 		must(t, err)
-		want(t, screen(run(tui.New(c), nil)), "Error")
+		want(t, screen(run(tui.New(c), nil)), strings.TrimSpace(fmt.Sprintf(i18n.T("tui_status_error"), "")))
 		if v.calls != 0 {
 			t.Errorf("%s: vendor called", name)
 		}

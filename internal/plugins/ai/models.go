@@ -15,6 +15,19 @@ func NewVendorsModels() *VendorsModels {
 
 type VendorsModels struct {
 	*util.GroupsItemsSelectorString
+	// Failures lists the vendors that failed to list models, one line each.
+	Failures []string
+}
+
+// PrintFailures prints the vendor failures to standard output, one per line.
+// It is nil-safe, because a failed read may return no catalog.
+func (o *VendorsModels) PrintFailures() {
+	if o == nil {
+		return
+	}
+	for _, f := range o.Failures {
+		fmt.Println(f)
+	}
 }
 
 // FilterByVendor returns a new VendorsModels containing only the specified vendor's models.

@@ -51,3 +51,13 @@ func TestSplitOpenEscape(t *testing.T) {
 		}
 	}
 }
+
+// The bidirectional controls can make a command look different from its text.
+// The marks U+200E and U+200F are kept.
+func TestSanitizeTerminalOutputRemovesBidiControls(t *testing.T) {
+	in := "a\u202eb\u202ac\u2066d\u2069e\u200ef\u200fg"
+	want := "abcde\u200ef\u200fg"
+	if got := SanitizeTerminalOutput(in); got != want {
+		t.Errorf("SanitizeTerminalOutput(%q) = %q, want %q", in, got, want)
+	}
+}

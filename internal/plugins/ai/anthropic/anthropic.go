@@ -2,6 +2,7 @@ package anthropic
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	neturl "net/url"
 	"slices"
@@ -233,11 +234,25 @@ func (an *Client) Setup() (err error) {
 	return
 }
 
+// splitUserInfo returns raw without the user name and password. The SDK
+// puts the request URL in its error messages, so the credentials must not
+// stay in the URL. The second value is nil when raw has none.
+func splitUserInfo(raw string) (string, *neturl.Userinfo) {
+	u, err := neturl.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw, nil
+	}
+	info := u.User
+	u.User = nil
+	return u.String(), info
+}
+
 func (an *Client) configure() (err error) {
 	opts := []option.RequestOption{}
 
-	if an.ApiBaseURL.Value != "" {
-		opts = append(opts, option.WithBaseURL(an.ApiBaseURL.Value))
+	baseURL, userInfo := splitUserInfo(an.ApiBaseURL.Value)
+	if baseURL != "" {
+		opts = append(opts, option.WithBaseURL(baseURL))
 	}
 
 	opts = append(opts, option.WithAPIKey(an.ApiKey.Value))
@@ -248,6 +263,12 @@ func (an *Client) configure() (err error) {
 	// The API expects one credential for each request.
 	if u, err := neturl.Parse(an.ApiBaseURL.Value); an.ApiBaseURL.Value != "" && (err != nil || u.Hostname() != anthropicHost) {
 		opts = append(opts, option.WithHeader("X-Api-Key", an.ApiKey.Value), option.WithHeaderDel("Authorization"))
+		// Go sent the credentials of the URL as Basic auth. Keep that, now that the URL has none.
+		if userInfo != nil {
+			password, _ := userInfo.Password()
+			basic := base64.StdEncoding.EncodeToString([]byte(userInfo.Username() + ":" + password))
+			opts = append(opts, option.WithHeader("Authorization", "Basic "+basic))
+		}
 	}
 
 	an.client = anthropic.NewClient(opts...)

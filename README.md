@@ -832,6 +832,7 @@ Application Options:
       --dry-run                     Show what would be sent to the model without actually sending it
       --serve                       Serve the Fabric Rest API
       --serveOllama                 Serve the Fabric Rest API with ollama endpoints
+      --tui                         Open the interactive terminal UI
       --address=                    The address to bind the REST API (default: :8080)
       --api-key=                    API key used to secure server routes
       --cors-origins=               Browser origins that can call the server (repeatable; * for all)
@@ -929,6 +930,23 @@ fabric --keenable_search "golang generics tutorial" -p summarize
 - **Olostep:** new accounts get 500 free credits. A 5-result search uses about 20 credits.
 - **Perplexity:** the search key is separate from `PERPLEXITY_API_KEY`, which the Perplexity model vendor uses.
 - **Keenable:** with `KEENABLE_API_KEY`, Fabric uses the keyed endpoint. Without it, Fabric uses the public endpoint.
+
+### Terminal UI
+
+`fabric --tui` opens a terminal UI. Pick a pattern and a model, type or paste the input, and press `ctrl+s` to run. The reply streams into the Output tab.
+
+Keys: `tab` and `shift+tab` switch tabs, `enter` chooses the item under the cursor, `/` filters a list, `ctrl+s` runs, and `esc` or the first `ctrl+c` cancels a run. A second `ctrl+c` quits.
+
+- With `-V` and no `-m`, the run goes to that vendor, also when the Models tab shows the default model. `FABRIC_MODEL_<PATTERN>` applies in that case too. With `-m` and no `-V`, a model that two vendors offer is an error. Use `-V` to choose one.
+- The reply goes to the Output tab only. These flags are refused: `--output`, `--copy`, `--notification`, `--notification-command`, `--workflow`, `--print-prompt`, `--image-file`, `--suppress-think`, `--extract`, `--extract-last`, `--show-metadata` and `--output-session`. A value set in the YAML config file refuses the TUI too.
+- With `--search`, the OpenAI stream shows the sources. The Anthropic stream does not show them.
+- The input stops at 10000 lines. A tab in the input is sent as typed. A tab in the reply shows as four spaces.
+- The TUI needs a terminal for its screen. Redirected output stops the TUI with an error. Piped input works when a controlling terminal gives the keys. Without one, the TUI stops with an error.
+- An unknown `-p` pattern shows a notice in the status line. The TUI starts with no pattern selected.
+- Model list failures and a `--readability` error show as notices in the status line, not on the screen. Extension commands run without their `Executing command` line, so it does not draw over the screen.
+- The colors follow the terminal background when the terminal reports it.
+- With `--debug`, debug output goes to a private temporary file while the TUI runs. The path is printed when the TUI exits.
+- The `create_coding_feature` pattern and TTS models do not run in the TUI.
 
 ### Dry Run Mode
 

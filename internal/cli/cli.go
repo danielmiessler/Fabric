@@ -74,6 +74,16 @@ func Cli(version string) (err error) {
 		return
 	}
 
+	// Check the TUI flags before any download or model call.
+	if currentFlags.TUI {
+		if err = validateTUIFlags(currentFlags); err != nil {
+			return
+		}
+		if err = tuiTerminalCheck(); err != nil {
+			return
+		}
+	}
+
 	// Validate prompt-export-only combinations before any expensive preprocessing.
 	if currentFlags.PrintPrompt {
 		if err = validatePromptExportFlags(currentFlags); err != nil {
@@ -98,9 +108,14 @@ func Cli(version string) (err error) {
 		currentFlags.Message = AppendMessage(currentFlags.Message, transcriptionMessage)
 	}
 
+	// In TUI mode the readability error is a notice in the TUI, not a line on the screen.
+	var readabilityNotice string
 	if currentFlags.HtmlReadability {
 		if msg, cleanErr := converter.HtmlReadability(currentFlags.Message); cleanErr != nil {
-			fmt.Println(i18n.T("html_readability_error"), cleanErr)
+			readabilityNotice = i18n.T("html_readability_error") + " " + cleanErr.Error()
+			if !currentFlags.TUI {
+				fmt.Println(readabilityNotice)
+			}
 		} else {
 			currentFlags.Message = msg
 		}
@@ -108,6 +123,12 @@ func Cli(version string) (err error) {
 
 	var messageTools string
 	if messageTools, handled, err = handleToolProcessing(currentFlags, registry); err != nil || handled {
+		return
+	}
+
+	// The TUI starts after the transcription, readability and tool steps, so
+	// that their text is the start input.
+	if handled, err = handleTUI(currentFlags, registry, messageTools, readabilityNotice); err != nil || handled {
 		return
 	}
 

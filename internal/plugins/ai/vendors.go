@@ -25,7 +25,10 @@ type VendorsManager struct {
 	Vendors       []Vendor
 	VendorsByName map[string]Vendor
 	Models        *VendorsModels
-	modelsMu      sync.Mutex
+	// Quiet keeps the vendor failures off the screen. The TUI sets it, because
+	// printing draws over the screen. The failures stay in Failures.
+	Quiet    bool
+	modelsMu sync.Mutex
 }
 
 // AddVendors registers one or more vendors with the manager.
@@ -56,6 +59,9 @@ func (o *VendorsManager) SetupFillEnvFileContent(envFileContent *bytes.Buffer) {
 	}
 }
 
+// GetModels returns the model catalog. A fresh read prints each vendor that
+// failed to list models, once, unless Quiet is set. A cached catalog prints
+// nothing, so a caller that runs on every request does not repeat the same lines.
 func (o *VendorsManager) GetModels() (ret *VendorsModels, err error) {
 	// Many goroutines can call GetModels, for example from the REST server.
 	// The lock makes sure that only one call reads the models.
@@ -64,8 +70,12 @@ func (o *VendorsManager) GetModels() (ret *VendorsModels, err error) {
 	if o.Models != nil {
 		return o.Models, nil
 	}
+	ret, err = o.readModels()
+	if !o.Quiet {
+		ret.PrintFailures()
+	}
 	// Do not cache a failed discovery. The next call tries the vendors again.
-	if ret, err = o.readModels(); err == nil {
+	if err == nil {
 		o.Models = ret
 	}
 	return
@@ -117,7 +127,8 @@ func (o *VendorsManager) readModels() (ret *VendorsModels, err error) {
 	for result := range resultsChan {
 		if result.err != nil {
 			failed++
-			fmt.Println(result.vendorName, result.err)
+			// getModels prints the failure, or the TUI shows it.
+			ret.Failures = append(ret.Failures, fmt.Sprintf("%s %v", result.vendorName, result.err))
 		} else {
 			sort.Slice(result.models, func(i, j int) bool {
 				return strings.ToLower(result.models[i]) < strings.ToLower(result.models[j])

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -96,6 +97,7 @@ type Flags struct {
 	DryRun                          bool                 `long:"dry-run" description:"Show what would be sent to the model without actually sending it"`
 	Serve                           bool                 `long:"serve" description:"Serve the Fabric Rest API"`
 	ServeOllama                     bool                 `long:"serveOllama" description:"Serve the Fabric Rest API with ollama endpoints"`
+	TUI                             bool                 `long:"tui" description:"Open the interactive terminal UI"`
 	ServeAddress                    string               `long:"address" description:"The address to bind the REST API" default:"127.0.0.1:8080"`
 	ServeAPIKey                     string               `long:"api-key" env:"FABRIC_API_KEY" description:"API key used to secure server routes" default:""`
 	ServeCORSOrigins                []string             `long:"cors-origins" env:"FABRIC_CORS_ORIGINS" env-delim:"," description:"Browser origins that can call the server (repeatable; * for all)"`
@@ -455,7 +457,13 @@ func (o *Flags) BuildChatOptions() (ret *domain.ChatOptions, err error) {
 	return
 }
 
-func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err error) {
+// BuildChatRequest is BuildChatRequestContext without a context.
+func (o *Flags) BuildChatRequest(Meta string) (*domain.ChatRequest, error) {
+	return o.BuildChatRequestContext(context.Background(), Meta)
+}
+
+// BuildChatRequestContext builds the chat request. ctx ends the requests for URL attachments.
+func (o *Flags) BuildChatRequestContext(ctx context.Context, Meta string) (ret *domain.ChatRequest, err error) {
 	ret = &domain.ChatRequest{
 		ContextName:           o.Context,
 		SessionName:           o.Session,
@@ -475,7 +483,7 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 			Content: strings.TrimSpace(o.Message),
 		}
 
-		if message.MultiContent, err = o.attachmentParts(); err != nil {
+		if message.MultiContent, err = o.attachmentParts(ctx); err != nil {
 			return
 		}
 	} else if o.Message != "" {
@@ -496,10 +504,10 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 }
 
 // attachmentParts loads the attachments of -a as message parts.
-func (o *Flags) attachmentParts() (parts []chat.ChatMessagePart, err error) {
+func (o *Flags) attachmentParts(ctx context.Context) (parts []chat.ChatMessagePart, err error) {
 	for _, attachmentValue := range o.Attachments {
 		var attachment *domain.Attachment
-		if attachment, err = domain.NewAttachment(attachmentValue); err != nil {
+		if attachment, err = domain.NewAttachmentContext(ctx, attachmentValue); err != nil {
 			return
 		}
 		url := attachment.URL
@@ -530,7 +538,7 @@ func (o *Flags) AppendMessage(message string) {
 }
 
 func (o *Flags) IsChatRequest() (ret bool) {
-	ret = o.Message != "" || len(o.Attachments) > 0 || o.Context != "" || o.Session != "" || o.Pattern != "" || o.Workflow != "" || o.PrintPrompt
+	ret = o.Message != "" || len(o.Attachments) > 0 || o.Context != "" || o.Session != "" || o.Pattern != "" || o.Workflow != "" || o.PrintPrompt || o.TUI
 	return
 }
 

@@ -702,7 +702,7 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 
 			if ret.vendor == nil {
 				availableVendors := models.FindGroupsByItem(model)
-				if len(availableVendors) > 1 {
+				if len(availableVendors) > 1 && !vendorManager.Quiet {
 					debuglog.Log("Warning: multiple vendors provide model %s: %s. Using %s. Specify --vendor to select a vendor.\n", model, strings.Join(availableVendors, ", "), availableVendors[0])
 				}
 				ret.vendor = vendorManager.FindByName(models.FindGroupsByItemFirst(model))

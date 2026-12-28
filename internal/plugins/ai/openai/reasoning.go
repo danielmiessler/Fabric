@@ -147,9 +147,14 @@ func (o *Client) resolveReasoning(opts *domain.ChatOptions) (p reasoningParams) 
 	case reasoningOffDisabled:
 		p.disabled = true
 	case reasoningOffUnsupported:
-		fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_mandatory"), opts.Model)
+		// The TUI sets Quiet. A warning on the screen would overwrite the TUI.
+		if !opts.Quiet {
+			fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_mandatory"), opts.Model)
+		}
 	case reasoningOffUnknown:
-		fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_off_unknown"), opts.Model, o.GetName())
+		if !opts.Quiet {
+			fmt.Fprintf(os.Stderr, i18n.T("openai_warning_reasoning_off_unknown"), opts.Model, o.GetName())
+		}
 	}
 	return
 }

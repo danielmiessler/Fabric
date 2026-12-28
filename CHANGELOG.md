@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.678 (2026-12-28)
+
+### PR [#2512](https://github.com/danielmiessler/Fabric/pull/2512) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+
+- Fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps
+- Use the model from `FABRIC_MODEL_<PATTERN>` for a `--workflow` step that sets no model or vendor. Before, the step ran with the default model.
+
 ## v1.4.677 (2026-12-28)
 
 ### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot) and [ksylvan](https://github.com/ksylvan): feat(youtube): add Suprsonic as an opt-in transcript source

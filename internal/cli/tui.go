@@ -3,13 +3,16 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/i18n"
+	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 	"github.com/danielmiessler/fabric/internal/tui"
@@ -49,11 +52,29 @@ func validateTUIFlags(flags *Flags) error {
 	return nil
 }
 
+// tuiTerminalCheck checks the real terminal. Tests replace it, because the
+// test process has no terminal.
+var tuiTerminalCheck = func() error { return checkTUITerminal(os.Stdin, os.Stdout) }
+
+// checkTUITerminal returns an error when stdin or stdout is not a terminal.
+// Piped input leaves no keys for the TUI, and a redirected output gets the
+// screen codes. It must run in Cli, because tests have no terminal.
+func checkTUITerminal(stdin, stdout *os.File) error {
+	for _, f := range []*os.File{stdin, stdout} {
+		info, err := f.Stat()
+		if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+			return errors.New(i18n.T("tui_requires_terminal"))
+		}
+	}
+	return nil
+}
+
 // handleTUI starts the terminal UI when --tui is set. The text of
 // --transcribe-file, --readability and the tools (for example -y) is the
-// start input. It returns handled = true when the TUI was started. The
-// caller must then exit, also when err is not nil.
-func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools string) (handled bool, err error) {
+// start input. The notices are shown in the TUI status line, not printed,
+// so that they do not break the screen. It returns handled = true when the
+// TUI was started. The caller must then exit, also when err is not nil.
+func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools string, notices ...string) (handled bool, err error) {
 	if !currentFlags.TUI {
 		return false, nil
 	}
@@ -65,12 +86,18 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 	// A name that looks like a file path is read as a file, so it is not a pattern here.
 	patterns = slices.DeleteFunc(patterns, fsdb.LooksLikePatternFilePath)
 
-	// Without models the TUI still starts. It shows the error in the status line.
-	var notice string
+	// Without models the TUI still starts. It shows the errors in the status line.
 	var models *ai.VendorsModels
 	if models, err = registry.VendorManager.GetModels(); err != nil {
-		notice = err.Error()
+		notices = append(notices, err.Error())
 		err = nil
+	}
+	if models != nil {
+		notices = append(notices, models.Failures...)
+	}
+	// An unknown pattern is not an error. The TUI starts with no pattern selected.
+	if currentFlags.Pattern != "" && !slices.Contains(patterns, currentFlags.Pattern) {
+		notices = append(notices, fmt.Sprintf(i18n.T("tui_status_unknown_pattern"), currentFlags.Pattern))
 	}
 	options := tuiModelOptions(models)
 
@@ -86,6 +113,10 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 	if messageTools != "" {
 		flags.AppendMessage(messageTools)
 	}
+	restoreLog, logPath, err := redirectDebugLog()
+	if err != nil {
+		return true, err
+	}
 	err = runTUI(tui.Config{
 		Patterns: patterns,
 		Models:   options,
@@ -95,12 +126,38 @@ func handleTUI(currentFlags *Flags, registry *core.PluginRegistry, messageTools 
 		Default: tui.ModelOption{Vendor: registry.Defaults.Vendor.Value, Model: registry.Defaults.Model.Value},
 		Input:   flags.Message,
 		Extra:   len(flags.Attachments) > 0 || flags.Context != "" || flags.Session != "",
-		Notice:  notice,
-		Send: func(ctx context.Context, req tui.Request, updates chan domain.StreamUpdate) error {
+		Notice:  strings.Join(notices, "\n"),
+		Send: func(ctx context.Context, req tui.Request, updates chan<- domain.StreamUpdate) error {
 			return sendTUIRequest(ctx, flags, registry, req, updates)
 		},
 	})
+	restoreLog()
+	if logPath != "" {
+		fmt.Fprintln(os.Stderr, fmt.Sprintf(i18n.T("tui_debug_log"), logPath))
+	}
 	return true, err
+}
+
+// redirectDebugLog sends debug output to a private file while the TUI owns
+// the screen. Debug lines written to stderr would draw over the screen. The
+// returned restore function puts stderr back. The path is empty when debug
+// output is off, and then restore does nothing.
+func redirectDebugLog() (restore func(), path string, err error) {
+	restore = func() {}
+	if debuglog.GetLevel() == debuglog.Off {
+		return restore, "", nil
+	}
+	// os.CreateTemp makes the file readable by its owner only.
+	f, err := os.CreateTemp("", "fabric-tui-debug-*.log")
+	if err != nil {
+		return restore, "", err
+	}
+	debuglog.SetOutput(f)
+	restore = func() {
+		debuglog.SetOutput(os.Stderr)
+		_ = f.Close()
+	}
+	return restore, f.Name(), nil
 }
 
 // tuiModelOptions lists the models of all vendors, sorted by vendor and model,
@@ -115,8 +172,13 @@ func tuiModelOptions(models *ai.VendorsModels) []tui.ModelOption {
 			ret = append(ret, tui.ModelOption{Vendor: group.Group, Model: item})
 		}
 	}
+	// The same case-insensitive order as PrintWithVendor. The vendor order
+	// from the parallel model reads is not stable, so the list is sorted.
 	slices.SortFunc(ret, func(a, b tui.ModelOption) int {
-		return cmp.Or(cmp.Compare(a.Vendor, b.Vendor), cmp.Compare(a.Model, b.Model))
+		return cmp.Or(
+			cmp.Compare(strings.ToLower(a.Vendor), strings.ToLower(b.Vendor)),
+			cmp.Compare(strings.ToLower(a.Model), strings.ToLower(b.Model)),
+		)
 	})
 	return ret
 }
@@ -136,7 +198,7 @@ func vendorsWithModel(options []tui.ModelOption, model string) []string {
 // CLI run. The other flags of the command line, such as --temperature,
 // --session or -v, apply too. The chatter does not print the reply. It sends
 // the stream updates to updates.
-func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegistry, req tui.Request, updates chan domain.StreamUpdate) error {
+func sendTUIRequest(ctx context.Context, flags Flags, registry *core.PluginRegistry, req tui.Request, updates chan<- domain.StreamUpdate) error {
 	// The pattern would write files, and a TTS model needs an audio file.
 	// The TUI has no place for either.
 	if req.Pattern == "create_coding_feature" {

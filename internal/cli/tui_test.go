@@ -6,12 +6,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/domain"
+	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
@@ -26,6 +28,7 @@ type tuiTestVendor struct {
 	models   []string
 	chunks   []string
 	err      error // returned by SendStream when set
+	listErr  error // returned by ListModels when set
 	gotModel string
 	gotMsgs  []*chat.ChatCompletionMessage
 	calls    int
@@ -37,7 +40,7 @@ func (v *tuiTestVendor) IsConfigured() bool                           { return t
 func (v *tuiTestVendor) Configure() error                             { return nil }
 func (v *tuiTestVendor) Setup() error                                 { return nil }
 func (v *tuiTestVendor) SetupFillEnvFileContent(*bytes.Buffer)        {}
-func (v *tuiTestVendor) ListModels(context.Context) ([]string, error) { return v.models, nil }
+func (v *tuiTestVendor) ListModels(context.Context) ([]string, error) { return v.models, v.listErr }
 func (v *tuiTestVendor) NeedsRawMode(string) bool                     { return false }
 
 func (v *tuiTestVendor) SendStream(_ context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, ch chan domain.StreamUpdate) error {
@@ -171,6 +174,10 @@ func TestHandleTUI(t *testing.T) {
 	for _, m := range vendor.gotMsgs {
 		sent.WriteString(m.Content)
 	}
+	// The flag text (-m and the tool text) must not reach the TUI request, and the typed input is sent once.
+	if len(vendor.gotMsgs) == 0 || strings.Contains(sent.String(), "piped text") || strings.Contains(sent.String(), "tool text") || strings.Count(sent.String(), "the input") != 1 {
+		t.Errorf("sent messages = %q", sent.String())
+	}
 	if !strings.Contains(sent.String(), "PATTERN extract_wisdom") || !strings.Contains(sent.String(), "the input") {
 		t.Errorf("vendor messages do not contain the pattern and the input: %q", sent.String())
 	}
@@ -194,22 +201,27 @@ func TestValidateTUIFlags(t *testing.T) {
 	if err := validateTUIFlags(&Flags{TUI: true, Pattern: "summarize", YouTube: "https://youtu.be/x"}); err != nil {
 		t.Errorf("valid flags: %v", err)
 	}
-	for _, f := range []*Flags{
-		{TUI: true, Output: "out.md"},
-		{TUI: true, Copy: true},
-		{TUI: true, Notification: true},
-		{TUI: true, Workflow: "w"},
-		{TUI: true, PrintPrompt: true},
-		{TUI: true, ImageFile: "out.png"},
-		{TUI: true, SuppressThink: true},
-		{TUI: true, Extract: true},
-		{TUI: true, ExtractLast: true},
-		{TUI: true, ShowMetadata: true},
-		{TUI: true, OutputSession: true},
-		{TUI: true, NotificationCommand: "notify"},
+	// Each refused flag must be named in the error.
+	for _, tc := range []struct {
+		name string
+		f    *Flags
+	}{
+		{"--output", &Flags{TUI: true, Output: "out.md"}},
+		{"--copy", &Flags{TUI: true, Copy: true}},
+		{"--notification", &Flags{TUI: true, Notification: true}},
+		{"--workflow", &Flags{TUI: true, Workflow: "w"}},
+		{"--print-prompt", &Flags{TUI: true, PrintPrompt: true}},
+		{"--image-file", &Flags{TUI: true, ImageFile: "out.png"}},
+		{"--suppress-think", &Flags{TUI: true, SuppressThink: true}},
+		{"--extract", &Flags{TUI: true, Extract: true}},
+		{"--extract-last", &Flags{TUI: true, ExtractLast: true}},
+		{"--show-metadata", &Flags{TUI: true, ShowMetadata: true}},
+		{"--output-session", &Flags{TUI: true, OutputSession: true}},
+		{"--notification-command", &Flags{TUI: true, NotificationCommand: "notify"}},
 	} {
-		if err := validateTUIFlags(f); err == nil {
-			t.Errorf("no error for %+v", f)
+		err := validateTUIFlags(tc.f)
+		if err == nil || !strings.Contains(err.Error(), tc.name) {
+			t.Errorf("%s: err = %v, want an error that names it", tc.name, err)
 		}
 	}
 }
@@ -322,7 +334,7 @@ func TestTUIRefusesPatternThatWritesFiles(t *testing.T) {
 	vendor := &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}}
 	registry := newTUITestRegistry(t, vendor)
 	req := tui.Request{Vendor: "TestVendor", Model: "model-a", Pattern: "create_coding_feature", Input: "x"}
-	if err := sendOnce(t, func(ctx context.Context, r tui.Request, u chan domain.StreamUpdate) error {
+	if err := sendOnce(t, func(ctx context.Context, r tui.Request, u chan<- domain.StreamUpdate) error {
 		return sendTUIRequest(ctx, Flags{}, registry, r, u)
 	}, req); err == nil {
 		t.Fatal("no error for create_coding_feature")
@@ -337,7 +349,7 @@ func TestTUIRefusesTTSModel(t *testing.T) {
 	vendor := &tuiTestVendor{name: "TestVendor", models: []string{"gpt-4o-mini-tts"}}
 	registry := newTUITestRegistry(t, vendor)
 	req := tui.Request{Vendor: "TestVendor", Model: "gpt-4o-mini-tts", Pattern: "summarize", Input: "x"}
-	if err := sendOnce(t, func(ctx context.Context, r tui.Request, u chan domain.StreamUpdate) error {
+	if err := sendOnce(t, func(ctx context.Context, r tui.Request, u chan<- domain.StreamUpdate) error {
 		return sendTUIRequest(ctx, Flags{}, registry, r, u)
 	}, req); err == nil {
 		t.Fatal("no error for a TTS model")
@@ -352,10 +364,106 @@ func TestTUIVendorErrorReachesUser(t *testing.T) {
 	vendor := &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}, err: errors.New("no API key")}
 	registry := newTUITestRegistry(t, vendor)
 	req := tui.Request{Vendor: "TestVendor", Model: "model-a", Pattern: "summarize", Input: "x"}
-	err := sendOnce(t, func(ctx context.Context, r tui.Request, u chan domain.StreamUpdate) error {
+	err := sendOnce(t, func(ctx context.Context, r tui.Request, u chan<- domain.StreamUpdate) error {
 		return sendTUIRequest(ctx, Flags{}, registry, r, u)
 	}, req)
 	if err == nil || !strings.Contains(err.Error(), "no API key") {
 		t.Errorf("err = %v, want the vendor error", err)
+	}
+}
+
+// A vendor that fails to list models becomes a TUI notice. The other vendors
+// still fill the list. The readability error is a notice too.
+func TestTUIVendorFailureIsNotice(t *testing.T) {
+	a := &tuiTestVendor{name: "VendorA", models: []string{"model-a"}}
+	b := &tuiTestVendor{name: "VendorB", listErr: errors.New("no network")}
+	registry := newTUITestRegistry(t, a, b)
+	cfg := captureTUI(t)
+
+	if _, err := handleTUI(&Flags{TUI: true}, registry, "", "readability failed"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cfg.Notice, "VendorB no network") {
+		t.Errorf("notice = %q, want the VendorB failure", cfg.Notice)
+	}
+	if !strings.Contains(cfg.Notice, "readability failed") {
+		t.Errorf("notice = %q, want the readability notice", cfg.Notice)
+	}
+	if len(cfg.Models) != 1 || cfg.Models[0].Model != "model-a" {
+		t.Errorf("models = %v, want only VendorA's model", cfg.Models)
+	}
+}
+
+// The TUI needs a terminal on stdin and stdout. A pipe is not one.
+func TestCheckTUITerminalRefusesPipes(t *testing.T) {
+	r, w, err := os.Pipe()
+	must(t, err)
+	defer r.Close()
+	defer w.Close()
+	if err := checkTUITerminal(r, w); err == nil {
+		t.Error("checkTUITerminal accepted pipes")
+	}
+}
+
+// An unknown -p value is a notice. The TUI still starts.
+func TestTUIUnknownPatternIsNotice(t *testing.T) {
+	registry := newTUITestRegistry(t, &tuiTestVendor{name: "TestVendor", models: []string{"model-a"}})
+	cfg := captureTUI(t)
+
+	if _, err := handleTUI(&Flags{TUI: true, Pattern: "no_such_pattern"}, registry, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cfg.Notice, "no_such_pattern") {
+		t.Errorf("notice = %q, want the unknown pattern", cfg.Notice)
+	}
+}
+
+// The model list uses the same case-insensitive order as the CLI listing.
+func TestTUIModelOptionsSortsCaseInsensitive(t *testing.T) {
+	models := ai.NewVendorsModels()
+	models.AddGroupItems("beta", "a-model")
+	models.AddGroupItems("Alpha", "Zeta", "alpha-model")
+	got := tuiModelOptions(models)
+	want := []tui.ModelOption{
+		{Vendor: "Alpha", Model: "alpha-model"},
+		{Vendor: "Alpha", Model: "Zeta"},
+		{Vendor: "beta", Model: "a-model"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+}
+
+// While the TUI runs, debug lines go to a private file, not to stderr.
+func TestRedirectDebugLogWritesPrivateFile(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	debuglog.SetLevel(debuglog.Basic)
+	t.Cleanup(func() { debuglog.SetLevel(debuglog.Off) })
+
+	restore, path, err := redirectDebugLog()
+	must(t, err)
+	debuglog.Debug(debuglog.Basic, "marker line\n")
+	restore()
+
+	data, err := os.ReadFile(path)
+	must(t, err)
+	if !strings.Contains(string(data), "marker line") {
+		t.Errorf("debug file = %q, want the marker", data)
+	}
+	info, err := os.Stat(path)
+	must(t, err)
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("debug file mode = %v, want 0600", info.Mode().Perm())
+	}
+}
+
+// With debug off there is no file, and restore does nothing.
+func TestRedirectDebugLogOffWritesNothing(t *testing.T) {
+	debuglog.SetLevel(debuglog.Off)
+	restore, path, err := redirectDebugLog()
+	must(t, err)
+	restore()
+	if path != "" {
+		t.Errorf("path = %q, want none", path)
 	}
 }

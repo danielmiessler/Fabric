@@ -66,9 +66,12 @@ type Request struct {
 }
 
 // SendFunc runs a request. It sends the parts of the reply to updates while
-// the model streams them. It must stop when ctx is canceled, and it must not
-// close updates. A non-nil error is shown in the status line.
-type SendFunc func(ctx context.Context, req Request, updates chan domain.StreamUpdate) error
+// the model streams them. It must stop when ctx is canceled. It must return
+// each error, because the status line shows it, and it must not write to
+// updates after it returns. It must not close updates. An empty Request
+// Model means the default model of Fabric, and an empty Pattern means that
+// the input is the whole request.
+type SendFunc func(ctx context.Context, req Request, updates chan<- domain.StreamUpdate) error
 
 // tuiMaxInputLines is the most lines that the input widget keeps. The value
 // matches maxLines in the textarea package, which does not export it.
@@ -98,14 +101,24 @@ type Config struct {
 
 type patternItem string
 
-func (p patternItem) FilterValue() string { return string(p) }
-func (p patternItem) Title() string       { return cleanText(string(p)) }
+func (p patternItem) FilterValue() string { return p.Title() }
+func (p patternItem) Title() string {
+	if p == "" {
+		return i18n.T("tui_none_pattern")
+	}
+	return cleanText(string(p))
+}
 func (p patternItem) Description() string { return "" }
 
 type modelItem struct{ ModelOption }
 
-func (m modelItem) FilterValue() string { return m.String() }
-func (m modelItem) Title() string       { return cleanText(m.String()) }
+func (m modelItem) FilterValue() string { return m.Title() }
+func (m modelItem) Title() string {
+	if m.ModelOption == (ModelOption{}) {
+		return i18n.T("tui_default_model")
+	}
+	return cleanText(m.String())
+}
 func (m modelItem) Description() string { return "" }
 
 // listMsg is a message for the list of one tab. The two lists send the same
@@ -131,27 +144,34 @@ type Model struct {
 	pattern string
 	model   ModelOption
 
-	text      string // the sanitized reply
-	held      string // an escape sequence that is not complete yet
-	running   bool
-	canceling bool // a cancel was asked, and the run has not ended yet
-	cancel    context.CancelFunc
-	updates   chan domain.StreamUpdate
-	errc      chan error
-	status    string
-	width     int
-	height    int
+	text       string // the sanitized reply
+	held       string // an escape sequence that is not complete yet
+	running    bool
+	canceling  bool   // a cancel was asked, and the run has not ended yet
+	doneStatus string // the status of a completed run, with its pattern and model
+	cancel     context.CancelFunc
+	updates    chan domain.StreamUpdate
+	errc       chan error
+	status     string
+	width      int
+	height     int
 }
 
 // New returns the start state of the TUI.
 func New(cfg Config) Model {
-	patterns := make([]list.Item, len(cfg.Patterns))
-	for i, p := range cfg.Patterns {
-		patterns[i] = patternItem(p)
+	// The first item of a non-empty list means "no pattern" or "default model".
+	var patterns, models []list.Item
+	if len(cfg.Patterns) > 0 {
+		patterns = append(patterns, patternItem(""))
 	}
-	models := make([]list.Item, len(cfg.Models))
-	for i, opt := range cfg.Models {
-		models[i] = modelItem{opt}
+	for _, p := range cfg.Patterns {
+		patterns = append(patterns, patternItem(p))
+	}
+	if len(cfg.Models) > 0 {
+		models = append(models, modelItem{})
+	}
+	for _, opt := range cfg.Models {
+		models = append(models, modelItem{opt})
 	}
 
 	input := textarea.New()
@@ -161,6 +181,7 @@ func New(cfg Config) Model {
 	input.MaxWidth = 0
 	input.Placeholder = i18n.T("tui_input_placeholder")
 	input.SetValue(lineFeeds(cfg.Input))
+	lost := strings.Count(lineFeeds(cfg.Input), "\n")+1 > tuiMaxInputLines
 
 	output := viewport.New()
 	output.SoftWrap = true
@@ -178,27 +199,28 @@ func New(cfg Config) Model {
 	}
 	if cfg.Notice != "" {
 		// As for a run error: the status line shows the first line, and the output tab the rest.
-		msg := cleanText(cfg.Notice)
+		msg := displayText(cfg.Notice)
 		first, _, _ := strings.Cut(msg, "\n")
 		m.status = first
 		m.appendOutput(msg + "\n")
 	}
-	for i, p := range cfg.Patterns {
-		if p == cfg.Pattern {
+	for i, it := range m.patterns.Items() {
+		if p, ok := it.(patternItem); ok && string(p) == cfg.Pattern {
 			m.patterns.Select(i)
+			break
 		}
 	}
 	start := cfg.Model
 	if start == (ModelOption{}) {
 		start = cfg.Default
 	}
-	for i, opt := range cfg.Models {
-		if sameModel(opt, start) {
+	for i, it := range m.models.Items() {
+		if opt, ok := it.(modelItem); ok && sameModel(opt.ModelOption, start) {
 			m.models.Select(i)
 			break
 		}
 	}
-	if m.input.LineCount() >= tuiMaxInputLines {
+	if lost {
 		m.status = i18n.T("tui_status_input_limit")
 	}
 	m.resize()
@@ -287,13 +309,13 @@ func (m Model) finishRun(err error) (tea.Model, tea.Cmd) {
 	m.cancel, m.updates, m.errc = nil, nil, nil
 	switch {
 	case err == nil:
-		m.status = i18n.T("tui_status_done")
+		m.status = m.doneStatus
 	case errors.Is(err, context.Canceled):
 		m.status = i18n.T("tui_status_canceled")
 	default:
 		// The status line shows the first line of the error. The output
 		// tab shows all of it.
-		msg := cleanText(err.Error())
+		msg := displayText(err.Error())
 		first, _, _ := strings.Cut(msg, "\n")
 		m.status = fmt.Sprintf(i18n.T("tui_status_error"), first)
 		m.appendOutput("\n" + msg + "\n")
@@ -324,23 +346,8 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+s":
 		return m.startRun()
 	case "enter":
-		// Enter chooses the item under the cursor. While the user types a
-		// filter, the list handles Enter and applies the filter.
-		switch {
-		case m.focus == TabPatterns && m.patterns.FilterState() != list.Filtering:
-			if item, ok := m.patterns.SelectedItem().(patternItem); ok {
-				m.pattern = string(item)
-				cmd := m.setFocus(TabModels)
-				return m, cmd
-			}
-			return m, nil
-		case m.focus == TabModels && m.models.FilterState() != list.Filtering:
-			if item, ok := m.models.SelectedItem().(modelItem); ok {
-				m.model = item.ModelOption
-				cmd := m.setFocus(TabInput)
-				return m, cmd
-			}
-			return m, nil
+		if next, cmd, ok := m.choose(); ok {
+			return next, cmd
 		}
 	case "home":
 		if m.focus == TabOutput {
@@ -354,6 +361,29 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, m.updateFocused(msg)
+}
+
+// choose takes the item under the cursor on the pattern or model tab. The
+// third result is false when enter is not a choice, for example while the
+// user types a filter. The list then handles enter.
+func (m Model) choose() (tea.Model, tea.Cmd, bool) {
+	switch {
+	case m.focus == TabPatterns && m.patterns.FilterState() != list.Filtering:
+		if item, ok := m.patterns.SelectedItem().(patternItem); ok {
+			m.pattern = string(item)
+			cmd := m.setFocus(TabModels)
+			return m, cmd, true
+		}
+		return m, nil, true
+	case m.focus == TabModels && m.models.FilterState() != list.Filtering:
+		if item, ok := m.models.SelectedItem().(modelItem); ok {
+			m.model = item.ModelOption
+			cmd := m.setFocus(TabInput)
+			return m, cmd, true
+		}
+		return m, nil, true
+	}
+	return m, nil, false
 }
 
 // updateFocused sends msg to the widget of the focused tab.
@@ -425,8 +455,9 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	send := m.cfg.Send
 	go func() {
 		err := callSend(ctx, send, req, updates)
-		// A cancel shows as canceled, even when the vendor returned another error.
-		if ctx.Err() != nil {
+		// A cancel shows as canceled, even when the vendor returned another
+		// error. A nil error means the reply is complete, so it stays done.
+		if err != nil && ctx.Err() != nil {
 			err = ctx.Err()
 		}
 		errc <- err
@@ -438,6 +469,7 @@ func (m Model) startRun() (tea.Model, tea.Cmd) {
 	m.output.GotoTop()
 	m.running = true
 	m.cancel, m.updates, m.errc = cancel, updates, errc
+	m.doneStatus = fmt.Sprintf(i18n.T("tui_status_done_run"), m.patternLabel(), m.modelLabel())
 	m.status = fmt.Sprintf(i18n.T("tui_status_running"), m.patternLabel(), m.modelLabel())
 	m.setFocus(TabOutput)
 	return m, m.waitForStream()
@@ -500,17 +532,24 @@ func (m *Model) appendOutput(s string) {
 	}
 }
 
-// sgrSequence matches a color or style sequence. SanitizeTerminalOutput
-// keeps these sequences, but the TUI shows plain text.
-var sgrSequence = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
-
 var cleanReplacer = strings.NewReplacer("\r", "", "\t", "    ")
 
 // cleanText removes all escape sequences and control characters, except
 // newline, so that model output cannot change the layout. It changes tabs to
 // spaces, because a tab has no fixed width.
 func cleanText(s string) string {
-	return cleanReplacer.Replace(sgrSequence.ReplaceAllString(domain.SanitizeTerminalOutput(s), ""))
+	return cleanReplacer.Replace(domain.RemoveStyleSequences(domain.SanitizeTerminalOutput(s)))
+}
+
+// urlUserInfo matches the user name and password of a URL, for example
+// http://user:password@host.
+var urlUserInfo = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/@]+@`)
+
+// displayText prepares an error or a notice for the screen. It hides the
+// user name and password of any URL in it, because a provider error can
+// contain the request URL.
+func displayText(s string) string {
+	return cleanText(urlUserInfo.ReplaceAllString(s, "${1}***@"))
 }
 
 // patternLabel and modelLabel return the names as they are shown. The names

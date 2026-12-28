@@ -832,6 +832,7 @@ Application Options:
       --dry-run                     Show what would be sent to the model without actually sending it
       --serve                       Serve the Fabric Rest API
       --serveOllama                 Serve the Fabric Rest API with ollama endpoints
+      --tui                         Open the interactive terminal UI
       --address=                    The address to bind the REST API (default: :8080)
       --api-key=                    API key used to secure server routes
       --cors-origins=               Browser origins that can call the server (repeatable; * for all)
@@ -938,8 +939,12 @@ Keys: `tab` and `shift+tab` switch tabs, `enter` chooses the item under the curs
 
 - Without `-m`, the TUI uses the model from `-V` (or `FABRIC_MODEL_<PATTERN>`, or the default). With `-m` and no `-V`, a model that two vendors offer is an error. Use `-V` to choose one.
 - The reply goes to the Output tab only. These flags are refused: `--output`, `--copy`, `--notification`, `--notification-command`, `--workflow`, `--print-prompt`, `--image-file`, `--suppress-think`, `--extract`, `--extract-last`, `--show-metadata` and `--output-session`. A value set in the YAML config file refuses the TUI too.
-- The TUI does not show the sources of `--search`.
-- The input keeps at most 10000 lines. A tab shows as four spaces.
+- With `--search`, the OpenAI stream shows the sources. The Anthropic stream does not show them.
+- The input stops at 10000 lines. A tab in the reply shows as four spaces.
+- The TUI needs a terminal for input and output. Piped input or redirected output stops the TUI with an error.
+- An unknown `-p` pattern shows a notice in the status line. The TUI starts with no pattern selected.
+- Model list failures and a `--readability` error show as notices in the status line, not on the screen.
+- With `--debug`, debug output goes to a private temporary file while the TUI runs. The path is printed when the TUI exits.
 - The `create_coding_feature` pattern and TTS models do not run in the TUI.
 
 ### Dry Run Mode

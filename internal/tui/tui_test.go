@@ -98,7 +98,9 @@ func runCmd(cmd tea.Cmd) []tea.Msg {
 			return nil
 		}
 		return []tea.Msg{msg}
-	case <-time.After(50 * time.Millisecond):
+	// A quick command finishes well inside this limit, also on a loaded CI runner.
+	// Blink timers never finish, so each one costs this wait.
+	case <-time.After(500 * time.Millisecond):
 		return nil
 	}
 }
@@ -160,11 +162,11 @@ func TestNewSelectsStartValues(t *testing.T) {
 	cfg.Input = "hello"
 	m := New(cfg)
 
-	if got := m.patterns.Index(); got != 2 {
-		t.Errorf("pattern cursor on %d, want 2", got)
+	if got := m.patterns.Index(); got != 3 {
+		t.Errorf("pattern cursor on %d, want 3", got)
 	}
-	if got := m.models.Index(); got != 1 {
-		t.Errorf("model cursor on %d, want 1", got)
+	if got := m.models.Index(); got != 2 {
+		t.Errorf("model cursor on %d, want 2", got)
 	}
 	if m.pattern != "summarize_paper" || m.model != cfg.Model {
 		t.Errorf("selection = %q, %v", m.pattern, m.model)
@@ -176,7 +178,7 @@ func TestNewSelectsStartValues(t *testing.T) {
 
 func TestModelLabels(t *testing.T) {
 	m := New(testConfig(nil))
-	item := m.models.Items()[1].(modelItem)
+	item := m.models.Items()[2].(modelItem)
 	if item.Title() != "Anthropic|claude-sonnet" || item.FilterValue() != item.Title() {
 		t.Errorf("label = %q, filter value = %q", item.Title(), item.FilterValue())
 	}
@@ -253,7 +255,7 @@ func TestInputEditing(t *testing.T) {
 
 func TestRunNeedsPatternOrInput(t *testing.T) {
 	called := false
-	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+	m := New(testConfig(func(context.Context, Request, chan<- domain.StreamUpdate) error {
 		called = true
 		return nil
 	}))
@@ -268,13 +270,14 @@ func TestRunNeedsPatternOrInput(t *testing.T) {
 
 func TestRunStreamsOutput(t *testing.T) {
 	var got Request
-	send := func(_ context.Context, req Request, updates chan domain.StreamUpdate) error {
+	send := func(_ context.Context, req Request, updates chan<- domain.StreamUpdate) error {
 		got = req
 		// The second part ends in the middle of an escape sequence.
 		for _, c := range []string{"Hello \x1b[3", "1mworld\x1b[0m\r\n", "\x1b]52;c;ZXZpbA==\x07line\t2"} {
 			updates <- content(c)
 		}
 		updates <- domain.StreamUpdate{Type: domain.StreamTypeUsage, Usage: &domain.UsageMetadata{TotalTokens: 1}}
+		updates <- domain.StreamUpdate{Type: domain.StreamTypeError, Content: "not reply text"}
 		return nil
 	}
 	cfg := testConfig(send)
@@ -290,6 +293,9 @@ func TestRunStreamsOutput(t *testing.T) {
 	if m.focus != TabOutput {
 		t.Errorf("focus = %v, want Output", m.focus)
 	}
+	if want := fmt.Sprintf(i18n.T("tui_status_running"), "summarize", "OpenAI|gpt-4o"); m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
+	}
 	// A second ctrl+s does not start a second run.
 	if _, cmd2 := update(t, m, key("ctrl+s")); cmd2 != nil {
 		t.Error("second run started while the first runs")
@@ -304,8 +310,8 @@ func TestRunStreamsOutput(t *testing.T) {
 	if m.text != "Hello world\nline    2" {
 		t.Errorf("output = %q", m.text)
 	}
-	if m.status != i18n.T("tui_status_done") {
-		t.Errorf("status = %q, want done", m.status)
+	if want := fmt.Sprintf(i18n.T("tui_status_done_run"), "summarize", "OpenAI|gpt-4o"); m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
 	}
 	if !strings.Contains(m.View().Content, "line    2") {
 		t.Errorf("View() does not show the output:\n%s", m.View().Content)
@@ -313,7 +319,7 @@ func TestRunStreamsOutput(t *testing.T) {
 }
 
 func TestRunShowsError(t *testing.T) {
-	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+	m := New(testConfig(func(context.Context, Request, chan<- domain.StreamUpdate) error {
 		return errors.New("no API key")
 	}))
 	m.input.SetValue("text")
@@ -326,7 +332,7 @@ func TestRunShowsError(t *testing.T) {
 
 func TestCancelRun(t *testing.T) {
 	started := make(chan struct{})
-	send := func(ctx context.Context, _ Request, updates chan domain.StreamUpdate) error {
+	send := func(ctx context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
 		updates <- content("partial")
 		close(started)
 		<-ctx.Done()
@@ -335,7 +341,11 @@ func TestCancelRun(t *testing.T) {
 	m := New(testConfig(send))
 	m.input.SetValue("text")
 	m, cmd := update(t, m, key("ctrl+s"))
-	<-started
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run did not start")
+	}
 
 	// ctrl+c cancels the run. It does not quit.
 	m, quit := update(t, m, key("ctrl+c"))
@@ -361,7 +371,7 @@ func TestCancelRun(t *testing.T) {
 }
 
 func TestEscCancelsRun(t *testing.T) {
-	send := func(ctx context.Context, _ Request, _ chan domain.StreamUpdate) error {
+	send := func(ctx context.Context, _ Request, _ chan<- domain.StreamUpdate) error {
 		<-ctx.Done()
 		return ctx.Err()
 	}
@@ -405,6 +415,33 @@ func TestOutputFollowsAndScrolls(t *testing.T) {
 	}
 }
 
+func TestViewShowsState(t *testing.T) {
+	cfg := testConfig(nil)
+	cfg.Pattern, cfg.Input = "write_essay", "my input"
+	cfg.Model = ModelOption{Vendor: "Anthropic", Model: "claude-sonnet"}
+	m := New(cfg)
+	m, _ = update(t, m, content("my reply"))
+	m.status = "my status"
+	header := fmt.Sprintf(i18n.T("tui_header"), "write_essay", "Anthropic|claude-sonnet")
+	for p, body := range []string{"extract_wisdom", "OpenAI|gpt-4o", "my input", "my reply"} {
+		m.focus = Tab(p)
+		lines := strings.Split(m.View().Content, "\n")
+		n := len(lines)
+		if lines[0] != header {
+			t.Errorf("%v: header = %q, want %q", m.focus, lines[0], header)
+		}
+		if !strings.Contains(lines[1], activeTabStyle.Render(m.focus.String())) {
+			t.Errorf("%v: tab line = %q", m.focus, lines[1])
+		}
+		if !strings.Contains(strings.Join(lines[2:n-2], "\n"), body) {
+			t.Errorf("%v: body does not show %q", m.focus, body)
+		}
+		if lines[n-2] != "my status" || lines[n-1] != m.help() {
+			t.Errorf("%v: last lines = %q", m.focus, lines[n-2:])
+		}
+	}
+}
+
 func TestViewFitsWindow(t *testing.T) {
 	cfg := testConfig(nil)
 	cfg.Input = strings.Repeat("入力テキスト ", 10)
@@ -429,14 +466,14 @@ func TestViewFitsWindow(t *testing.T) {
 func TestNewSelectsDefaultAndIgnoresCase(t *testing.T) {
 	cfg := testConfig(nil)
 	cfg.Default = ModelOption{Vendor: "Anthropic", Model: "claude-sonnet"}
-	if got := New(cfg).models.Index(); got != 1 {
-		t.Errorf("empty model: cursor on %d, want the default at 1", got)
+	if got := New(cfg).models.Index(); got != 2 {
+		t.Errorf("empty model: cursor on %d, want the default at 2", got)
 	}
 
 	cfg = testConfig(nil)
 	cfg.Model = ModelOption{Model: "CLAUDE-SONNET"}
-	if got := New(cfg).models.Index(); got != 1 {
-		t.Errorf("model without vendor: cursor on %d, want 1", got)
+	if got := New(cfg).models.Index(); got != 2 {
+		t.Errorf("model without vendor: cursor on %d, want 2", got)
 	}
 }
 
@@ -460,7 +497,7 @@ func TestSecondCtrlCQuitsStuckRun(t *testing.T) {
 	block := make(chan struct{})
 	t.Cleanup(func() { close(block) })
 	// The send ignores ctx, so the run does not stop when canceled.
-	send := func(context.Context, Request, chan domain.StreamUpdate) error {
+	send := func(context.Context, Request, chan<- domain.StreamUpdate) error {
 		<-block
 		return nil
 	}
@@ -482,7 +519,7 @@ func TestSecondCtrlCQuitsStuckRun(t *testing.T) {
 }
 
 func TestRunErrorShowsFirstLineAndFullOutput(t *testing.T) {
-	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+	m := New(testConfig(func(context.Context, Request, chan<- domain.StreamUpdate) error {
 		return errors.New("first line\n\x1b]52;c;ZXZpbA==\x07second line")
 	}))
 	m.input.SetValue("text")
@@ -498,7 +535,7 @@ func TestRunErrorShowsFirstLineAndFullOutput(t *testing.T) {
 }
 
 func TestRunPanicBecomesError(t *testing.T) {
-	m := New(testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+	m := New(testConfig(func(context.Context, Request, chan<- domain.StreamUpdate) error {
 		panic("boom")
 	}))
 	m.input.SetValue("text")
@@ -539,7 +576,7 @@ func TestCRLFInputBecomesLF(t *testing.T) {
 
 func TestRunWithOnlyExtraContent(t *testing.T) {
 	started := false
-	cfg := testConfig(func(context.Context, Request, chan domain.StreamUpdate) error {
+	cfg := testConfig(func(context.Context, Request, chan<- domain.StreamUpdate) error {
 		started = true
 		return nil
 	})
@@ -561,7 +598,7 @@ func TestNoticeShowsAtStart(t *testing.T) {
 
 func TestStreamedChunksAreJoined(t *testing.T) {
 	var want strings.Builder
-	send := func(_ context.Context, _ Request, updates chan domain.StreamUpdate) error {
+	send := func(_ context.Context, _ Request, updates chan<- domain.StreamUpdate) error {
 		for i := range 500 {
 			c := fmt.Sprintf("%d,", i)
 			want.WriteString(c)

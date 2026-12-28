@@ -117,7 +117,8 @@ func (o *VendorsManager) readModels() (ret *VendorsModels, err error) {
 	for result := range resultsChan {
 		if result.err != nil {
 			failed++
-			fmt.Println(result.vendorName, result.err)
+			// The caller prints the failure, or shows it in the TUI.
+			ret.Failures = append(ret.Failures, fmt.Sprintf("%s %v", result.vendorName, result.err))
 		} else {
 			sort.Slice(result.models, func(i, j int) bool {
 				return strings.ToLower(result.models[i]) < strings.ToLower(result.models[j])

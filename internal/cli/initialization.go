@@ -10,8 +10,9 @@ import (
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 )
 
-const ConfigDirPerms os.FileMode = 0755
-const EnvFilePerms os.FileMode = 0644
+// The config folder and the .env file hold API keys, so only the owner can read them.
+const ConfigDirPerms os.FileMode = 0700
+const EnvFilePerms os.FileMode = 0600
 
 func initializeFabric(searchOnly bool) (registry *core.PluginRegistry, err error) {
 	var homedir string

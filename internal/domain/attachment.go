@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/gabriel-vasile/mimetype"
@@ -147,8 +148,13 @@ func NewAttachment(value string) (ret *Attachment, err error) {
 	return
 }
 
+// attachmentTimeout bounds the request for a URL attachment. Without a bound, a
+// server that does not answer blocks the run, and the TUI cannot leave it.
+var attachmentTimeout = 30 * time.Second
+
 func detectMimeTypeFromURL(url string) (string, error) {
-	resp, err := http.Head(url)
+	client := &http.Client{Timeout: attachmentTimeout}
+	resp, err := client.Head(url)
 	if err != nil {
 		return "", err
 	}

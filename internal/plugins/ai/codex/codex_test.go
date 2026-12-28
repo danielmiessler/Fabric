@@ -1137,3 +1137,38 @@ func TestSendReturnsErrorEvent(t *testing.T) {
 		t.Fatalf("Send() text = %q, want empty", text)
 	}
 }
+
+// A cancel during the refresh must not drop the rotated refresh token.
+func TestEnsureAccessTokenRefreshSurvivesCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	authServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/oauth/token" {
+			http.NotFound(w, r)
+			return
+		}
+		// The run is canceled while the server handles the refresh.
+		cancel()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(refreshResponse{
+			IDToken:      testJWT("acct_cancel", time.Now().Add(2*time.Hour)),
+			AccessToken:  testJWT("acct_cancel", time.Now().Add(2*time.Hour)),
+			RefreshToken: "refresh-after-cancel",
+		})
+	}))
+	defer authServer.Close()
+
+	client := NewClient()
+	client.ApiBaseURL.Value = "https://example.invalid"
+	client.AuthBaseURL.Value = authServer.URL
+	client.RefreshToken.Value = "refresh-old"
+	client.AccessToken.Value = testJWT("acct_cancel", time.Now().Add(-time.Hour))
+	client.AccountID.Value = "acct_cancel"
+
+	if _, _, err := client.ensureAccessToken(ctx, false); err != nil {
+		t.Fatalf("ensureAccessToken() error = %v", err)
+	}
+	if client.RefreshToken.Value != "refresh-after-cancel" {
+		t.Fatalf("refresh token = %q, want refresh-after-cancel", client.RefreshToken.Value)
+	}
+}

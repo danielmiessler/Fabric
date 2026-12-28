@@ -62,8 +62,10 @@ func handleListingCommands(currentFlags *Flags, fabricDb *fsdb.Db, registry *cor
 	if currentFlags.ListAllModels {
 		var models *ai.VendorsModels
 		if models, err = registry.VendorManager.GetModels(); err != nil {
+			models.PrintFailures()
 			return true, err
 		}
+		models.PrintFailures()
 
 		if currentFlags.Vendor != "" {
 			models = models.FilterByVendor(currentFlags.Vendor)

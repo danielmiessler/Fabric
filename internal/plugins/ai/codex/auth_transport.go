@@ -80,7 +80,9 @@ func (c *Client) ensureAccessTokenLocked(ctx context.Context, forceRefresh bool)
 		}
 	}
 
-	refreshed, err := c.refreshAccessToken(ctx)
+	// The server may rotate the refresh token before the reply reaches Fabric.
+	// A cancel must not drop the new token, so the refresh ignores the cancel.
+	refreshed, err := c.refreshAccessToken(context.WithoutCancel(ctx))
 	if err != nil {
 		return "", "", err
 	}

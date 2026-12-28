@@ -83,7 +83,7 @@ jobs:
         run: find "$(go env GOCACHE)" -type f -exec touch {} +
 
       - name: Run race tests
-        run: go test -race ./internal/plugins/... ./internal/server/... ./internal/core/...
+        run: go test -race ./internal/cli/... ./internal/tui/... ./internal/plugins/... ./internal/server/... ./internal/core/...
 
   formatting:
     name: Check formatting

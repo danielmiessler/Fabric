@@ -31,6 +31,13 @@ func init() {
 	// A missing registry file is not fatal. Extension calls then fail at lookup.
 }
 
+// SetExtensionQuiet hides the "Executing command" line of extension calls in
+// patterns. The TUI calls it once, before its first run, because the line
+// would draw over the screen.
+func SetExtensionQuiet(quiet bool) {
+	extensionManager.executor.quiet = quiet
+}
+
 var pluginPattern = regexp.MustCompile(`\{\{plugin:([^:]+):([^:]+)(?::([^}]+))?\}\}`)
 var extensionPattern = regexp.MustCompile(`\{\{ext:([^:]+):([^:]+)(?::([^}]+))?\}\}`)
 

@@ -83,6 +83,7 @@ var flagDescriptionMap = map[string]string{
 	"dry-run":                    "show_dry_run",
 	"serve":                      "serve_fabric_rest_api",
 	"serveOllama":                "serve_fabric_api_ollama_endpoints",
+	"tui":                        "open_terminal_ui",
 	"address":                    "address_to_bind_rest_api",
 	"api-key":                    "api_key_secure_server_routes",
 	"cors-origins":               "cors_origins_help",

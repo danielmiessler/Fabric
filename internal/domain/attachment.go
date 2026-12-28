@@ -2,6 +2,7 @@ package domain
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/gabriel-vasile/mimetype"
@@ -114,10 +116,18 @@ func (a *Attachment) Base64Content() (ret string, err error) {
 	return
 }
 
+// NewAttachment is NewAttachmentContext without a context. Its URL request
+// runs until the attachment timeout.
 func NewAttachment(value string) (ret *Attachment, err error) {
+	return NewAttachmentContext(context.Background(), value)
+}
+
+// NewAttachmentContext loads the attachment. ctx ends the request for a URL, so
+// the TUI can stop it when the user cancels the run.
+func NewAttachmentContext(ctx context.Context, value string) (ret *Attachment, err error) {
 	if isURL(value) {
 		var mimeType string
-		if mimeType, err = detectMimeTypeFromURL(value); err != nil {
+		if mimeType, err = detectMimeTypeFromURL(ctx, value); err != nil {
 			return
 		}
 		ret = &Attachment{
@@ -147,8 +157,17 @@ func NewAttachment(value string) (ret *Attachment, err error) {
 	return
 }
 
-func detectMimeTypeFromURL(url string) (string, error) {
-	resp, err := http.Head(url)
+// attachmentTimeout bounds the request for a URL attachment. Without a bound, a
+// server that does not answer blocks the run, and the TUI cannot leave it.
+var attachmentTimeout = 30 * time.Second
+
+func detectMimeTypeFromURL(ctx context.Context, url string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+	if err != nil {
+		return "", err
+	}
+	client := &http.Client{Timeout: attachmentTimeout}
+	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
 	}

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.676 (2026-12-28)
+
+### PR [#2509](https://github.com/danielmiessler/Fabric/pull/2509) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): check the -o file before calling the model
+
+- Fix(cli): check the -o file before calling the model
+- Stop with the same error before a transcription, a YouTube download or a model call when the `-o` file already exists. Before, the check came after the answer, so the calls were wasted.
+
 ## v1.4.675 (2026-12-28)
 
 ### PR [#2511](https://github.com/danielmiessler/Fabric/pull/2511) by [sunsiyuan](https://github.com/sunsiyuan), [technoabsurdist](https://github.com/technoabsurdist) and [ksylvan](https://github.com/ksylvan): feat(providers): add HaryAI and Wafer as OpenAI-compatible providers

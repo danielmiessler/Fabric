@@ -233,13 +233,8 @@ loop:
 			sources = searchResultSources(&incomplete.Response)
 			usage = responseUsage(incomplete.Response)
 		case string(constant.Error("").Default()):
-			// Responses API error events have no top-level "error" field, so ssestream
-			// delivers them as typed events instead of returning a StreamError.
-			streamErr := event.AsError()
-			failure = failedResponseError(responses.ResponseError{
-				Code:    responses.ResponseErrorCode(streamErr.Code),
-				Message: streamErr.Message,
-			})
+			// Error events have no top-level "error" field. ssestream does not make them a StreamError.
+			failure = failedResponseError(responses.ResponseError{Code: responses.ResponseErrorCode(event.Code), Message: event.Message})
 			break loop
 		case string(constant.ResponseFailed("").Default()):
 			// A failed response ends the stream without an SDK error.
@@ -301,7 +296,11 @@ func withProviderErrorMessage(err error) error {
 	return fmt.Errorf("%w: %s", err, apiErr.Message)
 }
 
+// failedResponseError omits the code when the provider sends none, as codex does.
 func failedResponseError(e responses.ResponseError) error {
+	if e.Code == "" {
+		return errors.New(e.Message)
+	}
 	return fmt.Errorf(i18n.T("openai_response_failed"), e.Message, e.Code)
 }
 

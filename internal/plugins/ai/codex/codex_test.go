@@ -1117,31 +1117,23 @@ func TestSendStreamReturnsErrorEvent(t *testing.T) {
 }
 
 func TestSendReturnsErrorEvent(t *testing.T) {
-	const delta = `data: {"type":"response.output_text.delta","delta":"partial"}`
-	for name, frames := range map[string][]string{
-		"after some text": {delta, errorEventFrame},
-		"before any text": {errorEventFrame},
-	} {
-		t.Run(name, func(t *testing.T) {
-			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "text/event-stream")
-				for _, frame := range frames {
-					writeSSE(w, frame)
-				}
-			}))
-			defer apiServer.Close()
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, `data: {"type":"response.output_text.delta","delta":"partial"}`)
+		writeSSE(w, errorEventFrame)
+		writeSSE(w, `data: {"type":"response.output_text.delta","delta":"LATE"}`)
+	}))
+	defer apiServer.Close()
 
-			client := newConfiguredTestClient(t, apiServer.URL, "acct_err", testJWT("acct_err", time.Now().Add(time.Hour)))
+	client := newConfiguredTestClient(t, apiServer.URL, "acct_err", testJWT("acct_err", time.Now().Add(time.Hour)))
 
-			text, err := client.Send(context.Background(), []*chat.ChatCompletionMessage{
-				{Role: chat.ChatMessageRoleUser, Content: "Hello"},
-			}, &domain.ChatOptions{Model: "gpt-5.4"})
-			if want := "Stream aborted. (server_error)"; err == nil || err.Error() != want {
-				t.Fatalf("Send() error = %v, want %q", err, want)
-			}
-			if text != "" {
-				t.Fatalf("Send() text = %q, want empty", text)
-			}
-		})
+	text, err := client.Send(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+	}, &domain.ChatOptions{Model: "gpt-5.4"})
+	if want := "Stream aborted. (server_error)"; err == nil || err.Error() != want {
+		t.Fatalf("Send() error = %v, want %q", err, want)
+	}
+	if text != "" {
+		t.Fatalf("Send() text = %q, want empty", text)
 	}
 }

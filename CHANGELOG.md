@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.679 (2026-12-28)
+
+### PR [#2513](https://github.com/danielmiessler/Fabric/pull/2513) by [ilyazub](https://github.com/ilyazub): feat: add SerpApi web search (--serpapi_search)
+
+- Added `--serpapi_search` (SerpApi, `SERPAPI_API_KEY`, optional `SERPAPI_ENGINE`) using `searchutil.NewHTTPClient`, `searchutil.Do`, and `searchutil.Section`.
+
 ## v1.4.678 (2026-12-28)
 
 ### PR [#2512](https://github.com/danielmiessler/Fabric/pull/2512) by [garvit-pandia](https://github.com/garvit-pandia) and [ksylvan](https://github.com/ksylvan): fix(cli): use FABRIC_MODEL_<PATTERN> in workflow steps

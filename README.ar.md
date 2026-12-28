@@ -350,6 +350,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Nodecode
 - NotHoly
 - Novita AI
+- OakLM
 - OpenCode Go
 - OpenCode Zen
 - OpenLux

@@ -1,3 +1,0 @@
-### PR [#2519](https://github.com/danielmiessler/Fabric/pull/2519) by [dholakashyap](https://github.com/dholakashyap): fix(anthropic): send valid parameters with a thinking budget
-
-- Make `--thinking=low`, `medium`, `high` and numbers work with Claude Haiku 4.5, Opus 4.5, Sonnet 4.6 and Opus 4.6. Before, the API refused each request because of its `temperature`, `max_tokens` or budget.

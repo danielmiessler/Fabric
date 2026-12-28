@@ -16,16 +16,18 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools"
 )
 
-// stepVendor records each input. Set firstReply to give the first step a different reply.
+// stepVendor records each input and model. Set firstReply to give the first step a different reply.
 type stepVendor struct {
 	*dryrun.Client
 	reply       string
 	firstReply  string
 	providerErr error
 	inputs      []string
+	models      []string
 }
 
-func (v *stepVendor) Send(_ context.Context, msgs []*chat.ChatCompletionMessage, _ *domain.ChatOptions) (string, error) {
+func (v *stepVendor) Send(_ context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (string, error) {
+	v.models = append(v.models, opts.Model)
 	v.inputs = append(v.inputs, msgs[len(msgs)-1].Content)
 	if len(v.inputs) == 1 && v.firstReply != "" {
 		return v.firstReply, nil

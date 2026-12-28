@@ -4,8 +4,9 @@ package geminicommon
 import (
 	"context"
 	"fmt"
-	"github.com/danielmiessler/fabric/internal/i18n"
 	"strings"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/util"

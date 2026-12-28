@@ -4,11 +4,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"github.com/danielmiessler/fabric/internal/i18n"
 	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
 type tokenClaims struct {

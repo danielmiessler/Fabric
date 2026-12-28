@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/danielmiessler/fabric/internal/i18n"
 	"io"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/openai/openai-go/v3/shared"
 )

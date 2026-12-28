@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/danielmiessler/fabric/internal/i18n"
 	"maps"
 	"os"
 	"strings"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"

@@ -1,4 +1,7 @@
-### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot) and [ksylvan](https://github.com/ksylvan): feat(youtube): add Suprsonic as an opt-in transcript source
+### PR [#2476](https://github.com/danielmiessler/Fabric/pull/2476) by [founden-bot](https://github.com/founden-bot): feat(youtube): add Suprsonic as an opt-in transcript source
 
-- Added Suprsonic (`SUPRSONIC_API_KEY`) as an opt-in source for YouTube transcripts, asked after Tapline and TranscriptFetch and before yt-dlp.
-- It reads YouTube's own captions and never transcribes audio. When the video has no track in the requested language, it asks for the language spoken in the video.
+- Added Suprsonic as an opt-in transcript source for YouTube processing.
+- Refactored shared transcript HTTP and WebVTT logic into `internal/tools/transcriptutil`, allowing each client to act as a transcript source and removing the need for three separate adapters.
+- Fixed Suprsonic error handling to read documented error details, report unknown caption languages, and avoid extra requests that could consume credits.
+- Removed the pricing link from HTTP 402 errors and pointed Suprsonic setup text to the vendor-neutral provider URL across all locales.
+- Localized CLI and provider errors with 48 new translation keys across 14 locales, and improved WebVTT caption handling by preserving angle brackets and arrows.

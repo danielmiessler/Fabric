@@ -351,6 +351,7 @@ func (an *Client) SendStream(
 		stream = an.client.Messages.NewStreaming(ctx, params, samplingOpts...)
 	}
 
+	var citations []anthropic.TextCitationUnion
 	for stream.Next() {
 		event := stream.Current()
 
@@ -359,6 +360,11 @@ func (an *Client) SendStream(
 				Type:    domain.StreamTypeContent,
 				Content: event.Delta.Text,
 			}
+		}
+
+		// Each citation comes in its own citations_delta event.
+		if event.Delta.Type == "citations_delta" {
+			citations = append(citations, anthropic.TextCitationUnion(event.Delta.Citation))
 		}
 
 		if event.Message.Usage.InputTokens != 0 || event.Message.Usage.OutputTokens != 0 {
@@ -384,6 +390,11 @@ func (an *Client) SendStream(
 
 	if streamErr := stream.Err(); streamErr != nil {
 		err = fmt.Errorf(i18n.T("anthropic_stream_error"), streamErr)
+	} else if sources := formatSources(citations); sources != "" {
+		channel <- domain.StreamUpdate{
+			Type:    domain.StreamTypeContent,
+			Content: sources,
+		}
 	}
 	close(channel)
 	return
@@ -468,41 +479,44 @@ func (an *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, 
 	}
 
 	var textParts []string
-	var citations []string
-	citationMap := make(map[string]bool) // To prevent duplicate citations
+	var citations []anthropic.TextCitationUnion
 
 	for _, block := range message.Content {
 		if block.Type == "text" && block.Text != "" {
 			textParts = append(textParts, block.Text)
+			citations = append(citations, block.Citations...)
+		}
+	}
 
-			for _, citation := range block.Citations {
-				if citation.Type == "web_search_result_location" {
-					citationKey := citation.URL + "|" + citation.Title
-					if !citationMap[citationKey] {
-						citationMap[citationKey] = true
-						citationText := fmt.Sprintf("- [%s](%s)", citation.Title, citation.URL)
-						if citation.CitedText != "" {
-							citationText += fmt.Sprintf(" - \"%s\"", citation.CitedText)
-						}
-						citations = append(citations, citationText)
-					}
+	ret = strings.Join(textParts, "") + formatSources(citations)
+
+	return
+}
+
+// formatSources returns the sources section for the web search citations of a
+// reply, without duplicates. It returns an empty string if there are none.
+func formatSources(citations []anthropic.TextCitationUnion) string {
+	var sources []string
+	citationMap := make(map[string]bool) // To prevent duplicate citations
+
+	for _, citation := range citations {
+		if citation.Type == "web_search_result_location" {
+			citationKey := citation.URL + "|" + citation.Title
+			if !citationMap[citationKey] {
+				citationMap[citationKey] = true
+				citationText := fmt.Sprintf("- [%s](%s)", citation.Title, citation.URL)
+				if citation.CitedText != "" {
+					citationText += fmt.Sprintf(" - \"%s\"", citation.CitedText)
 				}
+				sources = append(sources, citationText)
 			}
 		}
 	}
 
-	var resultBuilder strings.Builder
-	resultBuilder.WriteString(strings.Join(textParts, ""))
-
-	if len(citations) > 0 {
-		resultBuilder.WriteString("\n\n")
-		resultBuilder.WriteString(sourcesHeader)
-		resultBuilder.WriteString("\n\n")
-		resultBuilder.WriteString(strings.Join(citations, "\n"))
+	if len(sources) == 0 {
+		return ""
 	}
-	ret = resultBuilder.String()
-
-	return
+	return "\n\n" + sourcesHeader + "\n\n" + strings.Join(sources, "\n")
 }
 
 // ToMessages changes chat messages into Claude messages. The VertexAI plugin

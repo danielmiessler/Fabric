@@ -245,35 +245,13 @@ func TestCitationFormatting(t *testing.T) {
 		},
 	}
 
-	// This is a copy of the citation code in Send. The test does not call Send.
-	var textParts []string
-	var citations []string
-	citationMap := make(map[string]bool)
-
+	var result string
+	var citations []anthropic.TextCitationUnion
 	for _, block := range message.Content {
-		if block.Type == "text" && block.Text != "" {
-			textParts = append(textParts, block.Text)
-
-			for _, citation := range block.Citations {
-				if citation.Type == "web_search_result_location" {
-					citationKey := citation.URL + "|" + citation.Title
-					if !citationMap[citationKey] {
-						citationMap[citationKey] = true
-						citationText := "- [" + citation.Title + "](" + citation.URL + ")"
-						if citation.CitedText != "" {
-							citationText += " - \"" + citation.CitedText + "\""
-						}
-						citations = append(citations, citationText)
-					}
-				}
-			}
-		}
+		result += block.Text
+		citations = append(citations, block.Citations...)
 	}
-
-	result := strings.Join(textParts, "")
-	if len(citations) > 0 {
-		result += "\n\n## Sources\n\n" + strings.Join(citations, "\n")
-	}
+	result += formatSources(citations)
 
 	expectedText := "Based on recent research, artificial intelligence is advancing rapidly. Machine learning models are becoming more sophisticated."
 	if !strings.Contains(result, expectedText) {

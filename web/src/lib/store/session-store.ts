@@ -7,6 +7,25 @@ import { toastService } from '../services/toast-service';
 
 export const sessions = writable<Session[]>([]);
 
+interface StoredMessage {
+  role: string;
+  content?: string | { type?: string; text?: string }[];
+}
+
+// The server sends the session as { Name, Messages }. Messages is null for an
+// empty session, and one entry can also be null. A meta message is not part of
+// the conversation, and the server does not send it to the model. The content
+// is a list of parts when the message has an attachment.
+function chatMessages(data: { Messages?: (StoredMessage | null)[] | null }): Message[] {
+  return (data.Messages ?? []).flatMap((message) => {
+    if (!message || message.role === 'meta') return [];
+    const content = Array.isArray(message.content)
+      ? message.content.flatMap((part) => part.text ?? []).join('\n')
+      : message.content ?? '';
+    return [{ role: message.role as Message['role'], content }];
+  });
+}
+
 export const sessionAPI = {
   ...createStorageAPI<Session>('sessions'),
 
@@ -26,7 +45,7 @@ export const sessionAPI = {
           const data = await response.json();
           return {
             Name: name,
-            Message: Array.isArray(data.Message) ? data.Message : [],
+            Message: chatMessages(data),
             Session: data.Session
           };
         } catch (error) {
@@ -96,9 +115,7 @@ export const sessionAPI = {
       if (!response.ok) {
         throw new Error(`Failed to load session: ${response.statusText}`);
       }
-      const data = await response.json();
-      const messages = Array.isArray(data.Message) ? data.Message : [];
-      return messages;
+      return chatMessages(await response.json());
     } catch (error) {
       console.error(`Error loading session messages for ${sessionName}:`, error);
       throw error;

@@ -148,6 +148,7 @@ function __fabric_register_completions
         complete -c $cmd -l extract-last -d "Output only the last fenced code block from the response"
         complete -c $cmd -s d -l changeDefaultModel -d "Change default model"
         complete -c $cmd -l playlist -d "Prefer playlist over video if both ids are present in the URL"
+        complete -c $cmd -l playlist-skip-errors -d "Skip failed videos in a YouTube playlist and report them on stderr"
         complete -c $cmd -l transcript -d "Grab transcript from YouTube video and send to chat"
         complete -c $cmd -l transcript-with-timestamps -d "Grab transcript from YouTube video with timestamps"
         complete -c $cmd -l visual -d "Extract visual data from video using OCR and FFmpeg"

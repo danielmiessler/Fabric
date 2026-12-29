@@ -291,6 +291,89 @@ func TestYouTubePlaylistDefaultTranscript(t *testing.T) {
 		assert.Contains(t, err.Error(), "vidB")
 		assert.Contains(t, err.Error(), "Beta Video")
 	})
+
+	t.Run("skip a failed last video without suppressing file errors", func(t *testing.T) {
+		installFakeYtDlp(t, "vidB")
+		flags, registry, _ := newPlaylistTestRun(t, "")
+		flags.YouTubeMetadata = false
+		flags.YouTubePlaylistSkipErrors = true
+		t.Chdir(t.TempDir())
+
+		_, handled, err := handleToolProcessing(flags, registry)
+		require.NoError(t, err)
+		assert.True(t, handled)
+		assert.FileExists(t, "Alpha_Video.md")
+		assert.NoFileExists(t, "Beta_Video.md")
+
+		_, _, err = handleToolProcessing(flags, registry)
+		require.ErrorContains(t, err, "Alpha_Video.md")
+	})
+}
+
+func TestCliYouTubePlaylistSkipErrors(t *testing.T) {
+	var modelCalls atomic.Int32
+	stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/youtube/v3/playlistItems":
+			fmt.Fprint(w, `{"items":[
+				{"snippet":{"resourceId":{"videoId":"vidA"},"title":"Alpha Video"}},
+				{"snippet":{"resourceId":{"videoId":"vidB"},"title":"Beta Video"}}
+			]}`)
+		case "/v1/chat/completions":
+			modelCalls.Add(1)
+			body, err := io.ReadAll(r.Body)
+			assert.NoError(t, err)
+			assert.Contains(t, string(body), "# Beta Video")
+			assert.Contains(t, string(body), "Transcript for vidB")
+			assert.NotContains(t, string(body), "Alpha Video")
+			assert.NotContains(t, string(body), "vidA")
+			fmt.Fprint(w, `{"id":"chatcmpl-test","object":"chat.completion","choices":[{"message":{"role":"assistant","content":"Summary"},"finish_reason":"stop"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+
+	run := func(t *testing.T, failVideo string, extra ...string) error {
+		t.Helper()
+		setupHome(t)
+		installFakeYtDlp(t, failVideo)
+		modelCalls.Store(0)
+		args := []string{"-y", "https://www.youtube.com/playlist?list=test-playlist", "--playlist", "--disable-responses-api", "-p", "summarize"}
+		return runCli(t, append(args, extra...)...)
+	}
+
+	t.Run("stops at first failure by default", func(t *testing.T) {
+		err := run(t, "vidA")
+		require.ErrorContains(t, err, "vidA")
+		assert.Zero(t, modelCalls.Load())
+	})
+
+	t.Run("reports skipped videos on stderr and summarizes the rest", func(t *testing.T) {
+		log, err := os.CreateTemp(t.TempDir(), "stderr")
+		require.NoError(t, err)
+		old := os.Stderr
+		os.Stderr = log
+		t.Cleanup(func() {
+			os.Stderr = old
+			log.Close()
+		})
+
+		require.NoError(t, run(t, "vidA", "--playlist-skip-errors"))
+		assert.Equal(t, int32(1), modelCalls.Load())
+		report, err := os.ReadFile(log.Name())
+		require.NoError(t, err)
+		assert.Contains(t, string(report), "vidA")
+		assert.Contains(t, string(report), "Alpha Video")
+		assert.NotContains(t, string(report), "Beta Video")
+	})
+
+	t.Run("all videos failed", func(t *testing.T) {
+		err := run(t, "vid", "--playlist-skip-errors")
+		require.ErrorContains(t, err, "vidA")
+		assert.ErrorContains(t, err, "vidB")
+		assert.Zero(t, modelCalls.Load())
+	})
 }
 
 func TestYouTubePlaylistErrors(t *testing.T) {

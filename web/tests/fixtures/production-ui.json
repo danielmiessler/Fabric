@@ -1,0 +1,17 @@
+[
+  {
+    "path": "/",
+    "contains": [
+      "<h1",
+      "Fabric logo",
+      "Pattern Tiles"
+    ]
+  },
+  {
+    "path": "/chat",
+    "contains": [
+      "Fabric logo",
+      "Pattern Tiles"
+    ]
+  }
+]

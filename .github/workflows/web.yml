@@ -75,3 +75,6 @@ jobs:
       - name: Build production UI
         working-directory: web
         run: pnpm build
+      - name: Smoke test production UI
+        working-directory: web
+        run: pnpm smoke

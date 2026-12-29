@@ -16,7 +16,8 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest",
     "lint": "prettier --check . && eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "smoke": "node tests/production-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -436,6 +436,7 @@ Fabric 支持广泛的 AI 供应商：
 - TeamoRouter
 - Together
 - TopxAI
+- Trace Engine
 - MartLLM
 - UncensoredLabs
 - Venice AI

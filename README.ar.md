@@ -371,6 +371,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - TeamoRouter
 - Together
 - TopxAI
+- Trace Engine
 - MartLLM
 - UncensoredLabs
 - Venice AI

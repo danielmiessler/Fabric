@@ -27,22 +27,31 @@ jobs:
       - name: Verify actions.lock
         uses: github/gh-actions-lock@verify/v0.5.1
 
-      # The release workflow hashes only go.mod. Hash this file too, so that a
-      # release cannot save its cache under the key of this job.
       - name: Set up Go
         id: setup-go
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ./go.mod
-          cache-dependency-path: |
-            go.mod
-            .github/workflows/ci.yml
+          cache: false
 
-      # The go command deletes cache entries that are unused for 5 days. This step
-      # keeps the entries that this job restores from an old cache.
-      - name: Keep restored build cache entries
-        if: steps.setup-go.outputs.cache-hit == 'true'
-        run: find "$(go env GOCACHE)" -type f -exec touch {} +
+      # Each window is 4 hours and starts at 00:00, 04:00, 08:00, 12:00, 16:00 or
+      # 20:00 UTC. The save step uses the same window, even if the job ends later.
+      - name: Set cache window
+        id: cache-window
+        run: echo "window=$(( $(date +%s) / 14400 ))" >> "$GITHUB_OUTPUT"
+
+      # If this window has no entry, the restore uses the newest entry for this OS,
+      # architecture and Go version.
+      - name: Restore Go cache
+        id: go-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ci-go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ steps.cache-window.outputs.window }}
+          restore-keys: |
+            ci-go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-
 
       - name: Run tests
         run: go test -v ./...
@@ -50,6 +59,18 @@ jobs:
       - name: Check for modernization opportunities
         run: |
           go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest ./...
+
+      # The first successful save in a window wins, because a saved key is never
+      # replaced. A failed save does not fail the job.
+      - name: Save Go cache
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   test-race:
     name: Run race tests
@@ -65,25 +86,44 @@ jobs:
       - name: Verify actions.lock
         uses: github/gh-actions-lock@verify/v0.5.1
 
-      # This job also hashes go.sum, so that it does not share a cache key with
-      # test-go. Each job saves its own cache.
       - name: Set up Go
         id: setup-go
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ./go.mod
-          cache-dependency-path: |
-            go.mod
-            go.sum
-            .github/workflows/ci.yml
+          cache: false
 
       # See the same step in test-go.
-      - name: Keep restored build cache entries
-        if: steps.setup-go.outputs.cache-hit == 'true'
-        run: find "$(go env GOCACHE)" -type f -exec touch {} +
+      - name: Set cache window
+        id: cache-window
+        run: echo "window=$(( $(date +%s) / 14400 ))" >> "$GITHUB_OUTPUT"
+
+      # The race cache has its own prefix, so race objects do not compete with
+      # the test cache. See the restore step in test-go.
+      - name: Restore Go cache
+        id: go-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ci-go-race-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ steps.cache-window.outputs.window }}
+          restore-keys: |
+            ci-go-race-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-
 
       - name: Run race tests
         run: go test -race ./internal/cli/... ./internal/tui/... ./internal/plugins/... ./internal/server/... ./internal/core/...
+
+      # See the save step in test-go.
+      - name: Save Go cache
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   formatting:
     name: Check formatting

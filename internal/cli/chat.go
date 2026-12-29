@@ -69,15 +69,13 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 		result = currentFlags.selectOutput(result)
 	}
 
-	// Print the result unless streaming already printed it.
-	if !currentFlags.Stream || currentFlags.SuppressThink || chatOptions.BufferStream {
-		// Do not print raw audio data.
-		if isTTSModel && isAudioOutput && strings.HasPrefix(result, "FABRIC_AUDIO_DATA:") {
-			fmt.Printf(i18n.T("tts_audio_generated_successfully"), currentFlags.Output)
-		} else {
-			// Remove terminal control sequences from the displayed copy only.
-			fmt.Println(domain.SanitizeTerminalOutput(result))
-		}
+	// Print the result unless streaming already printed it. Report audio only after saving it.
+	shouldPrint := !currentFlags.Stream || currentFlags.SuppressThink || chatOptions.BufferStream
+	audioData, hasAudioPrefix := strings.CutPrefix(result, "FABRIC_AUDIO_DATA:")
+	isAudioReply := isTTSModel && isAudioOutput && hasAudioPrefix
+	if shouldPrint && !isAudioReply {
+		// Remove terminal control sequences from the displayed copy only.
+		fmt.Println(domain.SanitizeTerminalOutput(result))
 	}
 
 	if currentFlags.Copy {
@@ -90,18 +88,14 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 		if currentFlags.OutputSession {
 			sessionAsString := session.String()
 			err = CreateOutputFile(sessionAsString, currentFlags.Output)
-		} else {
-			if isTTSModel && isAudioOutput {
-				if strings.HasPrefix(result, "FABRIC_AUDIO_DATA:") {
-					audioData := result[len("FABRIC_AUDIO_DATA:"):]
-					err = CreateAudioOutputFile([]byte(audioData), currentFlags.Output)
-				} else {
-					// A TTS response without the prefix is an error message. Write it as text.
-					err = CreateOutputFile(result, currentFlags.Output)
-				}
-			} else {
-				err = CreateOutputFile(result, currentFlags.Output)
+		} else if isAudioReply {
+			err = CreateAudioOutputFile([]byte(audioData), currentFlags.Output)
+			if err == nil && shouldPrint {
+				fmt.Printf(i18n.T("tts_audio_generated_successfully"), currentFlags.Output)
 			}
+		} else {
+			// A TTS response without the prefix is an error message. Write it as text.
+			err = CreateOutputFile(result, currentFlags.Output)
 		}
 	}
 

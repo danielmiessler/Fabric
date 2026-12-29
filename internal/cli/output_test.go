@@ -58,6 +58,20 @@ func TestCreateOutputFileMessageWithTrailingNewline(t *testing.T) {
 	}
 }
 
+func TestCreateAudioOutputFileDoesNotOverwrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "speech")
+	const original = "first\x00recording"
+	must(t, CreateAudioOutputFile([]byte(original), path))
+	if err := CreateAudioOutputFile([]byte("second"), path+".wav"); err == nil {
+		t.Error("expected an error for an existing audio file")
+	}
+	data, err := os.ReadFile(path + ".wav")
+	must(t, err)
+	if string(data) != original {
+		t.Errorf("saved %q, want %q", data, original)
+	}
+}
+
 func TestCreateOutputFileConcurrent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "reply")
 	start := make(chan struct{})

@@ -1,0 +1,3 @@
+### PR [#2521](https://github.com/danielmiessler/Fabric/pull/2521) by [ramizwebti](https://github.com/ramizwebti): fix(cli): preserve audio files created while waiting for TTS
+
+- Fix(cli): preserve audio files created while waiting for TTS

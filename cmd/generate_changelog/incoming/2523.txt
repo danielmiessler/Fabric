@@ -1,0 +1,4 @@
+### PR [#2523](https://github.com/danielmiessler/Fabric/pull/2523) by [yqc1](https://github.com/yqc1): perf(core): avoid copying the full reply on every streamed chunk
+
+- Perf(core): avoid copying the full reply on every streamed chunk
+Accumulate streamed text in a strings.Builder so long answers no longer allocate a copy of the partial reply for each chunk. Keep terminal output and session contents unchanged.

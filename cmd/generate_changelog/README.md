@@ -67,7 +67,7 @@ generate_changelog --token your_token_here
 generate_changelog --ai-summarize
 
 # Use custom model for AI summaries
-FABRIC_CHANGELOG_SUMMARIZE_MODEL=claude-opus-4 generate_changelog --ai-summarize
+FABRIC_CHANGELOG_SUMMARIZE_MODEL=claude-opus-5-5 generate_changelog --ai-summarize
 ```
 
 ### Cache management
@@ -244,7 +244,7 @@ FABRIC_CHANGELOG_SUMMARIZE_MODEL=gpt-5.6-sol generate_changelog --ai-summarize
 Set the model via environment variable:
 
 ```bash
-export FABRIC_CHANGELOG_SUMMARIZE_MODEL=claude-opus-4
+export FABRIC_CHANGELOG_SUMMARIZE_MODEL=claude-opus-5-5
 # or
 export FABRIC_CHANGELOG_SUMMARIZE_MODEL=gpt-5.2
 ```

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.695 (2026-12-29)
+
+### PR [#2534](https://github.com/danielmiessler/Fabric/pull/2534) by [ksylvan](https://github.com/ksylvan): ci: reuse the release build cache when go.sum changes
+
+- Reordered the release cache key to place the `.goreleaser.yaml` hash first and the `go.sum` hash second, so dependency updates no longer force a cold release build.
+- Added a fallback restore that reuses the newest cache entry matching the OS, architecture, Go version, and `.goreleaser.yaml` when no exact `go.sum` match exists.
+- Updated the save step to use the primary key provided by the restore step.
+- Aligned the benchmark workflow with the same key order, allowing its seed and target to use different `go.sum` files.
+- Changed the benchmark baseline job to start with an empty dedicated `GOCACHE`, mirroring a release build with no cache hit.
+
 ## v1.4.694 (2026-12-28)
 
 ### PR [#2521](https://github.com/danielmiessler/Fabric/pull/2521) by [ramizwebti](https://github.com/ramizwebti): fix(cli): preserve audio files created while waiting for TTS

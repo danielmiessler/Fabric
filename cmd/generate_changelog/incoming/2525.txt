@@ -1,0 +1,4 @@
+### PR [#2525](https://github.com/danielmiessler/Fabric/pull/2525) by [socaseinpoint](https://github.com/socaseinpoint): fix(anthropic): show web search sources when streaming
+
+- Fix(anthropic): show web search sources when streaming
+With Claude, the `## Sources` list now also shows with `--search --stream`.

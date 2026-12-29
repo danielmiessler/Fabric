@@ -25,6 +25,10 @@ workflows:
     '.github/workflows/update-version-and-create-tag.yml':
         - 'actions/checkout@v7.0.1'
         - 'determinatesystems/nix-installer-action@v23'
+    '.github/workflows/web.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v6.1.0'
+        - 'github/gh-actions-lock@verify/v0.5.1'
 dependencies:
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
@@ -41,6 +45,11 @@ dependencies:
         commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
+    'actions/setup-node@v6.1.0':
+        ref: 'v6.1.0'
+        commit: 'sha1-395ad3262231945c25e8478fd5baf05154b1d79f'
+        owner_id: 44036562
+        repo_id: 189476904
     'actions/upload-artifact@v7.0.2':
         ref: 'v7.0.2'
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'

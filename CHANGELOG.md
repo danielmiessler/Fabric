@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.692 (2026-12-29)
+
+### PR [#2533](https://github.com/danielmiessler/Fabric/pull/2533) by [Malekabokhatwa](https://github.com/Malekabokhatwa): test: reset i18n state between runs and add two packages to the race job
+
+- Test: reset i18n state between runs and add two packages to the race job
+Clear the shared translator and its `sync.Once` together around every i18n test that calls `Init`, so shuffled and repeated runs no longer panic on a nil translator. The CI race job also covers the YouTube tool and the changelog generator's GitHub client.
+
 ## v1.4.691 (2026-12-29)
 
 ### PR [#2525](https://github.com/danielmiessler/Fabric/pull/2525) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix(anthropic): show web search sources when streaming

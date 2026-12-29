@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.691 (2026-12-29)
+
+### PR [#2525](https://github.com/danielmiessler/Fabric/pull/2525) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix(anthropic): show web search sources when streaming
+
+- Fixed the Anthropic integration so web search sources are displayed when responses are streamed.
+- Merged the latest `main` branch into the `fix/anthropic-stream-sources` branch.
+- Removed the redundant `TestCitationFormatting` test and its unused `strings` import, since `TestSendAndSendStream_WebSearchSources` already covers Sources output for both `Send` and `SendStream`.
+
 ## v1.4.690 (2026-12-29)
 
 ### PR [#2532](https://github.com/danielmiessler/Fabric/pull/2532) by [ksylvan](https://github.com/ksylvan): ci: save the Go test caches once per 4-hour window

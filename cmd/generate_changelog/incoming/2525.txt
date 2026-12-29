@@ -1,5 +1,0 @@
-### PR [#2525](https://github.com/danielmiessler/Fabric/pull/2525) by [socaseinpoint](https://github.com/socaseinpoint) and [ksylvan](https://github.com/ksylvan): fix(anthropic): show web search sources when streaming
-
-- Fixed the Anthropic integration so web search sources are displayed when responses are streamed.
-- Merged the latest `main` branch into the `fix/anthropic-stream-sources` branch.
-- Removed the redundant `TestCitationFormatting` test and its unused `strings` import, since `TestSendAndSendStream_WebSearchSources` already covers Sources output for both `Send` and `SendStream`.

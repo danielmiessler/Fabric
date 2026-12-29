@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -43,11 +44,16 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 					return
 				}
 
+				var skipped []error
 				for _, video := range videos {
-					var message string
-					if message, err = processYoutubeVideo(currentFlags, registry, video.Id); err != nil {
-						err = fmt.Errorf(i18n.T("youtube_playlist_video_failed"), video.Id, video.Title, err)
-						return
+					message, videoErr := processYoutubeVideo(currentFlags, registry, video.Id)
+					if videoErr != nil {
+						videoErr = fmt.Errorf(i18n.T("youtube_playlist_video_failed"), video.Id, video.Title, videoErr)
+						if !currentFlags.YouTubePlaylistSkipErrors {
+							return messageTools, false, videoErr
+						}
+						skipped = append(skipped, videoErr)
+						continue
 					}
 
 					if !currentFlags.IsChatRequest() {
@@ -60,6 +66,13 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 						}
 						messageTools = AppendMessage(messageTools, message)
 					}
+				}
+				if len(skipped) > 0 {
+					report := fmt.Errorf(i18n.T("youtube_playlist_skipped"), len(skipped), len(videos), errors.Join(skipped...))
+					if len(skipped) == len(videos) {
+						return "", false, report
+					}
+					fmt.Fprintln(os.Stderr, report)
 				}
 				handled = !currentFlags.IsChatRequest()
 			}

@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "OpenAI モデルページの別のオリジンへのリダイレクトを拒否しました",
   "openai_response_failed": "レスポンスが失敗しました: %s (%s)",
   "youtube_playlist_no_videos": "プレイリスト %s に動画がありません",
+  "youtube_playlist_skip_errors": "YouTube 再生リストで処理に失敗した動画をスキップし、標準エラー出力に報告する",
+  "youtube_playlist_skipped": "再生リストでスキップした動画数：%d/%d\n%w",
   "youtube_playlist_video_failed": "動画 %s (%s): %w",
   "workflow_invalid_path": "ワークフローのパスが無効です: %w",
   "workflow_read_failed": "ワークフローファイルの読み取りエラー: %w",

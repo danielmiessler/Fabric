@@ -103,6 +103,7 @@ _fabric() {
     '(-d --changeDefaultModel)'{-d,--changeDefaultModel}'[Change default model]' \
     '(-y --youtube)'{-y,--youtube}'[YouTube video or play list URL]:youtube url:' \
     '(--playlist)--playlist[Prefer playlist over video if both ids are present in the URL]' \
+    '(--playlist-skip-errors)--playlist-skip-errors[Skip failed videos in a YouTube playlist and report them on stderr]' \
     '(--transcript)--transcript[Grab transcript from YouTube video and send to chat]' \
     '(--transcript-with-timestamps)--transcript-with-timestamps[Grab transcript from YouTube video with timestamps]' \
     '(--visual)--visual[Extract visual data from video using OCR and FFmpeg]' \

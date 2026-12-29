@@ -4,13 +4,15 @@ name: Release Build Benchmark
 # up the snapshot build of a nearby release commit.
 #
 #   seed      builds the seed commit with an empty dedicated GOCACHE and saves it
-#   baseline  builds the target commit with the setup-go cache that release.yml
-#             uses. It cannot save.
+#   baseline  builds the target commit with an empty dedicated GOCACHE, the same
+#             as a release that finds no cache. It cannot save.
 #   reuse     restores the seed cache and builds the target commit. It cannot save.
 #
-# The seed and the target must have the same Go version, go.mod, go.sum and
-# .goreleaser.yaml. The cache key holds the hashes of go.sum and .goreleaser.yaml,
-# so a restore matches only when they are equal. The key has no commit SHA.
+# The seed and the target must have the same Go version and .goreleaser.yaml.
+# If go.sum is also the same, reuse restores the exact key. If go.sum is
+# different, reuse restores through the fallback prefix. The key parts have the
+# same order as in release.yml, but the run ID is first. Thus a run restores only
+# its own seed.
 #
 # The workflow builds snapshots only. It makes no tag and no release. Each run
 # saves one cache of about 2 GB under a key that contains the run ID. Start a
@@ -54,7 +56,7 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ./go.mod
-          cache: ${{ env.CASE == 'baseline' }}
+          cache: false
 
       - name: Restore build cache
         id: restore
@@ -62,7 +64,9 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ env.GOCACHE }}
-          key: &build-key release-benchmark-build-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum', '.goreleaser.yaml') }}-${{ github.run_id }}
+          key: &build-key release-benchmark-build-${{ github.run_id }}-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('.goreleaser.yaml') }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            release-benchmark-build-${{ github.run_id }}-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('.goreleaser.yaml') }}-
           fail-on-cache-miss: true
 
       - name: Install GoReleaser
@@ -110,12 +114,11 @@ jobs:
 
       - name: Record conditions
         env:
-          SETUP_GO_HIT: ${{ steps.setup-go.outputs.cache-hit }}
           RESTORE_HIT: ${{ steps.restore.outputs.cache-hit }}
           MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
         run: |
           {
-            echo "- $CASE at $(git rev-parse --short HEAD): $(nproc) vCPU, $(lscpu | sed -n 's/^Model name: *//p'), setup-go cache hit: ${SETUP_GO_HIT:-not used}, build cache hit: ${RESTORE_HIT:-not used}, matched key: ${MATCHED_KEY:-none}"
+            echo "- $CASE at $(git rev-parse --short HEAD): $(nproc) vCPU, $(lscpu | sed -n 's/^Model name: *//p'), exact build cache hit: ${RESTORE_HIT:-not used}, matched key: ${MATCHED_KEY:-none}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   baseline:
@@ -125,6 +128,7 @@ jobs:
     env:
       CASE: baseline
       SHA: ${{ inputs.target }}
+      GOCACHE: /home/runner/.cache/release-benchmark-go-build
     outputs: *outputs
     steps: *steps
 

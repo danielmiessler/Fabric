@@ -1,0 +1,4 @@
+### PR [#2537](https://github.com/danielmiessler/Fabric/pull/2537) by [socaseinpoint](https://github.com/socaseinpoint): fix(vertexai): show Gemini sources when streaming and report blocked replies
+
+- Fixed the VertexAI vendor so that Gemini web search sources are displayed when responses are streamed.
+- Fixed the VertexAI vendor so that a Gemini prompt or reply blocked by a safety filter returns an error with the reason when streaming is off.

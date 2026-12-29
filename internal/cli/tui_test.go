@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -133,6 +134,15 @@ func tuiSend(registry *core.PluginRegistry, flags Flags) tui.SendFunc {
 func stubTUI(t *testing.T) *[]tui.Config {
 	t.Helper()
 	setupHome(t)
+	// The CLI discovers models before it calls runTUI.
+	stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"gpt-4o","object":"model"}]}`))
+	})
 	oldCheck := tuiTerminalCheck
 	tuiTerminalCheck = func() error { return nil }
 	t.Cleanup(func() { tuiTerminalCheck = oldCheck })
@@ -150,8 +160,12 @@ func TestCliStartsTUI(t *testing.T) {
 	if len(*got) != 1 {
 		t.Fatalf("the TUI started %d times, want 1", len(*got))
 	}
-	if c := (*got)[0]; c.Pattern != "summarize" || strings.TrimSpace(c.Input) != "hello" {
+	c := (*got)[0]
+	if c.Pattern != "summarize" || strings.TrimSpace(c.Input) != "hello" {
 		t.Errorf("pattern = %q, input = %q", c.Pattern, c.Input)
+	}
+	if !slices.Contains(c.Models, tui.ModelOption{Vendor: "OpenAI", Model: "gpt-4o"}) {
+		t.Errorf("models = %v, want OpenAI gpt-4o", c.Models)
 	}
 }
 

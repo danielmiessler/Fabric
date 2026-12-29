@@ -513,6 +513,31 @@ func TestChatter_Send_StreamingSuccessfulAggregation(t *testing.T) {
 	}
 }
 
+func BenchmarkChatterSendStream(b *testing.B) {
+	for _, count := range []int{1024, 8192} {
+		b.Run(fmt.Sprintf("%d_chunks", count), func(b *testing.B) {
+			const text = "word"
+			chunks := make([]domain.StreamUpdate, count)
+			for i := range chunks {
+				chunks[i] = domain.StreamUpdate{Type: domain.StreamTypeContent, Content: text}
+			}
+			chatter := &Chatter{Stream: true, vendor: &mockVendor{streamChunks: chunks}, model: "test-model"}
+			request := &domain.ChatRequest{
+				Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hello"},
+			}
+			opts := &domain.ChatOptions{Quiet: true}
+
+			b.ReportAllocs()
+			b.SetBytes(int64(count * len(text)))
+			for b.Loop() {
+				if _, err := chatter.Send(b.Context(), request, opts); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 // TestChatter_Send_EmptyReplyIsAnError checks that a reply with no text fails in both modes.
 // Most vendors end a stream with a newline, so the empty reply of a stream is not "".
 func TestChatter_Send_EmptyReplyIsAnError(t *testing.T) {

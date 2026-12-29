@@ -2,8 +2,22 @@ package i18n
 
 import (
 	"os"
+	"sync"
 	"testing"
 )
+
+// resetTranslator clears the shared translator now and again when the test ends.
+// initOnce must be cleared too: a used sync.Once stops T from calling Init again,
+// and T then panics on the nil translator.
+func resetTranslator(t *testing.T) {
+	t.Helper()
+	reset := func() {
+		translator = nil
+		initOnce = sync.Once{}
+	}
+	reset()
+	t.Cleanup(reset)
+}
 
 func TestDetectSystemLocale(t *testing.T) {
 	originalLC_ALL := os.Getenv("LC_ALL")
@@ -241,17 +255,10 @@ func TestGetPreferredLocale(t *testing.T) {
 }
 
 func TestIntegrationWithInit(t *testing.T) {
-	originalLC_ALL := os.Getenv("LC_ALL")
-	originalLANG := os.Getenv("LANG")
-
-	defer func() {
-		os.Setenv("LC_ALL", originalLC_ALL)
-		os.Setenv("LANG", originalLANG)
-		translator = nil
-	}()
-
-	os.Setenv("LC_ALL", "es_ES.UTF-8")
-	os.Setenv("LANG", "fr_FR.UTF-8")
+	resetTranslator(t)
+	t.Setenv("LC_ALL", "es_ES.UTF-8")
+	t.Setenv("LC_MESSAGES", "")
+	t.Setenv("LANG", "fr_FR.UTF-8")
 
 	localizer, err := Init("")
 	if err != nil {
@@ -264,8 +271,8 @@ func TestIntegrationWithInit(t *testing.T) {
 
 	// T must run Init itself when translator is nil.
 	translator = nil
-	os.Setenv("LC_ALL", "")
-	os.Setenv("LANG", "es_ES.UTF-8")
+	t.Setenv("LC_ALL", "")
+	t.Setenv("LANG", "es_ES.UTF-8")
 
 	result := T("html_readability_error")
 	if result == "" {

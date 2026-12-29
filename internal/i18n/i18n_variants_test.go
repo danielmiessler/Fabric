@@ -90,6 +90,8 @@ func TestGetLocaleCandidates(t *testing.T) {
 }
 
 func TestPortugueseVariantLoading(t *testing.T) {
+	resetTranslator(t)
+
 	testCases := []struct {
 		locale string
 		desc   string
@@ -121,6 +123,8 @@ func TestPortugueseVariantLoading(t *testing.T) {
 }
 
 func TestPortugueseVariantDistinction(t *testing.T) {
+	resetTranslator(t)
+
 	localizerBR, err := Init("pt-BR")
 	if err != nil {
 		t.Fatalf("Failed to init pt-BR: %v", err)
@@ -147,6 +151,8 @@ func TestPortugueseVariantDistinction(t *testing.T) {
 }
 
 func TestBackwardCompatibility(t *testing.T) {
+	resetTranslator(t)
+
 	localizerPT, err := Init("pt")
 	if err != nil {
 		t.Fatalf("Failed to init 'pt': %v", err)

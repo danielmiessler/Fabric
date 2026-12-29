@@ -8,6 +8,8 @@ import (
 )
 
 func TestTranslation(t *testing.T) {
+	resetTranslator(t)
+
 	testCases := []struct {
 		lang     string
 		expected string

@@ -296,6 +296,10 @@ func (c *Client) sendGemini(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return "", err
 	}
 
+	if err = geminicommon.BlockedError(response); err != nil {
+		return "", err
+	}
+
 	return geminicommon.ExtractTextWithCitations(response), nil
 }
 
@@ -372,7 +376,7 @@ func (c *Client) sendStreamGemini(ctx context.Context, msgs []*chat.ChatCompleti
 			return err
 		}
 
-		text := geminicommon.ExtractText(response)
+		text := geminicommon.ExtractTextWithCitations(response)
 		if text != "" {
 			channel <- domain.StreamUpdate{
 				Type:    domain.StreamTypeContent,

@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "رُفضت إعادة توجيه صفحة نموذج OpenAI إلى مصدر آخر",
   "openai_response_failed": "فشلت الاستجابة: %s (%s)",
   "youtube_playlist_no_videos": "قائمة التشغيل %s لا تحتوي على أي فيديو",
+  "youtube_playlist_skip_errors": "تخطَّ مقاطع الفيديو التي تعذّرت معالجتها في قائمة تشغيل YouTube واعرض تفاصيلها على stderr",
+  "youtube_playlist_skipped": "تم تخطّي %d من أصل %d من مقاطع الفيديو في قائمة التشغيل\n%w",
   "youtube_playlist_video_failed": "الفيديو %s (%s): %w",
   "workflow_invalid_path": "مسار سير العمل غير صالح: %w",
   "workflow_read_failed": "خطأ في قراءة ملف سير العمل: %w",

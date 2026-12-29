@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "拒绝将 OpenAI 模型页面重定向到其他来源",
   "openai_response_failed": "响应失败：%s（%s）",
   "youtube_playlist_no_videos": "播放列表 %s 不包含视频",
+  "youtube_playlist_skip_errors": "跳过 YouTube 播放列表中处理失败的视频，并将详情写入标准错误流",
+  "youtube_playlist_skipped": "播放列表中已跳过的视频数为 %d/%d\n%w",
   "youtube_playlist_video_failed": "视频 %s（%s）：%w",
   "workflow_invalid_path": "工作流路径无效：%w",
   "workflow_read_failed": "读取工作流文件时出错：%w",

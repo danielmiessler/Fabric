@@ -431,6 +431,7 @@ Fabric supports a wide range of AI providers:
 - Nodecode
 - NotHoly
 - Novita AI
+- OakLM
 - Obscurify AI
 - OpenCode Go
 - OpenCode Zen

@@ -415,6 +415,7 @@ Fabric 支持广泛的 AI 供应商：
 - Nodecode
 - NotHoly
 - Novita AI
+- OakLM
 - OpenCode Go
 - OpenCode Zen
 - OpenLux

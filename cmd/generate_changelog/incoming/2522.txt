@@ -1,0 +1,3 @@
+### PR [#2522](https://github.com/danielmiessler/Fabric/pull/2522) by [jamg26](https://github.com/jamg26): feat(providers): add OakLM as an OpenAI-compatible provider
+
+- Added OakLM as an OpenAI-compatible provider.

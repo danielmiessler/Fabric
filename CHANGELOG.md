@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.689 (2026-12-29)
+
+### PR [#2526](https://github.com/danielmiessler/Fabric/pull/2526) by [csking2001](https://github.com/csking2001): feat(youtube): add --playlist-skip-errors for partial playlist runs
+
+- With `--playlist-skip-errors`, Fabric continues through a YouTube playlist and lists failed videos on stderr. Without the flag, it still stops at the first error.
+- If every video fails, Fabric reports all errors and exits without calling the model.
+
 ## v1.4.688 (2026-12-29)
 
 ### PR [#2524](https://github.com/danielmiessler/Fabric/pull/2524) by [yqc1](https://github.com/yqc1): test(cli): keep TUI model discovery offline

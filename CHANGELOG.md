@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.687 (2026-12-28)
+
+### PR [#2522](https://github.com/danielmiessler/Fabric/pull/2522) by [jamg26](https://github.com/jamg26): feat(providers): add OakLM as an OpenAI-compatible provider
+
+- Added OakLM as an OpenAI-compatible provider.
+
 ## v1.4.686 (2026-12-28)
 
 ### PR [#2518](https://github.com/danielmiessler/Fabric/pull/2518) by [dholakashyap](https://github.com/dholakashyap) and [ksylvan](https://github.com/ksylvan): fix(youtube): show the yt-dlp error when there are no subtitles

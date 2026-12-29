@@ -10,7 +10,7 @@
   let terminalContent = '';
   let typing = false;
   
-  const pages = {
+  const pages: Record<string, string> = {
     home: 'Welcome to Fabric\n\nType `help` to see available commands.',
     about: 'About Fabric',
     chat: 'Enter `chat` to start a chat session.',

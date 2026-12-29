@@ -5,7 +5,7 @@
   import Card from '$lib/components/ui/cards/card.svelte';
   import { cn } from '$lib/utils/utils';
 
-  export let post: Post;
+  export let post: Pick<Post, 'slug' | 'metadata'>;
   export let className: string = '';
 
   function parseDate(dateStr: string): Date {
@@ -32,7 +32,7 @@
           {formatDistance(parseDate(post.metadata.date), new Date(), { addSuffix: false })}
         {/if}
       </time>
-      {#if post.metadata?.tags?.length > 0}
+      {#if (post.metadata?.tags?.length ?? 0) > 0}
         <span class="text-xs">•</span>
         <div class="flex flex-wrap gap-2">
           {#each post.metadata?.tags as tag}

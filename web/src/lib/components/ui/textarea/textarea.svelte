@@ -1,6 +1,7 @@
 <script>
   import { cn } from "$lib/utils/utils";
   let className = undefined;
+  /** @type {string | undefined} */
   export let value = undefined;
   export { className as class };
   export let readonly = undefined;

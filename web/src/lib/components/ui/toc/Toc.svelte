@@ -1,7 +1,7 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
 
-  let toc = [];
+  let toc: { id: string; text: string | null; level: number }[] = [];
 
   onMount(() => {
     const article = document.querySelector('article');
@@ -15,7 +15,7 @@
     }
   });
 
-  function scrollToSection(id) {
+  function scrollToSection(id: string) {
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'center' });

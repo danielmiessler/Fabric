@@ -112,7 +112,7 @@ jobs:
             ci-go-race-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-
 
       - name: Run race tests
-        run: go test -race ./internal/cli/... ./internal/tui/... ./internal/plugins/... ./internal/server/... ./internal/core/...
+        run: go test -race ./internal/cli/... ./internal/tui/... ./internal/plugins/... ./internal/server/... ./internal/core/... ./internal/tools/youtube/... ./cmd/generate_changelog/internal/github/...
 
       # See the save step in test-go.
       - name: Save Go cache

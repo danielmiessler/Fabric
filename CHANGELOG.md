@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.693 (2026-12-29)
+
+### PR [#2523](https://github.com/danielmiessler/Fabric/pull/2523) by [yqc1](https://github.com/yqc1): perf(core): avoid copying the full reply on every streamed chunk
+
+- Perf(core): avoid copying the full reply on every streamed chunk
+Accumulate streamed text in a strings.Builder so long answers no longer allocate a copy of the partial reply for each chunk. Keep terminal output and session contents unchanged.
+
 ## v1.4.692 (2026-12-29)
 
 ### PR [#2533](https://github.com/danielmiessler/Fabric/pull/2533) by [Malekabokhatwa](https://github.com/Malekabokhatwa): test: reset i18n state between runs and add two packages to the race job

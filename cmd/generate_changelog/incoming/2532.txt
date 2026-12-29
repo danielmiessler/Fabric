@@ -1,7 +1,7 @@
-### PR [#2532](https://github.com/danielmiessler/Fabric/pull/2532) by [ksylvan](https://github.com/ksylvan): ci: restore the newest Go cache and save one per day from main
+### PR [#2532](https://github.com/danielmiessler/Fabric/pull/2532) by [ksylvan](https://github.com/ksylvan): ci: save the Go test caches once per 4-hour window
 
-- Replaced exact-key cache restores in the `test-go` and `test-race` jobs with prefix matching, so each job restores the newest entry for its OS, architecture, and Go version instead of reusing stale entries.
-- Separated cache prefixes for normal and race builds, while release jobs retain their own dedicated prefixes.
-- Added daily cache saves (one entry per UTC day) on successful pushes to `main`, limiting retention growth to at most two entries per day.
-- Marked the save steps as `continue-on-error` so a failed cache save no longer affects test results.
-- Disabled the `setup-go` cache and removed the "touch every restored file" steps, avoiding a duplicate cache and letting unused entries age out under the Go command's five-day trim.
+- Keyed the `test-go` and `test-race` caches by fixed 4-hour UTC windows. A job restores the entry for its window, or the newest entry for its OS, architecture, and Go version.
+- Saved each cache only after a successful job on a push to `main`, and only when the window had no entry at restore time. The first successful save in a window wins.
+- Kept separate cache prefixes for normal, race, and release builds.
+- Marked the save steps as `continue-on-error`, so a failed save does not fail the job.
+- Disabled the `setup-go` cache and removed the steps that touched every restored file. The Go command can now trim entries that are unused for five days.

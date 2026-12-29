@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.688 (2026-12-29)
+
+### PR [#2524](https://github.com/danielmiessler/Fabric/pull/2524) by [yqc1](https://github.com/yqc1): test(cli): keep TUI model discovery offline
+
+- Test(cli): keep TUI model discovery offline
+Serve the OpenAI model list through the existing CLI test transport. Check that the TUI receives the model so a failed lookup cannot silently pass as a successful startup.
+
 ## v1.4.687 (2026-12-28)
 
 ### PR [#2522](https://github.com/danielmiessler/Fabric/pull/2522) by [jamg26](https://github.com/jamg26): feat(providers): add OakLM as an OpenAI-compatible provider

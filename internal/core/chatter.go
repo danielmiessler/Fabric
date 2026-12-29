@@ -169,6 +169,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 			}
 		}()
 
+		var reply strings.Builder
 		for update := range responseChan {
 			if debuglog.GetLevel() >= debuglog.Wire {
 				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s bytes=%d\n", update.Type, len(update.Content))
@@ -188,7 +189,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 			}
 			switch update.Type {
 			case domain.StreamTypeContent:
-				message += update.Content
+				reply.WriteString(update.Content)
 				if !opts.SuppressThink && !opts.BufferStream && !opts.Quiet {
 					// Remove terminal control sequences from the displayed copy only.
 					var done string
@@ -214,6 +215,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 			}
 		}
 
+		message = reply.String()
 		fmt.Print(domain.SanitizeTerminalOutput(held))
 		if printedStream && !opts.SuppressThink && !strings.HasSuffix(message, "\n") && !opts.Quiet {
 			fmt.Println()

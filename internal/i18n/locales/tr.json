@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "bir OpenAI model sayfasının başka bir kaynağa yönlendirmesi reddedildi",
   "openai_response_failed": "yanıt başarısız oldu: %s (%s)",
   "youtube_playlist_no_videos": "%s çalma listesinde video yok",
+  "youtube_playlist_skip_errors": "YouTube oynatma listesinde işlenemeyen videoları atla ve stderr üzerinden bildir",
+  "youtube_playlist_skipped": "Oynatma listesinde atlanan video sayısı: %d/%d\n%w",
   "youtube_playlist_video_failed": "video %s (%s): %w",
   "workflow_invalid_path": "geçersiz iş akışı yolu: %w",
   "workflow_read_failed": "iş akışı dosyası okunurken hata oluştu: %w",

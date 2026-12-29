@@ -276,6 +276,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - OakLM",
+			provider: "OakLM",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Obscurify AI",
 			provider: "Obscurify AI",
 			exists:   true,
@@ -551,6 +556,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		{"Flatkey", "https://router.flatkey.ai/v1", false},
 		{"HaryAI", "https://api.haryai.com/v1", false},
 		{"Kitool", "https://kitool.ai/v1", false},
+		{"OakLM", "https://api.oaklm.com/v1", false},
 		{"Scenepond", "https://open.scenepond.ai/v1", false},
 		{"Wafer", "https://pass.wafer.ai/v1", false},
 		{"Xindu", "https://xindu.xyz/v1", true},

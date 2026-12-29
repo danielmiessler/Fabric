@@ -631,6 +631,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.novita.ai/openai/v1",
 		ImplementsResponses: false,
 	},
+	"OakLM": {
+		Name:                "OakLM",
+		BaseURL:             "https://api.oaklm.com/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
+	},
 	"onomeo": {
 		Name:                "onomeo",
 		BaseURL:             "https://onomeo.com/v1",

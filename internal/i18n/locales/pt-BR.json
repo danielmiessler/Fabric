@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "recusado um redirecionamento de uma página de modelo da OpenAI para outra origem",
   "openai_response_failed": "a resposta falhou: %s (%s)",
   "youtube_playlist_no_videos": "a playlist %s não contém vídeos",
+  "youtube_playlist_skip_errors": "Pular vídeos da playlist do YouTube que apresentarem erros e listá-los em stderr",
+  "youtube_playlist_skipped": "Vídeos ignorados na playlist: %d de %d\n%w",
   "youtube_playlist_video_failed": "vídeo %s (%s): %w",
   "workflow_invalid_path": "caminho de workflow inválido: %w",
   "workflow_read_failed": "erro ao ler o arquivo de workflow: %w",

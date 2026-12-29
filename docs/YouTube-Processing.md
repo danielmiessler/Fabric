@@ -113,9 +113,16 @@ Process entire playlists:
 # Process all videos in a playlist
 fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist --pattern summarize
 
+# Summarize the available transcripts even if some videos fail
+fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist --playlist-skip-errors --pattern summarize
+
 # Save playlist videos to CSV
 fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist -o playlist.csv
 ```
+
+By default, Fabric stops at the first video it cannot process. With `--playlist-skip-errors`, Fabric continues with the remaining videos and lists the skipped videos and their errors on stderr. Only successful videos go to the model or to individual Markdown files.
+
+If every video fails, Fabric exits with an error without calling the model. A partial playlist succeeds if the remaining steps succeed. Errors fetching the playlist or writing files still stop the run.
 
 The CSV export runs only when the command has no pattern, workflow, context, session, attachment, input text, or `--print-prompt` flag. With one of these, `-o` gets the model response.
 

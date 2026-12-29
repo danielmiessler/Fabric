@@ -415,6 +415,7 @@ Fabric 支持广泛的 AI 供应商：
 - Nodecode
 - NotHoly
 - Novita AI
+- OakLM
 - OpenCode Go
 - OpenCode Zen
 - OpenLux
@@ -589,6 +590,7 @@ Application Options:
   -y, --youtube=                    YouTube video or play list "URL" to grab transcript, comments from it and
                                     send to chat or print it put to the console and store it in the output file
       --playlist                    Prefer playlist over video if both ids are present in the URL
+      --playlist-skip-errors        Skip failed videos in a YouTube playlist and report them on stderr
       --transcript                  Grab transcript from YouTube video and send to chat (it is used per
                                     default).
       --transcript-with-timestamps  Grab transcript from YouTube video with timestamps and send to chat

@@ -993,13 +993,34 @@ func TestSendReturnsTheErrorOfAFailedResponse(t *testing.T) {
 }
 
 func TestSendStreamReportsUsage(t *testing.T) {
+	for _, status := range []string{"completed", "incomplete", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			testSendStreamUsage(t, status)
+		})
+	}
+}
+
+func testSendStreamUsage(t *testing.T, status string) {
+	t.Helper()
+	response := map[string]any{
+		"status": status,
+		"usage":  map[string]int{"input_tokens": 11, "output_tokens": 7, "total_tokens": 18},
+	}
+	switch status {
+	case "incomplete":
+		response["incomplete_details"] = map[string]string{"reason": "max_output_tokens"}
+	case "failed":
+		response["error"] = map[string]string{"code": "server_error", "message": "generation failed"}
+	}
+	terminal := marshalJSON(t, map[string]any{"type": "response." + status, "response": response})
+
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
 			"type":  string(constant.ResponseOutputTextDelta("").Default()),
 			"delta": "hello",
 		}))
-		writeSSE(w, "data: "+`{"type":"response.completed","sequence_number":2,"response":{"id":"resp_1","object":"response","created_at":0,"status":"completed","model":"gpt-5.4","output":[],"parallel_tool_calls":false,"tool_choice":"auto","tools":[],"usage":{"input_tokens":11,"input_tokens_details":{"cached_tokens":0},"output_tokens":7,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":18}}}`)
+		writeSSE(w, "data: "+terminal)
 		writeSSE(w, "data: [DONE]")
 	}))
 	defer apiServer.Close()
@@ -1007,15 +1028,23 @@ func TestSendStreamReportsUsage(t *testing.T) {
 	client := newConfiguredTestClient(t, apiServer.URL, "acct_usage", testJWT("acct_usage", time.Now().Add(time.Hour)))
 
 	updates := make(chan domain.StreamUpdate, 8)
-	if err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{
+	err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{
 		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
-	}, &domain.ChatOptions{Model: "gpt-5.4"}, updates); err != nil {
+	}, &domain.ChatOptions{Model: "gpt-5.4"}, updates)
+	if status == "failed" {
+		if err == nil || !strings.Contains(err.Error(), "generation failed") {
+			t.Fatalf("SendStream() error = %v, want the provider error", err)
+		}
+	} else if err != nil {
 		t.Fatalf("SendStream() error = %v", err)
 	}
 
 	var usage *domain.UsageMetadata
 	for update := range updates {
 		if update.Type == domain.StreamTypeUsage {
+			if usage != nil {
+				t.Fatal("SendStream() reported usage more than once")
+			}
 			usage = update.Usage
 		}
 	}

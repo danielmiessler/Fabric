@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.694 (2026-12-28)
+
+### PR [#2521](https://github.com/danielmiessler/Fabric/pull/2521) by [ramizwebti](https://github.com/ramizwebti): fix(cli): preserve audio files created while waiting for TTS
+
+- Fix(cli): preserve audio files created while waiting for TTS
+
 ## v1.4.693 (2026-12-29)
 
 ### PR [#2523](https://github.com/danielmiessler/Fabric/pull/2523) by [yqc1](https://github.com/yqc1): perf(core): avoid copying the full reply on every streamed chunk

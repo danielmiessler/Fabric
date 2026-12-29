@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.690 (2026-12-29)
+
+### PR [#2532](https://github.com/danielmiessler/Fabric/pull/2532) by [ksylvan](https://github.com/ksylvan): ci: save the Go test caches once per 4-hour window
+
+- Keyed the `test-go` and `test-race` caches by fixed 4-hour UTC windows. A job restores the entry for its window, or the newest entry for its OS, architecture, and Go version.
+- Saved each cache only after a successful job on a push to `main`, and only when the window had no entry at restore time. The first successful save in a window wins.
+- Kept separate cache prefixes for normal, race, and release builds.
+- Marked the save steps as `continue-on-error`, so a failed save does not fail the job.
+- Disabled the `setup-go` cache and removed the steps that touched every restored file. The Go command can now trim entries that are unused for five days.
+
 ## v1.4.689 (2026-12-29)
 
 ### PR [#2526](https://github.com/danielmiessler/Fabric/pull/2526) by [csking2001](https://github.com/csking2001): feat(youtube): add --playlist-skip-errors for partial playlist runs

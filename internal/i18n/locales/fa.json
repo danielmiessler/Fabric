@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "تغییر مسیر یک صفحه مدل OpenAI به مبدأ دیگر رد شد",
   "openai_response_failed": "پاسخ ناموفق بود: %s (%s)",
   "youtube_playlist_no_videos": "فهرست پخش %s هیچ ویدیویی ندارد",
+  "youtube_playlist_skip_errors": "ویدیوهای ناموفق فهرست پخش YouTube را رد کن و آن‌ها را در stderr گزارش بده",
+  "youtube_playlist_skipped": "از %d ویدیو از مجموع %d ویدیوی فهرست پخش صرف‌نظر شد\n%w",
   "youtube_playlist_video_failed": "ویدیوی %s (%s): %w",
   "workflow_invalid_path": "مسیر گردش‌کار نامعتبر است: %w",
   "workflow_read_failed": "خطا در خواندن فایل گردش‌کار: %w",

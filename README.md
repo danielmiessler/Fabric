@@ -431,6 +431,7 @@ Fabric supports a wide range of AI providers:
 - Nodecode
 - NotHoly
 - Novita AI
+- OakLM
 - Obscurify AI
 - OpenCode Go
 - OpenCode Zen
@@ -793,6 +794,7 @@ Application Options:
   -y, --youtube=                    YouTube video or play list "URL" to grab transcript, comments from it and
                                     send to chat or print it put to the console and store it in the output file
       --playlist                    Prefer playlist over video if both ids are present in the URL
+      --playlist-skip-errors        Skip failed videos in a YouTube playlist and report them on stderr
       --transcript                  Grab transcript from YouTube video and send to chat (it is used per
                                     default).
       --transcript-with-timestamps  Grab transcript from YouTube video with timestamps and send to chat
@@ -939,7 +941,6 @@ Keys: `tab` and `shift+tab` switch tabs, `enter` chooses the item under the curs
 
 - With `-V` and no `-m`, the run goes to that vendor, also when the Models tab shows the default model. `FABRIC_MODEL_<PATTERN>` applies in that case too. With `-m` and no `-V`, a model that two vendors offer is an error. Use `-V` to choose one.
 - The reply goes to the Output tab only. These flags are refused: `--output`, `--copy`, `--notification`, `--notification-command`, `--workflow`, `--print-prompt`, `--image-file`, `--suppress-think`, `--extract`, `--extract-last`, `--show-metadata` and `--output-session`. A value set in the YAML config file refuses the TUI too.
-- With `--search`, the OpenAI stream shows the sources. The Anthropic stream does not show them.
 - The input stops at 10000 lines. A tab in the input is sent as typed. A tab in the reply shows as four spaces.
 - The TUI needs a terminal for its screen. Redirected output stops the TUI with an error. Piped input works when a controlling terminal gives the keys. Without one, the TUI stops with an error.
 - An unknown `-p` pattern shows a notice in the status line. The TUI starts with no pattern selected.

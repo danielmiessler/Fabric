@@ -46,6 +46,7 @@ var flagDescriptionMap = map[string]string{
 	"changeDefaultModel":         "change_default_model",
 	"youtube":                    "youtube_url_help",
 	"playlist":                   "prefer_playlist_over_video",
+	"playlist-skip-errors":       "youtube_playlist_skip_errors",
 	"transcript":                 "grab_transcript_from_youtube",
 	"transcript-with-timestamps": "grab_transcript_with_timestamps",
 	"visual":                     "youtube_extract_visual_data_help",

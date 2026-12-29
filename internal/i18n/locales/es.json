@@ -891,6 +891,8 @@
   "openai_docs_redirect_refused": "se rechazó una redirección de una página de modelo de OpenAI a otro origen",
   "openai_response_failed": "la respuesta falló: %s (%s)",
   "youtube_playlist_no_videos": "la lista de reproducción %s no contiene videos",
+  "youtube_playlist_skip_errors": "Omitir los vídeos de la lista de YouTube que fallen e informar de ellos por stderr",
+  "youtube_playlist_skipped": "Se omitieron %d de %d vídeos de la lista de reproducción\n%w",
   "youtube_playlist_video_failed": "video %s (%s): %w",
   "workflow_invalid_path": "ruta de flujo de trabajo inválida: %w",
   "workflow_read_failed": "error al leer el archivo del flujo de trabajo: %w",

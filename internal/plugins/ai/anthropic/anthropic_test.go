@@ -2,7 +2,6 @@ package anthropic
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
@@ -206,95 +205,6 @@ func TestModelBetasConfiguration(t *testing.T) {
 	betas, ok := client.modelBetas[model]
 	if !ok || len(betas) != 1 || betas[0] != "context-1m-2025-08-07" {
 		t.Errorf("expected beta mapping for %s", model)
-	}
-}
-
-func TestCitationFormatting(t *testing.T) {
-	message := &anthropic.Message{
-		Content: []anthropic.ContentBlockUnion{
-			{
-				Type: "text",
-				Text: "Based on recent research, artificial intelligence is advancing rapidly.",
-				Citations: []anthropic.TextCitationUnion{
-					{
-						Type:      "web_search_result_location",
-						URL:       "https://example.com/ai-research",
-						Title:     "AI Research Advances 2025",
-						CitedText: "artificial intelligence is advancing rapidly",
-					},
-					{
-						Type:      "web_search_result_location",
-						URL:       "https://another-source.com/tech-news",
-						Title:     "Technology News Today",
-						CitedText: "recent developments in AI",
-					},
-				},
-			},
-			{
-				Type: "text",
-				Text: " Machine learning models are becoming more sophisticated.",
-				Citations: []anthropic.TextCitationUnion{
-					{
-						Type:      "web_search_result_location",
-						URL:       "https://example.com/ai-research", // Same URL and title as the first citation
-						Title:     "AI Research Advances 2025",
-						CitedText: "machine learning models",
-					},
-				},
-			},
-		},
-	}
-
-	// This is a copy of the citation code in Send. The test does not call Send.
-	var textParts []string
-	var citations []string
-	citationMap := make(map[string]bool)
-
-	for _, block := range message.Content {
-		if block.Type == "text" && block.Text != "" {
-			textParts = append(textParts, block.Text)
-
-			for _, citation := range block.Citations {
-				if citation.Type == "web_search_result_location" {
-					citationKey := citation.URL + "|" + citation.Title
-					if !citationMap[citationKey] {
-						citationMap[citationKey] = true
-						citationText := "- [" + citation.Title + "](" + citation.URL + ")"
-						if citation.CitedText != "" {
-							citationText += " - \"" + citation.CitedText + "\""
-						}
-						citations = append(citations, citationText)
-					}
-				}
-			}
-		}
-	}
-
-	result := strings.Join(textParts, "")
-	if len(citations) > 0 {
-		result += "\n\n## Sources\n\n" + strings.Join(citations, "\n")
-	}
-
-	expectedText := "Based on recent research, artificial intelligence is advancing rapidly. Machine learning models are becoming more sophisticated."
-	if !strings.Contains(result, expectedText) {
-		t.Errorf("Expected result to contain text: %s", expectedText)
-	}
-
-	if !strings.Contains(result, "## Sources") {
-		t.Error("Expected result to contain Sources section")
-	}
-
-	if !strings.Contains(result, "[AI Research Advances 2025](https://example.com/ai-research)") {
-		t.Error("Expected result to contain first citation")
-	}
-
-	if !strings.Contains(result, "[Technology News Today](https://another-source.com/tech-news)") {
-		t.Error("Expected result to contain second citation")
-	}
-
-	citationCount := strings.Count(result, "- [")
-	if citationCount != 2 {
-		t.Errorf("Expected 2 unique citations, got %d", citationCount)
 	}
 }
 

@@ -28,7 +28,7 @@ type transcriptSource interface {
 
 // configuredTranscriptSources returns the hosted sources whose key is set, in the order Fabric asks them.
 func (o *YouTube) configuredTranscriptSources() (ret []transcriptSource) {
-	for _, source := range []transcriptSource{o.Tapline, o.TranscriptFetch, o.Suprsonic} {
+	for _, source := range []transcriptSource{o.Tapline, o.TranscriptFetch, o.Suprsonic, o.GetYouTubeTranscript} {
 		if source.IsConfigured() {
 			ret = append(ret, source)
 		}

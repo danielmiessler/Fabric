@@ -45,6 +45,7 @@ import (
 	"github.com/danielmiessler/fabric/internal/tools/custom_patterns"
 	"github.com/danielmiessler/fabric/internal/tools/exa"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
+	"github.com/danielmiessler/fabric/internal/tools/getyoutubetranscript"
 	"github.com/danielmiessler/fabric/internal/tools/jina"
 	"github.com/danielmiessler/fabric/internal/tools/keenable"
 	"github.com/danielmiessler/fabric/internal/tools/lang"
@@ -94,6 +95,7 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 	ret.Tapline = ret.YouTube.Tapline
 	ret.TranscriptFetch = ret.YouTube.TranscriptFetch
 	ret.Suprsonic = ret.YouTube.Suprsonic
+	ret.GetYouTubeTranscript = ret.YouTube.GetYouTubeTranscript
 
 	var homedir string
 	if homedir, err = os.UserHomeDir(); err != nil {
@@ -174,33 +176,34 @@ type PluginRegistry struct {
 
 	vendorMu sync.Mutex
 
-	VendorManager      *ai.VendorsManager
-	VendorsAll         *ai.VendorsManager
-	Defaults           *tools.Defaults
-	PatternsLoader     *tools.PatternsLoader
-	CustomPatterns     *custom_patterns.CustomPatterns
-	YouTube            *youtube.YouTube
-	Tapline            *tapline.Client
-	TranscriptFetch    *transcriptfetch.Client
-	Suprsonic          *suprsonic.Client
-	Language           *lang.Language
-	Jina               *jina.Client
-	Keenable           *keenable.Client
-	Serply             *serply.Client
-	Firecrawl          *firecrawl.Client
-	Parallel           *parallel.Client
-	SearchApi          *searchapi.Client
-	SerpApi            *serpapi.Client
-	Sofya              *sofya.Client
-	SpecStream         *specstream.Client
-	ContextDev         *contextdev.Client
-	TinyFish           *tinyfish.Client
-	Perplexity         *perplexitysearch.Client
-	Exa                *exa.Client
-	Olostep            *olostep.Client
-	Spotify            *spotify.Spotify
-	TemplateExtensions *template.ExtensionManager
-	Strategies         *strategy.StrategiesManager
+	VendorManager        *ai.VendorsManager
+	VendorsAll           *ai.VendorsManager
+	Defaults             *tools.Defaults
+	PatternsLoader       *tools.PatternsLoader
+	CustomPatterns       *custom_patterns.CustomPatterns
+	YouTube              *youtube.YouTube
+	Tapline              *tapline.Client
+	TranscriptFetch      *transcriptfetch.Client
+	Suprsonic            *suprsonic.Client
+	GetYouTubeTranscript *getyoutubetranscript.Client
+	Language             *lang.Language
+	Jina                 *jina.Client
+	Keenable             *keenable.Client
+	Serply               *serply.Client
+	Firecrawl            *firecrawl.Client
+	Parallel             *parallel.Client
+	SearchApi            *searchapi.Client
+	SerpApi              *serpapi.Client
+	Sofya                *sofya.Client
+	SpecStream           *specstream.Client
+	ContextDev           *contextdev.Client
+	TinyFish             *tinyfish.Client
+	Perplexity           *perplexitysearch.Client
+	Exa                  *exa.Client
+	Olostep              *olostep.Client
+	Spotify              *spotify.Spotify
+	TemplateExtensions   *template.ExtensionManager
+	Strategies           *strategy.StrategiesManager
 }
 
 func (o *PluginRegistry) SaveEnvFile() (err error) {
@@ -219,6 +222,7 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	o.Tapline.SetupFillEnvFileContent(&envFileContent)
 	o.TranscriptFetch.SetupFillEnvFileContent(&envFileContent)
 	o.Suprsonic.SetupFillEnvFileContent(&envFileContent)
+	o.GetYouTubeTranscript.SetupFillEnvFileContent(&envFileContent)
 	o.Jina.SetupFillEnvFileContent(&envFileContent)
 	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
@@ -391,7 +395,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.SerpApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Suprsonic, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.GetYouTubeTranscript, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.SerpApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Suprsonic, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -582,6 +586,7 @@ func (o *PluginRegistry) Configure() (err error) {
 	_ = o.Tapline.Configure()
 	_ = o.TranscriptFetch.Configure()
 	_ = o.Suprsonic.Configure()
+	_ = o.GetYouTubeTranscript.Configure()
 	_ = o.Jina.Configure()
 	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()

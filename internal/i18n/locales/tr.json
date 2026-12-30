@@ -83,6 +83,7 @@
   "bedrock_unable_load_aws_config_with_region": "AWS Yapılandırması %s bölgesiyle yüklenemiyor: %w",
   "bedrock_unexpected_content_block_type": "beklenmeyen içerik bloğu türü: %T",
   "bedrock_unexpected_response_type": "beklenmeyen yanıt türü: %T",
+  "bedrock_unsupported_attachment_type": "Bedrock, %s türündeki ekleri kabul etmez",
   "bedrock_unknown_stream_event_type": "bilinmeyen akış olayı türü: %T",
   "cannot_convert_string": "%q dizgisi %v öğesine dönüştürülemiyor",
   "change_default_model": "Varsayılan modeli değiştir",

@@ -83,6 +83,7 @@
   "bedrock_unable_load_aws_config_with_region": "リージョン %s でAWS設定を読み込めませんでした: %w",
   "bedrock_unexpected_content_block_type": "予期しないコンテンツブロックタイプ: %T",
   "bedrock_unexpected_response_type": "予期しないレスポンスタイプ: %T",
+  "bedrock_unsupported_attachment_type": "Bedrock は %s 形式の添付ファイルを受け付けません",
   "bedrock_unknown_stream_event_type": "不明なストリームイベントタイプ: %T",
   "cannot_convert_string": "文字列 %q を %v に変換できません",
   "change_default_model": "デフォルトモデルを変更",

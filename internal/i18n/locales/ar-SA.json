@@ -83,6 +83,7 @@
   "bedrock_unable_load_aws_config_with_region": "تعذّر تحميل تكوين AWS مع المنطقة %s: %w",
   "bedrock_unexpected_content_block_type": "نوع كتلة محتوى غير متوقع: %T",
   "bedrock_unexpected_response_type": "نوع استجابة غير متوقع: %T",
+  "bedrock_unsupported_attachment_type": "لا يقبل Bedrock المرفقات من النوع %s",
   "bedrock_unknown_stream_event_type": "نوع حدث بث غير معروف: %T",
   "cannot_convert_string": "تعذّر تحويل السلسلة النصية %q إلى %v",
   "change_default_model": "تغيير النموذج الافتراضي",

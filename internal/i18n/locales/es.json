@@ -83,6 +83,7 @@
   "bedrock_unable_load_aws_config_with_region": "no se pudo cargar la configuración de AWS con región %s: %w",
   "bedrock_unexpected_content_block_type": "tipo de bloque de contenido inesperado: %T",
   "bedrock_unexpected_response_type": "tipo de respuesta inesperado: %T",
+  "bedrock_unsupported_attachment_type": "Bedrock no acepta archivos adjuntos de tipo %s",
   "bedrock_unknown_stream_event_type": "tipo de evento de stream desconocido: %T",
   "cannot_convert_string": "no se puede convertir la cadena %q a %v",
   "change_default_model": "Cambiar modelo predeterminado",

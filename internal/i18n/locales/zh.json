@@ -83,6 +83,7 @@
   "bedrock_unable_load_aws_config_with_region": "无法加载区域 %s 的 AWS 配置：%w",
   "bedrock_unexpected_content_block_type": "意外的内容块类型：%T",
   "bedrock_unexpected_response_type": "意外的响应类型：%T",
+  "bedrock_unsupported_attachment_type": "Bedrock 不接受 %s 类型的附件",
   "bedrock_unknown_stream_event_type": "未知的流事件类型：%T",
   "cannot_convert_string": "无法将字符串 %q 转换为 %v",
   "change_default_model": "更改默认模型",

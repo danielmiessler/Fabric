@@ -445,7 +445,10 @@ func (c *BedrockClient) SendStream(ctx context.Context, msgs []*chat.ChatComplet
 		return errors.New(i18n.T("bedrock_client_not_initialized"))
 	}
 
-	messages := c.toMessages(msgs)
+	messages, err := c.toMessages(ctx, msgs)
+	if err != nil {
+		return err
+	}
 
 	var converseInput = bedrockruntime.ConverseStreamInput{
 		ModelId:         aws.String(opts.Model),
@@ -516,7 +519,10 @@ func (c *BedrockClient) Send(ctx context.Context, msgs []*chat.ChatCompletionMes
 		return "", errors.New(i18n.T("bedrock_client_not_initialized"))
 	}
 
-	messages := c.toMessages(msgs)
+	messages, err := c.toMessages(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
 
 	var converseInput = bedrockruntime.ConverseInput{
 		ModelId:         aws.String(opts.Model),
@@ -566,31 +572,4 @@ func responseTextFromContent(content []types.ContentBlock) (string, error) {
 
 	// The response contained reasoning, but no user-facing text.
 	return "", errors.New(i18n.T("bedrock_empty_response_content"))
-}
-
-// toMessages converts chat messages to Bedrock Converse messages. System
-// messages get the user role, because they hold the pattern text and the user
-// input together. Messages with any other role are dropped.
-func (c *BedrockClient) toMessages(inputMessages []*chat.ChatCompletionMessage) (messages []types.Message) {
-	for _, msg := range inputMessages {
-		roles := map[string]types.ConversationRole{
-			chat.ChatMessageRoleUser:      types.ConversationRoleUser,
-			chat.ChatMessageRoleAssistant: types.ConversationRoleAssistant,
-			chat.ChatMessageRoleSystem:    types.ConversationRoleUser,
-		}
-
-		role, ok := roles[msg.Role]
-		if !ok {
-			continue
-		}
-
-		message := types.Message{
-			Role:    role,
-			Content: []types.ContentBlock{&types.ContentBlockMemberText{Value: msg.Content}},
-		}
-		messages = append(messages, message)
-
-	}
-
-	return
 }

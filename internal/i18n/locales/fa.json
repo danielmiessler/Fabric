@@ -83,6 +83,7 @@
   "bedrock_unable_load_aws_config_with_region": "بارگذاری پیکربندی AWS با منطقه %s ناموفق بود: %w",
   "bedrock_unexpected_content_block_type": "نوع بلوک محتوای غیرمنتظره: %T",
   "bedrock_unexpected_response_type": "نوع پاسخ غیرمنتظره: %T",
+  "bedrock_unsupported_attachment_type": "Bedrock پیوست‌های نوع %s را نمی‌پذیرد",
   "bedrock_unknown_stream_event_type": "نوع رویداد جریان ناشناخته: %T",
   "cannot_convert_string": "نمی‌توان رشته %q را به %v تبدیل کرد",
   "change_default_model": "تغییر مدل پیش‌فرض",

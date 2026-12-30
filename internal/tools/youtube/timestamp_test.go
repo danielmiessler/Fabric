@@ -203,8 +203,8 @@ func TestReadVTTKeepsNumericCaptionText(t *testing.T) {
 }
 
 func TestReadVTTKeepsCaptionTextThatLooksLikeMetadata(t *testing.T) {
-	vtt := "WEBVTT\nKind: captions\nLanguage: en\n\nSTYLE\n\nNOTE before the first cue\n\n" +
-		"00:00:01.000 --> 00:00:03.000\nNOTES FROM THE LAST CLASS\n\nNOTE between two cues\n\n" +
+	vtt := "WEBVTT\nKind: captions\nLanguage: en\n\nSTYLE\n::cue { color: lime; }\n\nREGION\nid:top\n\nNOTE before the first cue\neditor notes\n\n" +
+		"00:00:01.000 --> 00:00:03.000\nNOTES FROM THE LAST CLASS\n\nNOTE between two cues\nnot spoken\nsecond line\n\n" +
 		"00:00:03.000 --> 00:00:05.000\n \nSTYLE matters\nKind: of\n\n" +
 		"00:00:05.000 --> 00:00:07.000\nLanguage: English\n"
 	wantPlain := "NOTES FROM THE LAST CLASS STYLE matters Kind: of Language: English"

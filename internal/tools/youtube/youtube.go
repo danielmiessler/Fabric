@@ -392,16 +392,25 @@ func (o *YouTube) readVTTFile(filename string, withTimestamps bool) (ret string,
 
 	// The header, NOTE and STYLE are never inside a cue. A cue starts at its timing
 	// line and ends at an empty line. A line with only a space does not end it.
-	inCue := false
+	inCue, inMetadata := false, false
 
 	for i, line := range lines {
 		if strings.TrimSuffix(line, "\r") == "" {
-			inCue = false
+			inCue, inMetadata = false, false
+			continue
+		}
+		if inMetadata {
+			continue
 		}
 		line = strings.TrimSpace(line)
+		// Comments and cue settings span the entire block, not just its first line.
+		if !inCue && (line == "NOTE" || strings.HasPrefix(line, "NOTE ") ||
+			strings.HasPrefix(line, "NOTE\t") || line == "STYLE" || line == "REGION") {
+			inMetadata = true
+			continue
+		}
 		if line == "" || line == "WEBVTT" ||
-			!inCue && (strings.HasPrefix(line, "NOTE") || strings.HasPrefix(line, "STYLE") ||
-				strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:")) ||
+			!inCue && (strings.HasPrefix(line, "Kind:") || strings.HasPrefix(line, "Language:")) ||
 			isCueIdentifier(lines, i) {
 			continue
 		}

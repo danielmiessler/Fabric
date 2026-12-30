@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -136,6 +137,19 @@ func (c *Client) keyScopedModelList(ctx context.Context) ([]string, error) {
 	}
 	ids := make([]string, 0, len(page.Data))
 	for _, model := range page.Data {
+		if c.GetName() == "LLM Hub" {
+			// The key-scoped catalog mixes Chat Completions, Responses and media routes.
+			var endpoints []string
+			raw := model.JSON.ExtraFields["supported_endpoint_types"].Raw()
+			if json.Unmarshal([]byte(raw), &endpoints) != nil || !slices.Contains(endpoints, "openai") {
+				continue
+			}
+			// Gemini image generation routes also advertise the OpenAI endpoint.
+			id := strings.ToLower(model.ID)
+			if strings.TrimSpace(id) == "" || (strings.HasPrefix(id, "gemini-") && (strings.Contains(id, "-image") || strings.HasPrefix(id, "gemini-nano-banana"))) {
+				continue
+			}
+		}
 		ids = append(ids, model.ID)
 	}
 	return ids, nil
@@ -573,6 +587,12 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "llm.buzz",
 		BaseURL:             "https://api.llm.buzz/api/v1",
 		ImplementsResponses: false,
+	},
+	"LLM Hub": {
+		Name:                "LLM Hub",
+		BaseURL:             "https://api.llmhub.com.cn/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"llmman": {
 		Name:                "llmman",

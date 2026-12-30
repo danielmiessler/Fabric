@@ -271,6 +271,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - LLM Hub",
+			provider: "LLM Hub",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - MartLLM",
 			provider: "MartLLM",
 			exists:   true,
@@ -631,6 +636,54 @@ func checkKeyScopedModels(t *testing.T, cfg ProviderConfig, prefix string) {
 	models, err = list("bad-key")
 	assert.Error(t, err)
 	assert.Empty(t, models, "error must not fall back to the cache")
+}
+
+func TestLLMHubChatModels(t *testing.T) {
+	cfg, ok := GetProviderByName("LLM Hub")
+	if !ok || !cfg.KeyScopedModels || cfg.ImplementsResponses {
+		t.Fatal("expected key-scoped LLM Hub Chat Completions preset")
+	}
+	assert.Equal(t, "https://api.llmhub.com.cn/v1", cfg.BaseURL)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Header.Get("Authorization") {
+		case "Bearer key-a":
+			fmt.Fprint(w, `{"object":"list","data":[
+				{"id":"qwen4-max","supported_endpoint_types":["openai"]},
+				{"id":"both","supported_endpoint_types":["openai-response","openai"]},
+				{"id":"responses","supported_endpoint_types":["openai-response"]},
+				{"id":"gemini-3-pro-image","supported_endpoint_types":["openai"]},
+				{"id":"gemini-nano-banana-3","supported_endpoint_types":["openai"]},
+				{"id":"unknown"},
+				{"id":"invalid","supported_endpoint_types":"openai"}
+			]}`)
+		case "Bearer key-b":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"other","supported_endpoint_types":["embeddings"]}]}`)
+		default:
+			t.Error("missing model list credential")
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer server.Close()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("LLM_HUB_API_BASE_URL", server.URL+"/v1")
+	for _, tc := range []struct {
+		key  string
+		want []string
+	}{
+		{"key-a", []string{"qwen4-max", "both"}},
+		{"key-b", []string{}},
+	} {
+		t.Setenv("LLM_HUB_API_KEY", tc.key)
+		client := NewClient(cfg)
+		if err := client.Configure(); err != nil {
+			t.Fatal(err)
+		}
+		ids, err := client.ListModels(context.Background())
+		assert.NoError(t, err)
+		assert.Equal(t, tc.want, ids)
+	}
 }
 
 func TestKunavoChatModels(t *testing.T) {

@@ -406,6 +406,7 @@ Fabric 支持广泛的 AI 供应商：
 - Lebrel
 - LiteLLM
 - llm.buzz
+- LLM Hub
 - LLMTR
 - LowRefusal
 - Lunomi

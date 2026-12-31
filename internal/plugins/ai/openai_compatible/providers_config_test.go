@@ -261,6 +261,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - SUPERTOKEN",
+			provider: "SUPERTOKEN",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - TeamoRouter",
 			provider: "TeamoRouter",
 			exists:   true,

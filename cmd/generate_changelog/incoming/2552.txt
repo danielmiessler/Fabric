@@ -1,0 +1,4 @@
+### PR [#2552](https://github.com/danielmiessler/Fabric/pull/2552) by [Mort1d](https://github.com/Mort1d): fix(openai): keep the text of all messages in a Responses API reply
+
+- Kept the text of all messages when a Responses API reply is read without streaming. Before, only the first message was returned.
+- Restored the answer and its sources when the model writes a short note before a web search.

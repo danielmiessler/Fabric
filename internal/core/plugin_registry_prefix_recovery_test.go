@@ -3,46 +3,75 @@ package core
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 )
 
-func TestGetChatterRecoversPrefixedVendor(t *testing.T) {
+// unconfiguredVendor stays unconfigured although Configure returns no error.
+type unconfiguredVendor struct{ *testVendor }
+
+func (*unconfiguredVendor) IsConfigured() bool { return false }
+
+func TestGetChatterPrefixedVendorRouting(t *testing.T) {
+	failed := errors.New("temporary vendor configuration failure")
+	allFailed := i18n.T("vendors_all_failed_list_models")
+	notAvailable := fmt.Sprintf(i18n.T("plugin_registry_model_not_available_for_vendor"), "beta-model", "Beta")
 	cases := []struct {
-		name         string
-		query        string
-		vendor       string
-		warm         bool
-		reconfigure  bool
-		keepError    bool
-		wantVendor   string
-		wantModel    string
-		wantInactive bool
+		name        string
+		query       string
+		vendor      string
+		alphaDown   bool   // Alpha, the only active vendor, fails to list models
+		beta        string // ok, recovering (fails once at startup), failing, or unconfigured
+		warm        bool
+		reconfigure bool
+		wantVendor  string
+		wantModel   string
+		wantErr     []string
+		wantBeta    bool // Beta must be active after GetChatter
 	}{
-		{"explicit recovered control", "bEtA-mOdEl", "bEtA", false, false, false, "Beta", "beta-model", false},
-		{"active prefix control", "bEtA/bEtA-mOdEl", "", false, true, false, "Beta", "beta-model", false},
-		{"recovered prefix cold", "bEtA/bEtA-mOdEl", "", false, false, false, "Beta", "beta-model", false},
-		{"recovered prefix warm", "bEtA/bEtA-mOdEl", "", true, false, false, "Beta", "beta-model", false},
-		{"prefix configure error", "bEtA/beta-model", "", false, false, true, "", "", true},
-		{"known vendor opaque ID control", "Beta/opaque-model", "", false, false, false, "Alpha", "Beta/opaque-model", true},
+		{name: "explicit recovered control", query: "bEtA-mOdEl", vendor: "bEtA", beta: "recovering", wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "recovered prefix cold", query: "bEtA/bEtA-mOdEl", beta: "recovering", wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "recovered prefix warm", query: "bEtA/bEtA-mOdEl", beta: "recovering", warm: true, wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "recovered prefix after reconfigure", query: "bEtA/bEtA-mOdEl", beta: "recovering", reconfigure: true, wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "active prefix control", query: "Alpha/alpha-model", beta: "recovering", wantVendor: "Alpha", wantModel: "alpha-model"},
+		{name: "catalog ID control", query: "Beta/opaque-model", beta: "recovering", wantVendor: "Alpha", wantModel: "Beta/opaque-model"},
+		{name: "unknown prefix control", query: "Gamma/beta-model", beta: "recovering", wantVendor: "Alpha", wantModel: "Gamma/beta-model"},
+		{name: "prefix configure error", query: "Beta/beta-model", beta: "failing", wantErr: []string{failed.Error()}},
+		{name: "known prefix unconfigured", query: "Beta/beta-model", beta: "unconfigured", wantErr: []string{notAvailable}},
+		{name: "explicit vendor unconfigured", query: "beta-model", vendor: "Beta", beta: "unconfigured", wantErr: []string{notAvailable}},
+
+		{name: "discovery failure recovers prefix", query: "Beta/beta-model", alphaDown: true, beta: "recovering", wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "discovery failure explicit vendor control", query: "beta-model", vendor: "Beta", alphaDown: true, beta: "recovering", wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "discovery failure unknown prefix", query: "Gamma/beta-model", alphaDown: true, beta: "recovering", wantErr: []string{allFailed}},
+		{name: "discovery failure active prefix", query: "Alpha/alpha-model", alphaDown: true, beta: "recovering", wantErr: []string{allFailed}},
+		{name: "discovery failure known prefix unconfigured", query: "Beta/beta-model", alphaDown: true, beta: "unconfigured", wantErr: []string{allFailed}},
+		{name: "discovery failure known prefix configure error", query: "Beta/beta-model", alphaDown: true, beta: "failing", wantErr: []string{allFailed, failed.Error()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			failed := errors.New("temporary vendor configuration failure")
 			alpha := &testVendor{name: "Alpha", models: []string{"alpha-model", "Beta/opaque-model"}}
-			beta := &testVendor{name: "Beta", models: []string{"beta-model"}, configureErr: failed}
-			registry := newInactiveVendorRegistry(t, "Alpha", "alpha-model", alpha)
-			registry.VendorsAll.AddVendors(beta)
-			registry.ConfigureVendors()
-			if registry.VendorManager.FindByName("Beta") != nil {
-				t.Fatal("failed vendor was unexpectedly activated")
+			beta := &testVendor{name: "Beta", models: []string{"beta-model"}}
+			if tc.beta == "failing" || tc.beta == "recovering" {
+				beta.configureErr = failed
 			}
-			if !tc.keepError {
+			registry := newInactiveVendorRegistry(t, "Alpha", "alpha-model", alpha)
+			if tc.beta == "unconfigured" {
+				registry.VendorsAll.AddVendors(&unconfiguredVendor{beta})
+			} else {
+				registry.VendorsAll.AddVendors(beta)
+			}
+			registry.ConfigureVendors()
+
+			if tc.beta == "recovering" {
 				beta.configureErr = nil
 			}
 			if tc.reconfigure {
 				registry.ConfigureVendors()
+			}
+			if tc.alphaDown {
+				alpha.listErr = failed
 			}
 			if tc.warm {
 				if _, err := registry.VendorManager.GetModels(); err != nil {
@@ -51,9 +80,14 @@ func TestGetChatterRecoversPrefixedVendor(t *testing.T) {
 			}
 
 			chatter, err := registry.GetChatter(tc.query, 0, tc.vendor, false, false)
-			if tc.keepError {
-				if !errors.Is(err, failed) {
-					t.Fatalf("error = %v, want configuration failure", err)
+			if len(tc.wantErr) > 0 {
+				if err == nil {
+					t.Fatalf("GetChatter() succeeded, want error containing %q", tc.wantErr)
+				}
+				for _, want := range tc.wantErr {
+					if !strings.Contains(err.Error(), want) {
+						t.Errorf("error = %q, want it to contain %q", err, want)
+					}
 				}
 			} else {
 				if err != nil {
@@ -66,56 +100,8 @@ func TestGetChatterRecoversPrefixedVendor(t *testing.T) {
 					t.Errorf("model = %q, want %q", chatter.model, tc.wantModel)
 				}
 			}
-			if tc.wantInactive && registry.VendorManager.FindByName("Beta") != nil {
-				t.Fatal("unselected or failed vendor was unexpectedly activated")
-			}
-		})
-	}
-}
-
-// unconfiguredVendor stays unconfigured although Configure returns no error.
-type unconfiguredVendor struct{ *testVendor }
-
-func (*unconfiguredVendor) IsConfigured() bool { return false }
-
-func TestGetChatterRejectsUnconfiguredPrefixedVendor(t *testing.T) {
-	notAvailable := fmt.Sprintf(i18n.T("plugin_registry_model_not_available_for_vendor"), "beta-model", "Beta")
-	cases := []struct {
-		name       string
-		query      string
-		vendor     string
-		wantVendor string
-		wantErr    string
-	}{
-		{"known prefix", "Beta/beta-model", "", "", notAvailable},
-		{"explicit vendor control", "beta-model", "Beta", "", notAvailable},
-		{"catalog ID control", "Beta/opaque-model", "", "Alpha", ""},
-		{"unknown prefix control", "Gamma/beta-model", "", "Alpha", ""},
-		{"active prefix control", "Alpha/alpha-model", "", "Alpha", ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			alpha := &testVendor{name: "Alpha", models: []string{"alpha-model", "Beta/opaque-model"}}
-			beta := &unconfiguredVendor{&testVendor{name: "Beta", models: []string{"beta-model"}}}
-			registry := newInactiveVendorRegistry(t, "Alpha", "alpha-model", alpha)
-			registry.VendorsAll.AddVendors(beta)
-			registry.ConfigureVendors()
-
-			chatter, err := registry.GetChatter(tc.query, 0, tc.vendor, false, false)
-			if tc.wantErr != "" {
-				if err == nil {
-					t.Fatalf("selected vendor %q with model %q, want error %q", chatter.vendor.GetName(), chatter.model, tc.wantErr)
-				}
-				if err.Error() != tc.wantErr {
-					t.Fatalf("error = %q, want %q", err, tc.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := chatter.vendor.GetName(); got != tc.wantVendor {
-				t.Errorf("vendor = %q, want %q", got, tc.wantVendor)
+			if got := registry.VendorManager.FindByName("Beta") != nil; got != tc.wantBeta {
+				t.Errorf("Beta active = %v, want %v", got, tc.wantBeta)
 			}
 		})
 	}

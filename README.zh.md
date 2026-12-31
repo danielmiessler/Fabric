@@ -431,6 +431,7 @@ Fabric 支持广泛的 AI 供应商：
 - Sidehop
 - SiliconCloud
 - Straitly
+- SUPERTOKEN
 - Synap
 - Synthorai
 - TeamoRouter

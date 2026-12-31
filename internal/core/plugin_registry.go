@@ -693,6 +693,10 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 					if activationErr != nil {
 						return ret, activationErr
 					}
+					// Do not send the model to the default vendor when a known vendor stays unconfigured.
+					if v == nil && o.VendorsAll != nil && o.VendorsAll.FindByName(prefix) != nil {
+						return ret, fmt.Errorf(i18n.T("plugin_registry_model_not_available_for_vendor"), model[idx+1:], prefix)
+					}
 					if v != nil {
 						if models, err = vendorManager.GetModels(); err != nil {
 							return

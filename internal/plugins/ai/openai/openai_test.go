@@ -271,6 +271,26 @@ func TestSendResponsesReturnsErrorWhenResponseFails(t *testing.T) {
 	}
 }
 
+func TestSendResponsesKeepsAllMessages(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"response","status":"completed","output":[
+			{"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"I will search. "}]},
+			{"type":"web_search_call","status":"completed"},
+			{"type":"message","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"The answer.",
+				"annotations":[{"type":"url_citation","title":"T1","url":"https://a.example"}]}]}
+		]}`)
+	}))
+	defer server.Close()
+
+	client := newConfiguredOpenAITestClient(t, server.URL, true)
+	text, err := client.Send(context.Background(),
+		[]*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "Hello"}},
+		&domain.ChatOptions{Model: "gpt-5.6-terra", Search: true})
+	require.NoError(t, err)
+	assert.Equal(t, "I will search. The answer.\n\n## Sources\n\n- [T1](https://a.example)", text)
+}
+
 func TestProviderErrorMessageIsPreserved(t *testing.T) {
 	const providerMessage = "The model 'gpt-nope' does not exist"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

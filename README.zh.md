@@ -387,6 +387,7 @@ Fabric 支持广泛的 AI 供应商：
 - Dory2-Metal
 - DropRouter
 - Eden AI
+- EUrouter
 - Flatkey
 - Fluence
 - GenMagic

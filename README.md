@@ -456,6 +456,7 @@ Fabric supports a wide range of AI providers:
 - SiliconCloud
 - StandardCompute
 - Straitly
+- SUPERTOKEN
 - Synap
 - Synthorai
 - TeamoRouter

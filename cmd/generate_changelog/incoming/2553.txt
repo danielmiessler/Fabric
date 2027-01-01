@@ -1,0 +1,4 @@
+### PR [#2553](https://github.com/danielmiessler/Fabric/pull/2553) by [garvit-pandia](https://github.com/garvit-pandia): fix(template): validate extension timeout before registering
+
+- Moved the `time.ParseDuration(ext.Timeout)` check before `em.registry.Register(absPath)` in `ExtensionManager.RegisterExtension` so missing or invalid timeouts fail without persisting the extension in `extensions.yaml`.
+- Added `TestRegisterExtensionMissingTimeoutDoesNotPersist` to verify that a missing timeout returns an error and does not write the registry entry.

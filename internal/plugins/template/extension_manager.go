@@ -87,12 +87,12 @@ func (em *ExtensionManager) RegisterExtension(configPath string) error {
 		return fmt.Errorf(i18n.T("extension_failed_parse_config"), err)
 	}
 
-	if err := em.registry.Register(absPath); err != nil {
-		return fmt.Errorf(i18n.T("extension_failed_register"), err)
-	}
-
 	if _, err := time.ParseDuration(ext.Timeout); err != nil {
 		return fmt.Errorf(i18n.T("extension_invalid_timeout"), ext.Timeout, err)
+	}
+
+	if err := em.registry.Register(absPath); err != nil {
+		return fmt.Errorf(i18n.T("extension_failed_register"), err)
 	}
 
 	fmt.Printf("%s", i18n.T("extension_registered_success"))

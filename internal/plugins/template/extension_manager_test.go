@@ -174,3 +174,33 @@ timeout: 30s`,
 		})
 	}
 }
+
+func TestRegisterExtensionMissingTimeoutDoesNotPersist(t *testing.T) {
+	tmpDir := t.TempDir()
+	scriptPath := filepath.Join(tmpDir, "test-script.sh")
+	if err := os.WriteFile(scriptPath, []byte("#!/bin/sh\necho ok\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(tmpDir, "missing-timeout.yaml")
+	config := `name: missing-timeout
+executable: ` + scriptPath + `
+type: executable
+operations:
+  echo:
+    cmd_template: "{{executable}}"
+`
+	if err := os.WriteFile(configPath, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	manager := NewExtensionManager(tmpDir)
+	if err := manager.RegisterExtension(configPath); err == nil {
+		t.Fatal("expected error registering extension without timeout, got nil")
+	}
+	if _, exists := manager.registry.registry.Extensions["missing-timeout"]; exists {
+		t.Fatal("failed RegisterExtension persisted missing-timeout in the registry")
+	}
+	if _, err := os.Stat(filepath.Join(tmpDir, "extensions", "extensions.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("expected extensions.yaml not to be created after failed registration, got err=%v", err)
+	}
+}

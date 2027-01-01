@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/core"
+	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 	"github.com/gin-gonic/gin"
 )
@@ -682,6 +683,9 @@ func TestOllamaChat_JoinsManyMessages(t *testing.T) {
 	}
 	if p := got.Prompts[0]; p.UserInput != "user:a\nassistant:b\n" || p.PatternName != "summarize" {
 		t.Fatalf("got UserInput=%q PatternName=%q", p.UserInput, p.PatternName)
+	}
+	if got.Temperature != domain.DefaultTemperature || got.TopP != domain.DefaultTopP {
+		t.Errorf("got Temperature=%v TopP=%v, want the defaults %v %v", got.Temperature, got.TopP, domain.DefaultTemperature, domain.DefaultTopP)
 	}
 }
 

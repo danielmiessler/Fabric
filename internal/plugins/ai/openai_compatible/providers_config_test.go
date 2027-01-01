@@ -131,6 +131,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Infron",
+			provider: "Infron",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - OrcaRouter",
 			provider: "OrcaRouter",
 			exists:   true,
@@ -660,4 +665,57 @@ func TestKunavoChatModels(t *testing.T) {
 	ids, err := client.ListModels(context.Background())
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"chat-a", "chat-b"}, ids)
+}
+
+func TestInfronChatModels(t *testing.T) {
+	cfg, ok := GetProviderByName("Infron")
+	if !ok {
+		t.Fatal("missing Infron preset")
+	}
+	assert.Equal(t, "https://llm.onerouter.pro/v1", cfg.BaseURL)
+	assert.False(t, cfg.ImplementsResponses)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		assert.Equal(t, "Bearer synthetic-key", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"success":true,"data":[
+			{"id":"openai/gpt-4o-mini","category_type":"LLM","supported_endpoint_types":["openai"]},
+			{"id":"embed","category_type":"Embeddings","supported_endpoint_types":["openai"]},
+			{"id":"old","category_type":"LLM","supported_endpoint_types":["openai"],"deprecated":true},
+			{"id":"preview","category_type":"LLM","supported_endpoint_types":["openai"],"is_display_only":true},
+			{"id":"other","category_type":"LLM","supported_endpoint_types":["anthropic"]},
+			{"id":"unknown"},
+			{"id":"vendor/model","category_type":"LLM","supported_endpoint_types":["gemini","openai"]}
+		]}`)
+	}))
+	defer server.Close()
+	t.Setenv("INFRON_API_KEY", "synthetic-key")
+	t.Setenv("INFRON_API_BASE_URL", server.URL+"/v1")
+	client := NewClient(cfg)
+	_, err := client.ListModels(context.Background())
+	assert.Error(t, err, "client without Configure")
+	if err := client.Configure(); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := client.ListModels(context.Background())
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"openai/gpt-4o-mini", "vendor/model"}, ids)
+}
+
+func TestInfronCatalogFailure(t *testing.T) {
+	cfg, _ := GetProviderByName("Infron")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"success":false,"data":[]}`)
+	}))
+	defer server.Close()
+	t.Setenv("INFRON_API_KEY", "synthetic-key")
+	t.Setenv("INFRON_API_BASE_URL", server.URL+"/v1")
+	client := NewClient(cfg)
+	if err := client.Configure(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := client.ListModels(context.Background())
+	assert.Error(t, err)
 }

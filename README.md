@@ -422,6 +422,7 @@ Fabric supports a wide range of AI providers:
 - Impact Relay
 - Infer
 - Inference.net
+- Infron
 - Kitool
 - Kunavo
 - Langdock

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,6 +95,9 @@ func (c *Client) IsConfigured() bool {
 
 // ListModels overrides the default ListModels to handle different response formats
 func (c *Client) ListModels(ctx context.Context) ([]string, error) {
+	if c.GetName() == "Infron" {
+		return c.infronChatModels(ctx)
+	}
 	if c.GetName() == "Kunavo" {
 		return c.kunavoChatModels(ctx)
 	}
@@ -137,6 +141,37 @@ func (c *Client) keyScopedModelList(ctx context.Context) ([]string, error) {
 	ids := make([]string, 0, len(page.Data))
 	for _, model := range page.Data {
 		ids = append(ids, model.ID)
+	}
+	return ids, nil
+}
+
+// Infron returns a mixed catalog, including embeddings and media. Select
+// active chat models before the generic client discards endpoint metadata.
+func (c *Client) infronChatModels(ctx context.Context) ([]string, error) {
+	if c.ApiClient == nil {
+		return nil, fmt.Errorf(i18n.T("vendor_not_configured"), c.GetName())
+	}
+	page, err := c.ApiClient.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if page.JSON.ExtraFields["success"].Raw() != "true" {
+		return nil, fmt.Errorf("Infron model catalog request was unsuccessful")
+	}
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		var meta struct {
+			Category    string   `json:"category_type"`
+			Endpoints   []string `json:"supported_endpoint_types"`
+			Deprecated  bool     `json:"deprecated"`
+			DisplayOnly bool     `json:"is_display_only"`
+		}
+		if model.ID == "" || json.Unmarshal([]byte(model.RawJSON()), &meta) != nil {
+			continue
+		}
+		if meta.Category == "LLM" && !meta.Deprecated && !meta.DisplayOnly && slices.Contains(meta.Endpoints, "openai") {
+			ids = append(ids, model.ID)
+		}
 	}
 	return ids, nil
 }
@@ -524,6 +559,11 @@ var ProviderMap = map[string]ProviderConfig{
 		Name:                "Infermatic",
 		BaseURL:             "https://api.totalgpt.ai/v1",
 		KeyScopedModels:     true,
+		ImplementsResponses: false,
+	},
+	"Infron": {
+		Name:                "Infron",
+		BaseURL:             "https://llm.onerouter.pro/v1",
 		ImplementsResponses: false,
 	},
 	"GrokAI": {

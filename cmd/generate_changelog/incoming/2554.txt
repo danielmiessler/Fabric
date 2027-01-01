@@ -1,0 +1,4 @@
+### PR [#2554](https://github.com/danielmiessler/Fabric/pull/2554) by [praffulomg](https://github.com/praffulomg): fix(server): apply the documented temperature and topP defaults in POST /chat
+
+- Used temperature 0.7 and top P 0.9 in `POST /chat` when the request does not set them, as the REST API documentation says. They were 0 before.
+- Applied the same defaults to the Ollama-compatible `/api/chat` endpoint.

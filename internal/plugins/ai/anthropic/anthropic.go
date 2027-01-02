@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	neturl "net/url"
 	"slices"
 	"strconv"
@@ -335,9 +336,10 @@ func parseThinking(level domain.ThinkingLevel, model string) (
 func (an *Client) SendStream(
 	ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate,
 ) (err error) {
+	defer close(channel)
+
 	messages := ToMessages(msgs)
 	if len(messages) == 0 {
-		close(channel)
 		// No messages remain after normalization. This is not an error.
 		return
 	}
@@ -348,12 +350,22 @@ func (an *Client) SendStream(
 	stream := an.client.Messages.NewStreaming(ctx, params, withBetas(samplingOpts, betas)...)
 	if stream.Err() != nil && len(betas) > 0 {
 		debuglog.Debug(debuglog.Basic, "Anthropic beta feature %s failed: %v\n", strings.Join(betas, ","), stream.Err())
+		_ = stream.Close()
 		stream = an.client.Messages.NewStreaming(ctx, params, samplingOpts...)
 	}
+	defer func() {
+		_ = stream.Close()
+	}()
 
 	var citations []anthropic.TextCitationUnion
+	var inputTokens, outputTokens int64
+	var completed bool
 	for stream.Next() {
 		event := stream.Current()
+		if event.Type == "message_stop" {
+			completed = true
+			break
+		}
 
 		if event.Delta.Text != "" {
 			channel <- domain.StreamUpdate{
@@ -367,36 +379,49 @@ func (an *Client) SendStream(
 			citations = append(citations, anthropic.TextCitationUnion(event.Delta.Citation))
 		}
 
+		// Anthropic splits streaming token counts across message_start (prompt
+		// input_tokens) and message_delta (cumulative output_tokens and any
+		// updated input_tokens). Combine them and emit one final usage update.
 		if event.Message.Usage.InputTokens != 0 || event.Message.Usage.OutputTokens != 0 {
-			channel <- domain.StreamUpdate{
-				Type: domain.StreamTypeUsage,
-				Usage: &domain.UsageMetadata{
-					InputTokens:  int(event.Message.Usage.InputTokens),
-					OutputTokens: int(event.Message.Usage.OutputTokens),
-					TotalTokens:  int(event.Message.Usage.InputTokens + event.Message.Usage.OutputTokens),
-				},
-			}
+			inputTokens = event.Message.Usage.InputTokens
+			outputTokens = event.Message.Usage.OutputTokens
 		} else if event.Usage.InputTokens != 0 || event.Usage.OutputTokens != 0 {
-			channel <- domain.StreamUpdate{
-				Type: domain.StreamTypeUsage,
-				Usage: &domain.UsageMetadata{
-					InputTokens:  int(event.Usage.InputTokens),
-					OutputTokens: int(event.Usage.OutputTokens),
-					TotalTokens:  int(event.Usage.InputTokens + event.Usage.OutputTokens),
-				},
+			if event.Usage.InputTokens != 0 {
+				inputTokens = event.Usage.InputTokens
+			}
+			if event.Usage.OutputTokens != 0 {
+				outputTokens = event.Usage.OutputTokens
 			}
 		}
 	}
 
-	if streamErr := stream.Err(); streamErr != nil {
+	// A clean HTTP EOF before message_stop is still a truncated reply.
+	streamErr := stream.Err()
+	if streamErr == nil && !completed {
+		streamErr = io.ErrUnexpectedEOF
+	}
+	if streamErr != nil {
 		err = fmt.Errorf(i18n.T("anthropic_stream_error"), streamErr)
-	} else if sources := formatSources(citations); sources != "" {
+		return
+	}
+
+	if sources := formatSources(citations); sources != "" {
 		channel <- domain.StreamUpdate{
 			Type:    domain.StreamTypeContent,
 			Content: sources,
 		}
 	}
-	close(channel)
+
+	if inputTokens != 0 || outputTokens != 0 {
+		channel <- domain.StreamUpdate{
+			Type: domain.StreamTypeUsage,
+			Usage: &domain.UsageMetadata{
+				InputTokens:  int(inputTokens),
+				OutputTokens: int(outputTokens),
+				TotalTokens:  int(inputTokens + outputTokens),
+			},
+		}
+	}
 	return
 }
 

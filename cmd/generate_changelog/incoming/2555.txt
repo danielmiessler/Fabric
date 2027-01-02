@@ -1,0 +1,4 @@
+### PR [#2555](https://github.com/danielmiessler/Fabric/pull/2555) by [xqnode](https://github.com/xqnode) and [ksylvan](https://github.com/ksylvan): fix(anthropic): report streaming usage once and close response bodies
+
+- Combine input and output token counts into one usage update after a completed Anthropic reply. Close response bodies on success, failure, and beta retry.
+- Report an error if the stream ends before `message_stop`. Keep the text already received without appending sources or reporting partial token counts as final.

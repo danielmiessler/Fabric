@@ -1,0 +1,3 @@
+### PR [#2557](https://github.com/danielmiessler/Fabric/pull/2557) by [meridah7](https://github.com/meridah7): feat: add Infron with chat-only model discovery
+
+- Feat: add Infron with chat-only model discovery

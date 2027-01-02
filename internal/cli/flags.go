@@ -73,6 +73,7 @@ type Flags struct {
 	Language                        string               `short:"g" long:"language" description:"Specify the Language Code for the chat, e.g. -g=en -g=zh" default:""`
 	ScrapeURL                       string               `short:"u" long:"scrape_url" description:"Scrape website URL to markdown using Jina AI"`
 	ScrapeQuestion                  string               `short:"q" long:"scrape_question" description:"Search question using Jina AI"`
+	RenderHTML                      string               `long:"render-html" description:"Render a local HTML file to Markdown with Blood Browser"`
 	SerplySearch                    string               `long:"serply_search" description:"Search Google using Serply and send the results to chat"`
 	ParallelSearch                  string               `long:"parallel_search" description:"Search the web using Parallel (anonymous by default) and return source excerpts"`
 	FirecrawlSearch                 string               `long:"firecrawl_search" description:"Search the web using Firecrawl and send the top pages to chat as Markdown"`
@@ -154,6 +155,20 @@ func Init() (ret *Flags, err error) {
 			os.Exit(0)
 		}
 		return
+	}
+
+	if opt := parser.FindOptionByLongName("render-html"); opt.IsSet() && !opt.IsSetDefault() {
+		if strings.TrimSpace(ret.RenderHTML) == "" || len(args) != 0 {
+			return nil, errors.New("--render-html requires one local HTML file")
+		}
+		for _, group := range parser.Groups() {
+			for _, opt := range group.Options() {
+				if opt.IsSet() && !opt.IsSetDefault() && opt.LongName != "render-html" && opt.LongName != "output" {
+					return nil, fmt.Errorf("--render-html cannot be combined with --%s; only --output is supported", opt.LongName)
+				}
+			}
+		}
+		return ret, nil
 	}
 
 	// usedFlags records which YAML-backed flags the command line set. YAML must not override them.

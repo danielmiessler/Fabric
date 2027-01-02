@@ -44,8 +44,7 @@ func Init(locale string) (*i18n.Localizer, error) {
 		locale = "en"
 	}
 
-	bundle := i18n.NewBundle(language.English)
-	bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
+	bundle := newLocaleBundle()
 
 	locales := getLocaleCandidates(locale)
 
@@ -84,6 +83,22 @@ func Init(locale string) (*i18n.Localizer, error) {
 
 	translator = i18n.NewLocalizer(bundle, locale)
 	return translator, nil
+}
+
+// InitEmbeddedEnglish initializes translations without reading config or downloading a locale.
+func InitEmbeddedEnglish() error {
+	bundle := newLocaleBundle()
+	if _, err := bundle.LoadMessageFileFS(localeFS, "locales/en.json"); err != nil {
+		return fmt.Errorf("load embedded English locale: %w", err)
+	}
+	translator = i18n.NewLocalizer(bundle, "en")
+	return nil
+}
+
+func newLocaleBundle() *i18n.Bundle {
+	bundle := i18n.NewBundle(language.English)
+	bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
+	return bundle
 }
 
 // T returns the localized string for the given message id.

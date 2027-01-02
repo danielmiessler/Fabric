@@ -815,6 +815,7 @@ Application Options:
   -g, --language=                   Specify the Language Code for the chat, e.g. -g=en -g=zh -g=pt-BR -g=pt-PT
   -u, --scrape_url=                 Scrape website URL to markdown using Jina AI
   -q, --scrape_question=            Search question using Jina AI
+      --render-html=                Render a local HTML file to Markdown with Blood Browser
       --serply_search=              Search Google using Serply and send the results to chat
       --parallel_search=            Search the web using Parallel (anonymous by default) and return source excerpts
       --firecrawl_search=           Search the web using Firecrawl and send the top pages to chat as Markdown
@@ -938,6 +939,17 @@ fabric --keenable_search "golang generics tutorial" -p summarize
 - **Olostep:** new accounts get 500 free credits. A 5-result search uses about 20 credits.
 - **Perplexity:** the search key is separate from `PERPLEXITY_API_KEY`, which the Perplexity model vendor uses.
 - **Keenable:** with `KEENABLE_API_KEY`, Fabric uses the keyed endpoint. Without it, Fabric uses the public endpoint.
+
+### Render local HTML to Markdown
+
+With the native [Blood Browser](https://github.com/context-dot-dev/blood-browser/releases/tag/v0.1.14) executable on `PATH`, render a self-contained HTML file, including its inline JavaScript:
+
+```bash
+fabric --render-html ./page.html
+fabric --render-html ./page.html --output page.md
+```
+
+Use a trusted, nonempty UTF-8 HTML file (up to 512 KiB). Fabric configures the browser to block network and local-file subresources, so inline the scripts and styles the page needs. Fabric does not install a browser or use a model, API key, browser profile, or web service for this command. To use the result with a configured model, pipe it to a separate Fabric command, for example `fabric --render-html ./page.html | fabric -p summarize`.
 
 ### Terminal UI
 

@@ -155,6 +155,7 @@ function __fabric_register_completions
         complete -c $cmd -l comments -d "Grab comments from YouTube video and send to chat"
         complete -c $cmd -l metadata -d "Output video metadata"
         complete -c $cmd -l readability -d "Convert HTML input into a clean, readable view"
+        complete -c $cmd -l render-html -r -F -d "Render a local HTML file to Markdown with Blood Browser"
         complete -c $cmd -l input-has-vars -d "Apply variables to user input"
         complete -c $cmd -l no-variable-replacement -d "Disable pattern variable replacement"
         complete -c $cmd -l dry-run -d "Show what would be sent to the model without actually sending it"

@@ -1,10 +1,11 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -20,6 +21,15 @@ func Cli(version string) (err error) {
 	var currentFlags *Flags
 	if currentFlags, err = Init(); err != nil {
 		return
+	}
+
+	if currentFlags.RenderHTML != "" {
+		if err = i18n.InitEmbeddedEnglish(); err != nil {
+			return
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		return writeRenderedHTML(ctx, currentFlags.RenderHTML, currentFlags.Output)
 	}
 
 	if _, err = i18n.Init(currentFlags.Language); err != nil {
@@ -92,12 +102,8 @@ func Cli(version string) (err error) {
 	}
 
 	// CreateOutputFile refuses an existing file, so check the path before any download or model call.
-	if currentFlags.Output != "" {
-		if _, statErr := os.Lstat(currentFlags.Output); statErr == nil {
-			return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), currentFlags.Output)
-		} else if !errors.Is(statErr, os.ErrNotExist) {
-			return statErr
-		}
+	if err = checkOutputPathAvailable(currentFlags.Output); err != nil {
+		return
 	}
 
 	if currentFlags.TranscribeFile != "" {

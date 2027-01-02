@@ -322,6 +322,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Dory2-Metal
 - DropRouter
 - Eden AI
+- EUrouter
 - Flatkey
 - Fluence
 - GenMagic

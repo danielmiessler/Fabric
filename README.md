@@ -409,6 +409,7 @@ Fabric supports a wide range of AI providers:
 - Dory2-Metal
 - DropRouter
 - Eden AI
+- EUrouter
 - Flatkey
 - Fluence
 - GenMagic

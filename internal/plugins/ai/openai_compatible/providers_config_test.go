@@ -71,6 +71,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - AI API",
+			provider: "AI API",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - AIGROW",
 			provider: "AIGROW",
 			exists:   true,
@@ -551,6 +556,7 @@ func TestKeyScopedModelsSkipSharedCache(t *testing.T) {
 		name, baseURL string
 		responses     bool
 	}{
+		{"AI API", "https://api.aiapi.network/v1", false},
 		{"Ainestra Cloud", "https://api.ainestracloud.com/v1", false},
 		{"Anubis Router", "https://api.anubisrouter.com/v1", false},
 		{"Flatkey", "https://router.flatkey.ai/v1", false},
@@ -660,4 +666,34 @@ func TestKunavoChatModels(t *testing.T) {
 	ids, err := client.ListModels(context.Background())
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"chat-a", "chat-b"}, ids)
+}
+
+func TestAIAPITextModels(t *testing.T) {
+	cfg, ok := GetProviderByName("AI API")
+	if !ok {
+		t.Fatal("missing AI API preset")
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"list","data":[
+			{"id":"text-a","type":"text"},
+			{"id":"image-a","type":"image"},
+			{"id":"video-a","type":"video"},
+			{"id":"audio-a","type":"audio"},
+			{"id":"embeddings-a","type":"embeddings"},
+			{"id":"text-b","type":"text"}
+		]}`)
+	}))
+	defer server.Close()
+	t.Setenv("AI_API_API_KEY", "synthetic-key")
+	t.Setenv("AI_API_API_BASE_URL", server.URL+"/v1")
+	client := NewClient(cfg)
+	if err := client.Configure(); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := client.ListModels(context.Background())
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"text-a", "text-b"}, ids)
 }

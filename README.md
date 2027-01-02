@@ -383,6 +383,7 @@ Fabric supports a wide range of AI providers:
 **OpenAI-Compatible Providers:**
 
 - Abacus
+- AI API (aiapi.network)
 - AIGROW
 - AIML
 - Ainestra Cloud

@@ -136,6 +136,10 @@ func (c *Client) keyScopedModelList(ctx context.Context) ([]string, error) {
 	}
 	ids := make([]string, 0, len(page.Data))
 	for _, model := range page.Data {
+		// AI API also lists image, video, audio and embedding models. Keep the text ones.
+		if kind := model.JSON.ExtraFields["type"].Raw(); c.GetName() == "AI API" && kind != "" && kind != `"text"` {
+			continue
+		}
 		ids = append(ids, model.ID)
 	}
 	return ids, nil
@@ -295,6 +299,12 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://routellm.abacus.ai/v1/",
 		ModelsURL:           "static:abacus",
 		ImplementsResponses: false,
+	},
+	"AI API": {
+		Name:                "AI API",
+		BaseURL:             "https://api.aiapi.network/v1",
+		ImplementsResponses: false,
+		KeyScopedModels:     true,
 	},
 	"AIGROW": {
 		Name:                "AIGROW",

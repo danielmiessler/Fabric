@@ -297,6 +297,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 **المزودون المتوافقون مع OpenAI:**
 
 - Abacus
+- AI API (aiapi.network)
 - AIGROW
 - AIML
 - Ainestra Cloud

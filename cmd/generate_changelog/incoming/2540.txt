@@ -1,0 +1,5 @@
+### PR [#2540](https://github.com/danielmiessler/Fabric/pull/2540) by [jayant733](https://github.com/jayant733): ci: add path-scoped frontend build and tests
+
+- Fixed type check errors in the frontend.
+- Added CI checks that run web builds and tests when frontend files change.
+- Added production UI smoke tests and an accompanying CI guide.

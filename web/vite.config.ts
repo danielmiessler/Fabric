@@ -172,6 +172,7 @@ export default defineConfig({
         configure: (proxy, _options) => {
           proxy.on('error', (err, req, res) => {
             console.log('proxy error', err);
+            if (!('writeHead' in res)) return;
             res.writeHead(500, {
               'Content-Type': 'text/plain',
             });
@@ -186,6 +187,7 @@ export default defineConfig({
         configure: (proxy, _options) => {
           proxy.on('error', (err, req, res) => {
             console.log('proxy error', err);
+            if (!('writeHead' in res)) return;
             res.writeHead(500, {
               'Content-Type': 'application/json',
             });

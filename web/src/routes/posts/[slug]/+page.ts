@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
+import type { Component } from 'svelte';
 import type { Frontmatter } from '$lib/utils/markdown';
 
-const posts = import.meta.glob<{ metadata: Frontmatter, default: unknown }>('/src/lib/content/posts/*.{md,svx}', { eager: true });
+const posts = import.meta.glob<{ metadata: Frontmatter, default: Component }>('/src/lib/content/posts/*.{md,svx}', { eager: true });
 
 export const load: PageLoad = async ({ params }) => {
     const post = Object.entries(posts).find(([path]) => 

@@ -1,6 +1,8 @@
 {
 	"extends": "$app/tsconfig",
 	"include": ["src", "*"],
+	// Unused legacy components depend on bits-ui, which is no longer installed.
+	"exclude": ["src/lib/components/ui/select/select-*.svelte", "src/lib/components/ui/tagSearch/TagSearch.svelte"],
 	"compilerOptions": {
 		"allowJs": true,
 		"checkJs": true,

@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.4.697 (2027-01-02)
+
+### PR [#2315](https://github.com/danielmiessler/Fabric/pull/2315) by [pcbeingused33](https://github.com/pcbeingused33) and [ksylvan](https://github.com/ksylvan): fix(lmstudio): send the sampling options in chat requests
+
+- Fixed the LM Studio plugin so that sampling options are now included in chat requests.
+- Raw mode omits the sampling options but keeps a positive `max_tokens` limit.
+- Added test coverage in `internal/plugins/ai/lmstudio/lmstudio_test.go` to verify the updated chat request behavior.
+
+### PR [#2553](https://github.com/danielmiessler/Fabric/pull/2553) by [garvit-pandia](https://github.com/garvit-pandia): fix(template): validate extension timeout before registering
+
+- Moved the `time.ParseDuration(ext.Timeout)` check before `em.registry.Register(absPath)` in `ExtensionManager.RegisterExtension` so missing or invalid timeouts fail without persisting the extension in `extensions.yaml`.
+- Added `TestRegisterExtensionMissingTimeoutDoesNotPersist` to verify that a missing timeout returns an error and does not write the registry entry.
+
+### PR [#2554](https://github.com/danielmiessler/Fabric/pull/2554) by [praffulomg](https://github.com/praffulomg) and [ksylvan](https://github.com/ksylvan): fix(server): apply the documented temperature and topP defaults in POST /chat
+
+- Used temperature 0.7 and top P 0.9 in `POST /chat` when the request does not set them, as the REST API documentation says. They were 0 before.
+- Applied the same defaults to the Ollama-compatible `/api/chat` endpoint when `options.temperature` or `options.top_p` is not set. The endpoint now sends the values that the request sets, including 0, to `POST /chat`.
+
 ## v1.4.696 (2027-01-02)
 
 ### PR [#2316](https://github.com/danielmiessler/Fabric/pull/2316) by [pcbeingused33](https://github.com/pcbeingused33) and [ksylvan](https://github.com/ksylvan): fix(gemini): pass --seed through to the generation config

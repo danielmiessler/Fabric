@@ -1,35 +1,28 @@
 <script lang="ts">
   import { Select } from "$lib/components/ui/select";
   import { Label } from "$lib/components/ui/label";
-  import { currentSession, failedSession, loadSession, setSession, streamingStore } from '$lib/store/chat-store';
-  import { sessionAPI, sessions } from '$lib/store/session-store';
+  import { chooseSession, currentSession, failedSession, loadSession, pendingName, streamingStore } from '$lib/store/chat-store';
+  import { sessionAPI, sessions, sessionsStatus } from '$lib/store/session-store';
   import { onMount } from 'svelte';
 
-  let sessionInput = '';
+  // The field shows the name that waits for the session list, or else the current session.
+  let sessionInput = $pendingName ?? $currentSession ?? '';
 
   $: sessionsList = $sessions?.map(s => s.Name) ?? [];
 
   function handleSessionInput() {
-    const name = sessionInput.trim();
-    if (name !== $currentSession && sessionsList.includes(name)) {
-      loadSession(name);
-    } else {
-      setSession(name || null);
-    }
-    showCurrentSession();
+    chooseSession(sessionInput);
+    showSession();
   }
 
   function handleSessionSelect() {
-    // The placeholder option has an empty value and does not change the session.
-    if (sessionInput && sessionInput !== $currentSession) {
-      loadSession(sessionInput);
-    }
-    showCurrentSession();
+    // The placeholder option has an empty value. It restores the session name.
+    if (sessionInput) chooseSession(sessionInput);
+    showSession();
   }
 
-  // The store does not change the session during a reply.
-  function showCurrentSession() {
-    sessionInput = $currentSession ?? '';
+  function showSession() {
+    sessionInput = $pendingName ?? $currentSession ?? '';
   }
 
   onMount(async () => {
@@ -38,7 +31,6 @@
     } catch (error) {
       console.error('Failed to load sessions:', error);
     }
-    showCurrentSession();
   });
 </script>
 
@@ -66,6 +58,12 @@
         <option value={session}>{session}</option>
       {/each}
     </Select>
+  {/if}
+  {#if $pendingName && $sessionsStatus === 'failed'}
+    <p role="alert" class="mt-2 text-xs text-red-300">
+      Could not load the session list, so {$pendingName} is not applied yet.
+      <button type="button" class="underline" on:click={() => sessionAPI.loadSessions()}>Retry</button>
+    </p>
   {/if}
   {#if $failedSession}
     {@const name = $failedSession}

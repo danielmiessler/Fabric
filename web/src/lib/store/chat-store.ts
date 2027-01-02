@@ -8,7 +8,7 @@ import type {
 import { ChatError, ChatService } from "$lib/services/ChatService";
 import { languageStore } from "$lib/store/language-store";
 import { selectedPatternName } from "$lib/store/pattern-store";
-import { sessionAPI } from "$lib/store/session-store";
+import { sessionAPI, sessions, sessionsStatus } from "$lib/store/session-store";
 
 const chatService = new ChatService();
 
@@ -25,6 +25,8 @@ export const currentSession = writable<string | null>(null);
 export const historyLoading = writable<boolean>(false);
 // The session whose history did not load.
 export const failedSession = writable<string | null>(null);
+// A typed name that waits for the session list.
+export const pendingName = writable<string | null>(null);
 
 if (browser) {
 	messageStore.subscribe(($messages) => {
@@ -53,23 +55,21 @@ function handleError(error: Error | string) {
 	return errorMessage;
 }
 
-// Each increase cancels the history load in progress.
-let loadCount = 0;
-// The most recent file import. Null cancels the import in progress.
-let pendingImport: symbol | null = null;
+// Each change that makes a history load or a file import obsolete increases this number.
+let generation = 0;
 
 // New work in the chat makes a history load, a failed load and a file import obsolete.
 function cancelPending() {
-	loadCount++;
-	pendingImport = null;
+	generation++;
 	historyLoading.set(false);
 	failedSession.set(null);
 }
 
 // A reply changes the messages until it is complete. During that time, the
-// functions below do not change the session or the messages.
+// functions below do not change the session or the messages. A name that waits
+// for the session list also blocks the reply, because it may name another session.
 export function startReply(): boolean {
-	if (get(streamingStore) || get(historyLoading)) return false;
+	if (get(streamingStore) || get(historyLoading) || get(pendingName)) return false;
 	cancelPending();
 	streamingStore.set(true);
 	return true;
@@ -82,6 +82,9 @@ export const setSession = (sessionName: string | null) => {
 	// A chat without a name keeps its messages when the user gives it a name.
 	if (!sessionName || (previous && previous !== sessionName)) {
 		clearMessages();
+	} else if (previous !== sessionName) {
+		// An import still open would replace the chat, so it is cancelled.
+		cancelPending();
 	}
 };
 
@@ -89,25 +92,56 @@ export async function loadSession(sessionName: string) {
 	if (get(streamingStore)) return;
 	currentSession.set(sessionName);
 	clearMessages();
-	const load = loadCount;
+	const load = generation;
 	historyLoading.set(true);
 	try {
 		const history = await sessionAPI.loadSessionMessages(sessionName);
-		if (load === loadCount) messageStore.set(history);
+		if (load === generation) messageStore.set(history);
 	} catch {
-		if (load === loadCount) failedSession.set(sessionName);
+		if (load === generation) failedSession.set(sessionName);
 	} finally {
-		if (load === loadCount) historyLoading.set(false);
+		if (load === generation) historyLoading.set(false);
 	}
 }
 
-// Returns false if newer work made the import obsolete.
+// A name typed before the session list arrives waits for it.
+export function chooseSession(input: string) {
+	const name = input.trim() || null;
+	if (name && get(sessionsStatus) !== "ready") {
+		pendingName.set(name);
+		return;
+	}
+	commitSession(name);
+}
+
+// A saved name loads its history. Any other name keeps the chat.
+function commitSession(name: string | null) {
+	pendingName.set(null);
+	const saved = get(sessions).some((session) => session.Name === name);
+	if (name && saved && name !== get(currentSession)) {
+		loadSession(name);
+	} else {
+		setSession(name);
+	}
+}
+
+sessionsStatus.subscribe((status) => {
+	const name = get(pendingName);
+	if (status === "ready" && name) commitSession(name);
+});
+
+// Each import request increases this number. Only the last request can apply.
+let importCount = 0;
+
+// Returns false if newer work or a newer import made this import obsolete.
+// Opening the file dialog does not change the generation, so a cancelled dialog
+// does not stop a history load.
 export async function importMessages(): Promise<boolean> {
 	if (get(streamingStore)) return false;
-	const request = Symbol();
-	pendingImport = request;
+	const request = ++importCount;
+	const load = generation;
 	const messages = await sessionAPI.importFromFile();
-	if (pendingImport !== request) return false;
+	if (request !== importCount || load !== generation) return false;
 	clearMessages();
 	messageStore.set(messages);
 	return true;

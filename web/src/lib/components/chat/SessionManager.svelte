@@ -1,24 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { RotateCcw, Trash2, Save, Copy, File as FileIcon } from 'lucide-svelte';
-  import { sessions, sessionAPI } from '$lib/store/session-store';
+  import { sessionAPI } from '$lib/store/session-store';
   import { chatState, clearMessages, importMessages, revertLastMessage, currentSession, streamingStore } from '$lib/store/chat-store';
   import { Button } from '$lib/components/ui/button';
   import { toastService } from '$lib/services/toast-service';
   
-  let sessionsList: string[] = [];
   $: sessionName = $currentSession;
-  $: if ($sessions) {
-    sessionsList = $sessions.map(s => s.Name);
-  }
-  
-  onMount(async () => {
-    try {
-      await sessionAPI.loadSessions();
-    } catch (error) {
-      console.error('Failed to load sessions:', error);
-    }
-  });
   
   async function saveSession() {
     try {

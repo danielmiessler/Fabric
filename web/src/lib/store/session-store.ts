@@ -6,6 +6,8 @@ import { openFileDialog, readFileAsJson, saveToFile } from '../utils/file-utils'
 import { toastService } from '../services/toast-service';
 
 export const sessions = writable<Session[]>([]);
+// The state of the last request for the session names. A name can be applied only when it is ready.
+export const sessionsStatus = writable<'idle' | 'loading' | 'ready' | 'failed'>('idle');
 
 interface StoredMessage {
   role: string;
@@ -30,12 +32,14 @@ export const sessionAPI = {
   ...createStorageAPI<Session>('sessions'),
 
   async loadSessions() {
+    sessionsStatus.set('loading');
     try {
       const response = await fetch(`/api/sessions/names`);
       const sessionNames: string[] = await response.json();
 
       if (!sessionNames) {
         sessions.set([]);
+        sessionsStatus.set('ready');
         return [];
       }
 
@@ -60,10 +64,12 @@ export const sessionAPI = {
 
       const sessionsData = await Promise.all(sessionPromises);
       sessions.set(sessionsData);
+      sessionsStatus.set('ready');
       return sessionsData;
     } catch (error) {
       console.error('Error loading sessions:', error);
       sessions.set([]);
+      sessionsStatus.set('failed');
       return [];
     }
   },

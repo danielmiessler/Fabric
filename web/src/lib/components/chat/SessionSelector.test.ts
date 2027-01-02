@@ -2,8 +2,8 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { currentSession, messageStore, setSession } from '$lib/store/chat-store';
-import { sessions } from '$lib/store/session-store';
+import { currentSession, messageStore, pendingName, setSession } from '$lib/store/chat-store';
+import { sessions, sessionsStatus } from '$lib/store/session-store';
 import ChatInput from './ChatInput.svelte';
 import ChatMessages from './ChatMessages.svelte';
 import SessionManager from './SessionManager.svelte';
@@ -102,6 +102,29 @@ async function readFile(index = 0) {
   await settle();
 }
 
+// Starts a visit with an unnamed chat and a session list that has not arrived.
+// Returns the index of the names request, which the test answers.
+async function remountChat() {
+  for (const component of components) await unmount(component);
+  setSession(null);
+  sessions.set([]);
+  sessionsStatus.set('idle');
+  const names = requests.length;
+  components = [SessionSelector, SessionManager, ChatInput].map((component) =>
+    mount(component, { target: document.body })
+  );
+  flushSync();
+  return names;
+}
+
+// Answers the names request, then the request for each session in it.
+async function answerNames(index: number, names: string[]) {
+  await answer(index, Response.json(names));
+  for (let i = 0; i < names.length; i++) {
+    await answer(index + 1 + i, Response.json({ Messages: [] }));
+  }
+}
+
 async function answer(index: number, response: Response) {
   requests[index].answer(response);
   await settle();
@@ -126,6 +149,8 @@ beforeEach(async () => {
   });
   setSession(null);
   sessions.set([]);
+  pendingName.set(null);
+  sessionsStatus.set('idle');
   requests = [];
   vi.stubGlobal('fetch', async (url: string) =>
     url.endsWith('/names') ? Response.json(['A', 'B', 'C']) : history('list')
@@ -393,36 +418,27 @@ it('keeps the imported messages when an earlier history arrives late', async () 
   expect(sendButton().disabled).toBe(false);
 });
 
-it('ignores an import when the user selects a session before the file is read', async () => {
+it.each([
+  ['selects a session', async () => {
+    pick('A');
+    await answer(1, history('A history'));
+  }, ['A history']],
+  ['clears the chat', () => button('Clear Chat').click(), []],
+  ['sends a prompt', async () => {
+    send('new prompt');
+    await settle();
+    const stream = reply();
+    await answer(1, stream.response);
+    await stream.write('reply');
+    await stream.close();
+  }, ['C history', 'new prompt', 'reply']]
+])('ignores an import when the user %s before the file is read', async (_, act, expected) => {
   button('Load Session').click();
   chooseFile(0, 'imported');
-  pick('A');
-  await readFile();
-  await answer(1, history('A history'));
-
-  expect(shown()).toEqual(['A history']);
-});
-
-it('ignores an import when the user clears the chat before the file is read', async () => {
-  button('Load Session').click();
-  chooseFile(0, 'imported');
-  button('Clear Chat').click();
+  await act();
   await readFile();
 
-  expect(shown()).toEqual([]);
-});
-
-it('ignores an import when the user sends a prompt before the file is read', async () => {
-  button('Load Session').click();
-  chooseFile(0, 'imported');
-  send('new prompt');
-  await readFile();
-  const stream = reply();
-  await answer(1, stream.response);
-  await stream.write('reply');
-  await stream.close();
-
-  expect(shown()).toEqual(['C history', 'new prompt', 'reply']);
+  expect(shown()).toEqual(expected);
 });
 
 it.each([
@@ -554,4 +570,96 @@ it('shows the progress dots only on the reply that streams', async () => {
   expect(items.map((item) => !!item.querySelector('.loading-indicator'))).toEqual([false, false, true]);
   await unmount(components.pop()!);
   await stream.close();
+});
+
+it('waits for the session list before it decides whether a typed name is saved', async () => {
+  const names = await remountChat();
+  messageStore.set([{ role: 'user', content: 'unrelated chat' }]);
+  typePrompt('question');
+  typeName('A');
+
+  expect(requests).toHaveLength(names + 1);
+  expect(sendButton().disabled).toBe(true);
+  pressEnter();
+  await settle();
+  expect(requests).toHaveLength(names + 1);
+  expect(prompt().value).toBe('question');
+  expect(shown()).toEqual(['unrelated chat']);
+
+  await answerNames(names, ['A', 'B']);
+  const loadA = requests.length - 1;
+  expect(requests[loadA].name).toBe('A');
+  await answer(loadA, history('A history'));
+  expect(get(currentSession)).toBe('A');
+  expect(shown()).toEqual(['A history']);
+  expect(sendButton().disabled).toBe(false);
+});
+
+it('keeps a typed new name as a new name when the list arrives', async () => {
+  const names = await remountChat();
+  messageStore.set([{ role: 'user', content: 'unnamed chat' }]);
+  typeName('new');
+  await answerNames(names, ['A']);
+
+  expect(get(currentSession)).toBe('new');
+  expect(shown()).toEqual(['unnamed chat']);
+  expect(requests).toHaveLength(names + 2);
+});
+
+it('does not replace the text the user types while the list loads', async () => {
+  const names = await remountChat();
+  nameField().value = 'A-in-progress';
+  nameField().dispatchEvent(new Event('input', { bubbles: true }));
+  await answerNames(names, ['A']);
+
+  expect(nameField().value).toBe('A-in-progress');
+});
+
+it('keeps a typed name pending when the list fails, and Retry applies it', async () => {
+  const names = await remountChat();
+  typePrompt('question');
+  typeName('A');
+  await answer(names, failure());
+
+  expect(alertText()).toContain('session list');
+  expect(sendButton().disabled).toBe(true);
+  expect(get(currentSession)).toBeNull();
+  expect(nameField().value).toBe('A');
+
+  document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+  flushSync();
+  await answerNames(names + 1, ['A']);
+  await answer(requests.length - 1, history('A history'));
+  expect(get(currentSession)).toBe('A');
+  expect(shown()).toEqual(['A history']);
+});
+
+it('drops a typed name when the user clears the field before the list arrives', async () => {
+  const names = await remountChat();
+  typeName('A');
+  typeName('');
+  await answerNames(names, ['A']);
+
+  expect(get(currentSession)).toBeNull();
+  expect(requests).toHaveLength(names + 2);
+});
+
+it('naming an unnamed chat cancels a pending import and keeps the chat', async () => {
+  setSession(null);
+  messageStore.set([{ role: 'user', content: 'unnamed chat' }]);
+  button('Load Session').click();
+  chooseFile(0, 'old file');
+  typeName('New name');
+  await readFile();
+
+  expect(get(currentSession)).toBe('New name');
+  expect(shown()).toEqual(['unnamed chat']);
+});
+
+it('a file picker that is cancelled does not stop a history load', async () => {
+  pick('A');
+  button('Load Session').click();
+  await answer(1, history('A history'));
+
+  expect(shown()).toEqual(['A history']);
 });

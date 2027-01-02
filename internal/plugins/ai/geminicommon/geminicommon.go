@@ -67,6 +67,11 @@ func ConvertMessages(ctx context.Context, msgs []*chat.ChatCompletionMessage) ([
 			}
 		}
 
+		// Google requires at least one part in each content. A session can have
+		// a message without text, so skip that message.
+		if len(content.Parts) == 0 {
+			continue
+		}
 		contents = append(contents, content)
 	}
 

@@ -141,3 +141,25 @@ func TestConvertMessagesReadsRemoteAttachments(t *testing.T) {
 	_, err = ConvertMessages(ctx, attachmentMessage(server.URL+"/cat.png"))
 	assert.ErrorIs(t, err, context.Canceled)
 }
+
+func TestConvertMessagesSkipsEmptyMessages(t *testing.T) {
+	contents, err := ConvertMessages(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "add main.c"},
+		{Role: chat.ChatMessageRoleAssistant, Content: ""},
+		{Role: chat.ChatMessageRoleUser, Content: "add a test"},
+		{Role: chat.ChatMessageRoleAssistant, Content: "Added a test."},
+		{Role: chat.ChatMessageRoleUser, Content: "add a README"},
+		{Role: chat.ChatMessageRoleAssistant, Content: "\n"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []*genai.Content{
+		{Role: "user", Parts: []*genai.Part{{Text: "add main.c"}}},
+		{Role: "user", Parts: []*genai.Part{{Text: "add a test"}}},
+		{Role: "model", Parts: []*genai.Part{{Text: "Added a test."}}},
+		{Role: "user", Parts: []*genai.Part{{Text: "add a README"}}},
+	}, contents)
+
+	contents, err = ConvertMessages(context.Background(), attachmentMessage(""))
+	require.NoError(t, err)
+	assert.Empty(t, contents)
+}

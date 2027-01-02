@@ -4,12 +4,37 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
 	"github.com/danielmiessler/fabric/internal/i18n"
 	"github.com/danielmiessler/fabric/internal/tools/youtube"
 )
+
+// maxVideoFileNameBytes is the limit that the youtube package uses for TitleNormalized.
+const maxVideoFileNameBytes = 240
+
+// videoFileName returns the output file name of a playlist video and records it in used.
+// If an earlier video of the run has the same name, it adds the video ID. File systems on macOS
+// and Windows ignore case, thus two names that differ only in case are the same.
+func videoFileName(video *youtube.VideoMeta, used map[string]bool) string {
+	name := video.TitleNormalized
+	for n := 1; used[strings.ToLower(name)]; n++ {
+		suffix := "_" + video.Id
+		if n > 1 {
+			// A playlist can contain the same video more than twice.
+			suffix += "_" + strconv.Itoa(n)
+		}
+		title := video.TitleNormalized
+		if maxTitle := max(0, maxVideoFileNameBytes-len(suffix)); len(title) > maxTitle {
+			title = strings.ToValidUTF8(title[:maxTitle], "")
+		}
+		name = title + suffix
+	}
+	used[strings.ToLower(name)] = true
+	return name + ".md"
+}
 
 // handleToolProcessing runs the YouTube, web scrape, search, and Spotify tools and collects their output.
 // When the run is not a chat request, it writes the tool output and reports handled=true.
@@ -45,6 +70,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 				}
 
 				var skipped []error
+				usedNames := map[string]bool{}
 				for _, video := range videos {
 					message, videoErr := processYoutubeVideo(currentFlags, registry, video.Id)
 					if videoErr != nil {
@@ -57,7 +83,7 @@ func handleToolProcessing(currentFlags *Flags, registry *core.PluginRegistry) (m
 					}
 
 					if !currentFlags.IsChatRequest() {
-						if err = WriteOutput(message, fmt.Sprintf("%v.md", video.TitleNormalized)); err != nil {
+						if err = WriteOutput(message, videoFileName(video, usedNames)); err != nil {
 							return
 						}
 					} else {

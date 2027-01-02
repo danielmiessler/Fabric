@@ -2,6 +2,7 @@ package bedrock
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -25,7 +26,8 @@ var attachmentDialControl = util.DenyNonPublicAddress
 // toMessages converts chat messages to Bedrock Converse messages. System
 // messages get the user role, because they hold the pattern text and the user
 // input together. Messages with any other role, and messages with no content,
-// are dropped. It returns an error if it cannot read or send an attachment.
+// are dropped. It returns an error if it cannot read or send an attachment, or
+// if an assistant message has an attachment.
 func (c *BedrockClient) toMessages(ctx context.Context, inputMessages []*chat.ChatCompletionMessage) (messages []types.Message, err error) {
 	roles := map[string]types.ConversationRole{
 		chat.ChatMessageRoleUser:      types.ConversationRoleUser,
@@ -58,6 +60,10 @@ func (c *BedrockClient) toMessages(ctx context.Context, inputMessages []*chat.Ch
 			case chat.ChatMessagePartTypeImageURL:
 				if part.ImageURL == nil || part.ImageURL.URL == "" {
 					continue
+				}
+				// Converse accepts images and documents only in user messages.
+				if role != types.ConversationRoleUser {
+					return nil, errors.New(i18n.T("bedrock_attachment_requires_user_role"))
 				}
 				var data []byte
 				if data, err = util.LoadAttachment(ctx, part.ImageURL.URL, attachmentDialControl); err != nil {

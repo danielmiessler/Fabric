@@ -48,6 +48,7 @@
   "azureaigateway_vertexai_parse_response_failed": "analisi della risposta Vertex AI fallita: %w",
   "background_type_help": "Tipo di sfondo: opaque, transparent (predefinito: opaque, solo per PNG/WebP)",
   "bedrock_api_key_label": "Inserisci la tua chiave API Bedrock / token ABSK (lascia vuoto per usare le credenziali AWS)",
+  "bedrock_attachment_requires_user_role": "Bedrock accetta allegati solo nei messaggi dell'utente",
   "bedrock_aws_access_key_label": "Inserisci il tuo AWS Access Key ID (lascia vuoto per usare la catena di credenziali AWS)",
   "bedrock_aws_region_label": "Regione AWS",
   "bedrock_aws_secret_key_label": "Inserisci il tuo AWS Secret Access Key (lascia vuoto per usare la catena di credenziali AWS)",

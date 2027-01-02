@@ -48,6 +48,7 @@
   "azureaigateway_vertexai_parse_response_failed": "解析 Vertex AI 响应失败：%w",
   "background_type_help": "背景类型：opaque、transparent（默认：opaque，仅适用于 PNG/WebP）",
   "bedrock_api_key_label": "输入您的 Bedrock API 密钥 / ABSK 令牌（留空则使用 AWS 凭证）",
+  "bedrock_attachment_requires_user_role": "Bedrock 仅接受用户消息中的附件",
   "bedrock_aws_access_key_label": "输入您的 AWS Access Key ID（留空则使用 AWS 凭证链）",
   "bedrock_aws_region_label": "AWS 区域",
   "bedrock_aws_secret_key_label": "输入您的 AWS Secret Access Key（留空则使用 AWS 凭证链）",

@@ -48,6 +48,7 @@
   "azureaigateway_vertexai_parse_response_failed": "Vertex AIレスポンスの解析に失敗しました: %w",
   "background_type_help": "背景タイプ：opaque、transparent（デフォルト：opaque、PNG/WebPのみ）",
   "bedrock_api_key_label": "Bedrock APIキー / ABSKトークンを入力してください（AWS認証情報を使用する場合は空のままにしてください）",
+  "bedrock_attachment_requires_user_role": "Bedrock はユーザーメッセージでのみ添付ファイルを受け付けます",
   "bedrock_aws_access_key_label": "AWS Access Key IDを入力してください（AWS認証チェーンを使用する場合は空のままにしてください）",
   "bedrock_aws_region_label": "AWSリージョン",
   "bedrock_aws_secret_key_label": "AWS Secret Access Keyを入力してください（AWS認証チェーンを使用する場合は空のままにしてください）",

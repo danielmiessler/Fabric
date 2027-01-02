@@ -48,6 +48,7 @@
   "azureaigateway_vertexai_parse_response_failed": "failed to parse Vertex AI response: %w",
   "background_type_help": "Background type: opaque, transparent (default: opaque, only for PNG/WebP)",
   "bedrock_api_key_label": "Enter your Bedrock API Key / ABSK token (recommended — same key used by Claude Code)",
+  "bedrock_attachment_requires_user_role": "Bedrock accepts attachments only in user messages",
   "bedrock_aws_access_key_label": "Enter your AWS Access Key ID (only if not using API Key above)",
   "bedrock_aws_region_label": "Enter your AWS Region (e.g. us-east-1, us-west-2, eu-west-1, ap-southeast-1)",
   "bedrock_aws_secret_key_label": "Enter your AWS Secret Access Key (only if not using API Key above)",

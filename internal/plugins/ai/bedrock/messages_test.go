@@ -6,11 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"syscall"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -173,4 +175,61 @@ func TestToMessages_RemoteAttachment(t *testing.T) {
 
 	_, err = NewClient().toMessages(t.Context(), remote("/missing.png"))
 	assert.Error(t, err)
+}
+
+// Converse accepts images and documents only in user messages. The error must
+// come before the download of the attachment.
+func TestToMessages_AssistantAttachment(t *testing.T) {
+	control := attachmentDialControl
+	attachmentDialControl = func(string, string, syscall.RawConn) error { return nil }
+	t.Cleanup(func() { attachmentDialControl = control })
+
+	for name, data := range map[string]string{"image": pngData, "document": pdfData} {
+		t.Run(name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				_, _ = io.WriteString(w, data)
+			}))
+			t.Cleanup(server.Close)
+
+			remote := chat.ChatMessagePart{
+				Type:     chat.ChatMessagePartTypeImageURL,
+				ImageURL: &chat.ChatMessageImageURL{URL: server.URL},
+			}
+			for _, part := range []chat.ChatMessagePart{attachment(data), remote} {
+				_, err := NewClient().toMessages(t.Context(), []*chat.ChatCompletionMessage{{
+					Role:         chat.ChatMessageRoleAssistant,
+					MultiContent: []chat.ChatMessagePart{textPart("caption"), part},
+				}})
+				assert.EqualError(t, err, i18n.T("bedrock_attachment_requires_user_role"))
+			}
+			assert.Zero(t, requests.Load())
+
+			result, err := NewClient().toMessages(t.Context(), []*chat.ChatCompletionMessage{{
+				Role:         chat.ChatMessageRoleSystem,
+				MultiContent: []chat.ChatMessagePart{textPart("caption"), attachment(data)},
+			}})
+			require.NoError(t, err)
+			require.Len(t, result, 1)
+			assert.Equal(t, types.ConversationRoleUser, result[0].Role)
+			assert.Len(t, result[0].Content, 2)
+		})
+	}
+}
+
+func TestToMessages_AssistantText(t *testing.T) {
+	result, err := NewClient().toMessages(t.Context(), []*chat.ChatCompletionMessage{{
+		Role:         chat.ChatMessageRoleAssistant,
+		Content:      "first",
+		MultiContent: []chat.ChatMessagePart{textPart("second")},
+	}})
+	require.NoError(t, err)
+	assert.Equal(t, []types.Message{{
+		Role: types.ConversationRoleAssistant,
+		Content: []types.ContentBlock{
+			&types.ContentBlockMemberText{Value: "first"},
+			&types.ContentBlockMemberText{Value: "second"},
+		},
+	}}, result)
 }

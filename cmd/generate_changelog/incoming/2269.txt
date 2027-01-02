@@ -1,0 +1,4 @@
+### PR [#2269](https://github.com/danielmiessler/Fabric/pull/2269) by [taljeon](https://github.com/taljeon) and [ksylvan](https://github.com/ksylvan): fix: reactivate vendors selected by model prefix
+
+- Fixed vendor reactivation when a vendor is selected using a model prefix, including when the initial model list fails.
+- Fixed model prefixes for unconfigured vendors: `-m <vendor>/<model>` no longer falls back to the default vendor and returns the same error as `-V <vendor> -m <model>`.

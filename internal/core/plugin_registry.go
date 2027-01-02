@@ -650,7 +650,20 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 		}
 
 		var models *ai.VendorsModels
-		if models, err = vendorManager.GetModels(); err != nil {
+		if models, err = vendorManager.GetModels(); err != nil && vendorName == "" {
+			// Discovery can fail because the vendor named by a "vendor/model" prefix is not active yet.
+			// Activate that vendor and discover again. A recognized slash ID still wins once the catalog loads.
+			if idx := strings.Index(model, "/"); idx > 0 && vendorManager.FindByName(model[:idx]) == nil {
+				v, activationErr := o.activateVendor(model[:idx])
+				if activationErr != nil {
+					return ret, errors.Join(err, activationErr)
+				}
+				if v != nil {
+					models, err = vendorManager.GetModels()
+				}
+			}
+		}
+		if err != nil {
 			// Codex can use a manual model when the model list fails.
 			// GetModels then returns an empty catalog.
 			if models == nil || !strings.EqualFold(vendorName, "Codex") {
@@ -689,7 +702,18 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 			if actualModelName == "" {
 				if idx := strings.Index(model, "/"); idx > 0 {
 					prefix := model[:idx]
-					if v := vendorManager.FindByName(prefix); v != nil {
+					v, activationErr := o.activateVendor(prefix)
+					if activationErr != nil {
+						return ret, activationErr
+					}
+					// Do not send the model to the default vendor when a known vendor stays unconfigured.
+					if v == nil && o.VendorsAll != nil && o.VendorsAll.FindByName(prefix) != nil {
+						return ret, fmt.Errorf(i18n.T("plugin_registry_model_not_available_for_vendor"), model[idx+1:], prefix)
+					}
+					if v != nil {
+						if models, err = vendorManager.GetModels(); err != nil {
+							return
+						}
 						vendorName = prefix
 						model = model[idx+1:]
 						if normalized := models.FilterByVendor(prefix).FindModelNameCaseInsensitive(model); normalized != "" {

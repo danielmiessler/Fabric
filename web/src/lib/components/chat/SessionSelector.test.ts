@@ -2,8 +2,11 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { clearMessages, currentSession, messageStore, setSession } from '$lib/store/chat-store';
+import { currentSession, messageStore, setSession } from '$lib/store/chat-store';
 import { sessions } from '$lib/store/session-store';
+import ChatInput from './ChatInput.svelte';
+import ChatMessages from './ChatMessages.svelte';
+import SessionManager from './SessionManager.svelte';
 import SessionSelector from './SessionSelector.svelte';
 
 // Some Node versions have a localStorage global that does not operate without a file.
@@ -13,13 +16,23 @@ vi.hoisted(() => {
 
 // Each history request waits until the test answers it.
 let requests: { name: string; answer: (response: Response) => void }[];
-let component: ReturnType<typeof mount>;
+let components: ReturnType<typeof mount>[];
+// The file input of each open import dialog.
+let fileDialogs: HTMLInputElement[];
+// Each read of an import file waits until the test starts it.
+let fileReads: (() => Promise<void>)[];
+const readAsText = FileReader.prototype.readAsText;
 
 const history = (text: string) => Response.json({ Messages: [{ role: 'user', content: text }] });
 const failure = () => new Response(null, { status: 500 });
 const shown = () => get(messageStore).map((message) => message.content);
 const dropdown = () => document.querySelector('select')!;
 const nameField = () => document.querySelector('input')!;
+const prompt = () => document.querySelector('textarea')!;
+const button = (label: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const sendButton = () => document.querySelector<HTMLButtonElement>('button[name="send"]')!;
+const retryButton = () => document.querySelector<HTMLButtonElement>('[role="alert"] button');
 const alertText = () => document.querySelector('[role="alert"]')?.textContent ?? '';
 
 // A macrotask runs after all the promise callbacks of an answered request.
@@ -41,6 +54,54 @@ function typeName(name: string) {
   flushSync();
 }
 
+function typePrompt(text: string) {
+  prompt().value = text;
+  prompt().dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+}
+
+function pressEnter() {
+  prompt().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  flushSync();
+}
+
+function send(text: string) {
+  typePrompt(text);
+  pressEnter();
+}
+
+// A reply that stays open until the test closes it.
+function reply() {
+  let controller: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+  return {
+    response: new Response(body),
+    async write(content: string) {
+      const line = `data: ${JSON.stringify({ type: 'content', format: 'plain', content })}\n\n`;
+      controller.enqueue(new TextEncoder().encode(line));
+      await settle();
+    },
+    async close() {
+      controller.close();
+      await settle();
+    }
+  };
+}
+
+// Chooses a file in an import dialog.
+function chooseFile(dialog: number, content: string) {
+  const messages = [{ role: 'user', content }];
+  const file = new File([JSON.stringify(messages)], 'session.json');
+  Object.defineProperty(fileDialogs[dialog], 'files', { value: [file] });
+  fileDialogs[dialog].dispatchEvent(new Event('change'));
+}
+
+async function readFile(index = 0) {
+  await settle();
+  await fileReads[index]();
+  await settle();
+}
+
 async function answer(index: number, response: Response) {
   requests[index].answer(response);
   await settle();
@@ -48,13 +109,30 @@ async function answer(index: number, response: Response) {
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  fileDialogs = [];
+  vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+    fileDialogs.push(this);
+  });
+  fileReads = [];
+  vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader, file) {
+    fileReads.push(
+      () =>
+        new Promise((resolve) => {
+          this.addEventListener('loadend', () => resolve());
+          readAsText.call(this, file);
+        })
+    );
+  });
   setSession(null);
   sessions.set([]);
   requests = [];
   vi.stubGlobal('fetch', async (url: string) =>
     url.endsWith('/names') ? Response.json(['A', 'B', 'C']) : history('list')
   );
-  component = mount(SessionSelector, { target: document.body });
+  components = [SessionSelector, SessionManager, ChatInput].map((component) =>
+    mount(component, { target: document.body })
+  );
   flushSync();
   await vi.waitFor(() => expect(dropdown()).not.toBeNull());
   await settle();
@@ -71,7 +149,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await unmount(component);
+  for (const component of components) await unmount(component);
   vi.restoreAllMocks();
 });
 
@@ -136,7 +214,7 @@ it.each([
 
 it('ignores a late history after the user clears the chat', async () => {
   pick('A');
-  clearMessages();
+  button('Clear Chat').click();
   await answer(1, history('A history'));
 
   expect(shown()).toEqual([]);
@@ -164,14 +242,6 @@ it('removes the error when the user selects a different session', async () => {
 
   await answer(2, history('B history'));
   expect(shown()).toEqual(['B history']);
-});
-
-it('keeps a message that the user sends while the history loads', async () => {
-  pick('A');
-  messageStore.update((messages) => [...messages, { role: 'user', content: 'new prompt' }]);
-  await answer(1, history('A history'));
-
-  expect(shown()).toEqual(['A history', 'new prompt']);
 });
 
 it('ignores a late history after the user types a new session name', async () => {
@@ -215,4 +285,273 @@ it('shows the current session again after the user selects the placeholder', () 
   pick('');
 
   expect(nameField().value).toBe('new');
+});
+
+it.each([
+  ['Enter', pressEnter],
+  ['the send button', () => sendButton().click()]
+])('does not send with %s until the history loads, and keeps the draft', async (_, submit) => {
+  pick('A');
+  typePrompt('new prompt');
+  expect(sendButton().disabled).toBe(true);
+  submit();
+  await settle();
+  expect(requests).toHaveLength(2);
+  expect(shown()).toEqual([]);
+  expect(prompt().value).toBe('new prompt');
+
+  // The history can contain the same text. The two messages are different turns.
+  await answer(1, history('new prompt'));
+  expect(shown()).toEqual(['new prompt']);
+  expect(sendButton().disabled).toBe(false);
+  submit();
+  await settle();
+  expect(requests[2].name).toBe('chat');
+  expect(shown().slice(0, 2)).toEqual(['new prompt', 'new prompt']);
+
+  const stream = reply();
+  await answer(2, stream.response);
+  await stream.close();
+});
+
+it('stays blocked until the last of two overlapping loads completes', async () => {
+  pick('A');
+  pick('B');
+  await answer(1, history('A history'));
+  send('draft');
+  expect(requests).toHaveLength(3);
+
+  await answer(2, history('B history'));
+  expect(sendButton().disabled).toBe(false);
+});
+
+it('lets the user send after Clear Chat cancels a load', async () => {
+  pick('A');
+  button('Clear Chat').click();
+  send('new prompt');
+  await settle();
+  await answer(1, history('A history'));
+  const stream = reply();
+  await answer(2, stream.response);
+  await stream.write('reply');
+  await stream.close();
+
+  expect(shown()).toEqual(['new prompt', 'reply']);
+});
+
+it('removes Retry when the user sends a prompt after a failed load', async () => {
+  pick('A');
+  await answer(1, failure());
+  typePrompt('new prompt');
+  const retry = retryButton()!;
+  pressEnter();
+  expect(retryButton()).toBeNull();
+
+  retry.click();
+  await settle();
+  expect(requests.map((request) => request.name)).toEqual(['C', 'A', 'chat']);
+  const stream = reply();
+  await answer(2, stream.response);
+  await stream.write('reply');
+  await stream.close();
+  expect(shown()).toEqual(['new prompt', 'reply']);
+  expect(retryButton()).toBeNull();
+});
+
+it('removes the error and Retry when the user clears the chat', async () => {
+  pick('A');
+  await answer(1, failure());
+  button('Clear Chat').click();
+  flushSync();
+
+  expect(retryButton()).toBeNull();
+});
+
+it('removes the error and Retry when the user imports a file', async () => {
+  pick('A');
+  await answer(1, failure());
+  button('Load Session').click();
+  // The dialog does not change the chat, because the user can cancel it.
+  expect(retryButton()).not.toBeNull();
+  chooseFile(0, 'imported');
+  await readFile();
+
+  expect(shown()).toEqual(['imported']);
+  expect(retryButton()).toBeNull();
+});
+
+it('keeps the imported messages when an earlier history arrives late', async () => {
+  pick('A');
+  button('Load Session').click();
+  chooseFile(0, 'imported');
+  await readFile();
+  await answer(1, history('A history'));
+
+  expect(shown()).toEqual(['imported']);
+  expect(sendButton().disabled).toBe(true);
+  typePrompt('next');
+  expect(sendButton().disabled).toBe(false);
+});
+
+it('ignores an import when the user selects a session before the file is read', async () => {
+  button('Load Session').click();
+  chooseFile(0, 'imported');
+  pick('A');
+  await readFile();
+  await answer(1, history('A history'));
+
+  expect(shown()).toEqual(['A history']);
+});
+
+it('ignores an import when the user clears the chat before the file is read', async () => {
+  button('Load Session').click();
+  chooseFile(0, 'imported');
+  button('Clear Chat').click();
+  await readFile();
+
+  expect(shown()).toEqual([]);
+});
+
+it('ignores an import when the user sends a prompt before the file is read', async () => {
+  button('Load Session').click();
+  chooseFile(0, 'imported');
+  send('new prompt');
+  await readFile();
+  const stream = reply();
+  await answer(1, stream.response);
+  await stream.write('reply');
+  await stream.close();
+
+  expect(shown()).toEqual(['C history', 'new prompt', 'reply']);
+});
+
+it.each([
+  ['first', [0, 1]],
+  ['last', [1, 0]]
+])('uses only the last of two imports when the earlier file is read %s', async (_, order) => {
+  button('Load Session').click();
+  button('Load Session').click();
+  chooseFile(0, 'earlier');
+  chooseFile(1, 'later');
+  for (const index of order) await readFile(index);
+
+  expect(shown()).toEqual(['later']);
+});
+
+// Events on disabled controls make sure that the handlers also refuse the change.
+function tryToChangeTheChat() {
+  flushSync();
+  expect(nameField().disabled).toBe(true);
+  expect(dropdown().disabled).toBe(true);
+  for (const label of ['Clear Chat', 'Load Session', 'Revert Last Message']) {
+    expect(button(label).disabled).toBe(true);
+    button(label).disabled = false;
+    button(label).click();
+    button(label).disabled = true;
+  }
+  pick('A');
+  expect(dropdown().value).toBe('C');
+  typeName('B');
+  typeName('other');
+  typeName('');
+  expect(nameField().value).toBe('C');
+  send('second prompt');
+  expect(get(currentSession)).toBe('C');
+  expect(fileDialogs).toHaveLength(0);
+}
+
+it('keeps the chat and the session until the reply is complete', async () => {
+  send('question');
+  await settle();
+  tryToChangeTheChat();
+  const stream = reply();
+  await answer(1, stream.response);
+  await stream.write('part 1');
+  tryToChangeTheChat();
+  await stream.write(', part 2');
+  expect(shown()).toEqual(['C history', 'question', 'part 1, part 2']);
+  await stream.close();
+
+  expect(requests).toHaveLength(2);
+  expect(prompt().value).toBe('second prompt');
+  expect(dropdown().disabled).toBe(false);
+  pick('A');
+  await answer(2, history('A history'));
+  expect(shown()).toEqual(['A history']);
+});
+
+it('keeps the chat and the session while a YouTube transcript loads', async () => {
+  send('https://youtu.be/abc');
+  await settle();
+  tryToChangeTheChat();
+  expect(requests).toHaveLength(2);
+
+  await answer(1, Response.json({ transcript: 'words' }));
+  expect(requests[2].name).toBe('chat');
+  const stream = reply();
+  await answer(2, stream.response);
+  await stream.write('summary');
+  await stream.close();
+  expect(shown()).toEqual(['C history', 'https://youtu.be/abc', 'summary']);
+});
+
+it('lets the user change the session after a request fails', async () => {
+  send('question');
+  await settle();
+  tryToChangeTheChat();
+  await answer(1, failure());
+  expect(shown()).toHaveLength(3);
+
+  pick('A');
+  await answer(2, history('A history'));
+  expect(shown()).toEqual(['A history']);
+});
+
+it('keeps the lock when the chat page closes and opens again during a reply', async () => {
+  send('question');
+  await settle();
+  await unmount(components.pop()!);
+  components.push(mount(ChatInput, { target: document.body }));
+  tryToChangeTheChat();
+  const stream = reply();
+  await answer(1, stream.response);
+  await stream.write('reply');
+  await stream.close();
+
+  expect(requests).toHaveLength(2);
+  expect(shown()).toEqual(['C history', 'question', 'reply']);
+});
+
+it('does not send with Enter until the attached file is read', async () => {
+  let finishRead!: (text: string) => void;
+  const file = new File([], 'notes.txt');
+  file.text = () => new Promise((resolve) => (finishRead = resolve));
+  const input = document.querySelector<HTMLInputElement>('input[name="file-upload"]')!;
+  Object.defineProperty(input, 'files', { value: [file], writable: true });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  send('question');
+  await settle();
+  expect(requests).toHaveLength(1);
+  expect(prompt().value).toBe('question');
+
+  finishRead('file text');
+  await settle();
+  expect(sendButton().disabled).toBe(false);
+  expect(document.body.textContent).toContain('1 file attached');
+});
+
+it('shows the progress dots only on the reply that streams', async () => {
+  messageStore.set([{ role: 'assistant', content: 'old reply', format: 'plain' }]);
+  send('question');
+  await settle();
+  const stream = reply();
+  await answer(1, stream.response);
+  await stream.write('new reply');
+  components.push(mount(ChatMessages, { target: document.body }));
+  flushSync();
+
+  const items = [...document.querySelectorAll('.message-item')];
+  expect(items.map((item) => !!item.querySelector('.loading-indicator'))).toEqual([false, false, true]);
+  await unmount(components.pop()!);
+  await stream.close();
 });

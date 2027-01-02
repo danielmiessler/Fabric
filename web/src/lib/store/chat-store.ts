@@ -22,6 +22,9 @@ export const messageStore = writable<Message[]>(initialMessages);
 export const streamingStore = writable<boolean>(false);
 export const errorStore = writable<string | null>(null);
 export const currentSession = writable<string | null>(null);
+export const historyLoading = writable<boolean>(false);
+// The session whose history did not load.
+export const failedSession = writable<string | null>(null);
 
 if (browser) {
 	messageStore.subscribe(($messages) => {
@@ -50,7 +53,30 @@ function handleError(error: Error | string) {
 	return errorMessage;
 }
 
+// Each increase cancels the history load in progress.
+let loadCount = 0;
+// The most recent file import. Null cancels the import in progress.
+let pendingImport: symbol | null = null;
+
+// New work in the chat makes a history load, a failed load and a file import obsolete.
+function cancelPending() {
+	loadCount++;
+	pendingImport = null;
+	historyLoading.set(false);
+	failedSession.set(null);
+}
+
+// A reply changes the messages until it is complete. During that time, the
+// functions below do not change the session or the messages.
+export function startReply(): boolean {
+	if (get(streamingStore) || get(historyLoading)) return false;
+	cancelPending();
+	streamingStore.set(true);
+	return true;
+}
+
 export const setSession = (sessionName: string | null) => {
+	if (get(streamingStore)) return;
 	const previous = get(currentSession);
 	currentSession.set(sessionName);
 	// A chat without a name keeps its messages when the user gives it a name.
@@ -59,26 +85,37 @@ export const setSession = (sessionName: string | null) => {
 	}
 };
 
-// Each clear increases this number, which cancels a history load in progress.
-let clearCount = 0;
-
 export async function loadSession(sessionName: string) {
+	if (get(streamingStore)) return;
 	currentSession.set(sessionName);
 	clearMessages();
-	const load = clearCount;
+	const load = loadCount;
+	historyLoading.set(true);
 	try {
 		const history = await sessionAPI.loadSessionMessages(sessionName);
-		if (load === clearCount) {
-			// The user can send a message before the history arrives.
-			messageStore.update((messages) => [...history, ...messages]);
-		}
-	} catch (error) {
-		if (load === clearCount) throw error;
+		if (load === loadCount) messageStore.set(history);
+	} catch {
+		if (load === loadCount) failedSession.set(sessionName);
+	} finally {
+		if (load === loadCount) historyLoading.set(false);
 	}
 }
 
+// Returns false if newer work made the import obsolete.
+export async function importMessages(): Promise<boolean> {
+	if (get(streamingStore)) return false;
+	const request = Symbol();
+	pendingImport = request;
+	const messages = await sessionAPI.importFromFile();
+	if (pendingImport !== request) return false;
+	clearMessages();
+	messageStore.set(messages);
+	return true;
+}
+
 export const clearMessages = () => {
-	clearCount++;
+	if (get(streamingStore)) return;
+	cancelPending();
 	messageStore.set([]);
 	errorStore.set(null);
 	if (typeof localStorage !== "undefined") {
@@ -87,6 +124,7 @@ export const clearMessages = () => {
 };
 
 export const revertLastMessage = () => {
+	if (get(streamingStore)) return;
 	messageStore.update((messages) => messages.slice(0, -1));
 };
 

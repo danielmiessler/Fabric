@@ -3,5 +3,6 @@
 - Fixed a race condition in concurrent vendor activation by protecting active vendor lookups with a separate lock that does not wait for remote model discovery.
 - Added a fallback that activates the vendor named in a "vendor/model" prefix when the default vendor fails and no vendor is active, preserving full catalog IDs that contain a slash.
 - Ensured only the most recent web session load can update the chat or surface an error, preventing stale history from being applied.
-- Cleared previous history at the start of a load and canceled in-flight loads when the session changes or the user clears or imports a chat.
-- Added a Retry button for failed session loads and enabled history loading when a user types the name of a saved session.
+- Cleared previous history at the start of a load and canceled in-flight loads when the session changes or the user clears or imports a chat, and discarded file imports that newer work makes obsolete.
+- Blocked sending until the session history loads, and blocked session changes, clear, import and revert until the reply is complete.
+- Added a Retry button for failed session loads, which goes away when the user starts new work, and enabled history loading when a user types the name of a saved session.

@@ -101,7 +101,6 @@ export const sessionAPI = {
         throw new Error('Invalid session file format');
       }
 
-      toastService.success('Session imported successfully');
       return content;
     } catch (error) {
       toastService.error(error instanceof Error ? error.message : 'Failed to import session');

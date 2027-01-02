@@ -1,44 +1,35 @@
 <script lang="ts">
   import { Select } from "$lib/components/ui/select";
   import { Label } from "$lib/components/ui/label";
-  import { currentSession, loadSession, setSession } from '$lib/store/chat-store';
+  import { currentSession, failedSession, loadSession, setSession, streamingStore } from '$lib/store/chat-store';
   import { sessionAPI, sessions } from '$lib/store/session-store';
   import { onMount } from 'svelte';
 
   let sessionInput = '';
-  let failedSession: string | null = null;
 
   $: sessionsList = $sessions?.map(s => s.Name) ?? [];
 
   function handleSessionInput() {
-    const trimmed = sessionInput.trim();
-    if (trimmed !== $currentSession && sessionsList.includes(trimmed)) {
-      sessionInput = trimmed;
-      loadHistory(trimmed);
-    } else if (trimmed) {
-      setSession(trimmed);
+    const name = sessionInput.trim();
+    if (name !== $currentSession && sessionsList.includes(name)) {
+      loadSession(name);
     } else {
-      sessionInput = '';
-      setSession(null);
+      setSession(name || null);
     }
+    showCurrentSession();
   }
 
   function handleSessionSelect() {
-    // Selecting the placeholder option restores the current session.
-    if (!sessionInput) {
-      sessionInput = $currentSession ?? '';
-    } else if (sessionInput !== $currentSession) {
-      loadHistory(sessionInput);
+    // The placeholder option has an empty value and does not change the session.
+    if (sessionInput && sessionInput !== $currentSession) {
+      loadSession(sessionInput);
     }
+    showCurrentSession();
   }
 
-  async function loadHistory(name: string) {
-    failedSession = null;
-    try {
-      await loadSession(name);
-    } catch {
-      failedSession = name;
-    }
+  // The store does not change the session during a reply.
+  function showCurrentSession() {
+    sessionInput = $currentSession ?? '';
   }
 
   onMount(async () => {
@@ -47,7 +38,7 @@
     } catch (error) {
       console.error('Failed to load sessions:', error);
     }
-    sessionInput = $currentSession ?? '';
+    showCurrentSession();
   });
 </script>
 
@@ -57,14 +48,16 @@
     id="session-input"
     type="text"
     bind:value={sessionInput}
+    disabled={$streamingStore}
     on:blur={handleSessionInput}
     on:keydown={(e) => e.key === 'Enter' && handleSessionInput()}
     placeholder="Enter session name..."
-    class="w-full px-3 py-2 text-sm bg-primary-800/30 border-none rounded-md hover:bg-primary-800/40 transition-colors text-white placeholder-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none"
+    class="w-full px-3 py-2 text-sm bg-primary-800/30 border-none rounded-md hover:bg-primary-800/40 transition-colors text-white placeholder-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
   />
   {#if sessionsList.length > 0}
     <Select
       bind:value={sessionInput}
+      disabled={$streamingStore}
       on:change={handleSessionSelect}
       class="mt-2 bg-primary-800/30 border-none hover:bg-primary-800/40 transition-colors"
     >
@@ -74,11 +67,11 @@
       {/each}
     </Select>
   {/if}
-  {#if failedSession && failedSession === $currentSession}
-    {@const name = failedSession}
+  {#if $failedSession}
+    {@const name = $failedSession}
     <p role="alert" class="mt-2 text-xs text-red-300">
       Could not load the history of {name}.
-      <button type="button" class="underline" on:click={() => loadHistory(name)}>Retry</button>
+      <button type="button" class="underline" on:click={() => loadSession(name)}>Retry</button>
     </p>
   {/if}
 </div>

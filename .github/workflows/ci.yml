@@ -2,12 +2,12 @@ name: Go Build
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "develop"]
     paths-ignore:
       - "data/patterns/**"
       - "**/*.md"
   pull_request:
-    branches: ["main"]
+    branches: ["main", "develop"]
     paths-ignore:
       - "data/patterns/**"
       - "**/*.md"

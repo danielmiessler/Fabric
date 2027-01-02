@@ -1,0 +1,4 @@
+### PR [#2561](https://github.com/danielmiessler/Fabric/pull/2561) by [NDilanka](https://github.com/NDilanka): feat(cli): render local HTML with Blood Browser
+
+- Feat(cli): render local HTML with Blood Browser
+Co-authored-by: factory-droid[bot] <138933559+factory-droid[bot]@users.noreply.github.com>

@@ -1,0 +1,3 @@
+### PR [#2543](https://github.com/danielmiessler/Fabric/pull/2543) by [GrahamAHarvey](https://github.com/GrahamAHarvey): feat: add prepare_negotiation pattern
+
+- Feat: add prepare_negotiation pattern

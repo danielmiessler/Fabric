@@ -1,17 +1,21 @@
 <script lang="ts">
   import { Select } from "$lib/components/ui/select";
   import { Label } from "$lib/components/ui/label";
-  import { currentSession, setSession, messageStore } from '$lib/store/chat-store';
+  import { currentSession, loadSession, setSession } from '$lib/store/chat-store';
   import { sessionAPI, sessions } from '$lib/store/session-store';
   import { onMount } from 'svelte';
 
   let sessionInput = '';
+  let failedSession: string | null = null;
 
   $: sessionsList = $sessions?.map(s => s.Name) ?? [];
 
   function handleSessionInput() {
     const trimmed = sessionInput.trim();
-    if (trimmed) {
+    if (trimmed !== $currentSession && sessionsList.includes(trimmed)) {
+      sessionInput = trimmed;
+      loadHistory(trimmed);
+    } else if (trimmed) {
       setSession(trimmed);
     } else {
       sessionInput = '';
@@ -19,28 +23,21 @@
     }
   }
 
-  let previousSessionInput = '';
-
-  async function handleSessionSelect() {
-    // Selecting the placeholder option restores the previous value.
+  function handleSessionSelect() {
+    // Selecting the placeholder option restores the current session.
     if (!sessionInput) {
-      sessionInput = previousSessionInput || $currentSession || '';
-      return;
+      sessionInput = $currentSession ?? '';
+    } else if (sessionInput !== $currentSession) {
+      loadHistory(sessionInput);
     }
+  }
 
-    if (sessionInput === $currentSession) {
-      return;
-    }
-
-    previousSessionInput = sessionInput;
-    setSession(sessionInput);
-
-    // Load the session history so the chat shows the earlier messages.
+  async function loadHistory(name: string) {
+    failedSession = null;
     try {
-      const messages = await sessionAPI.loadSessionMessages(sessionInput);
-      messageStore.set(messages);
-    } catch (error) {
-      console.error('Failed to load session messages:', error);
+      await loadSession(name);
+    } catch {
+      failedSession = name;
     }
   }
 
@@ -76,5 +73,12 @@
         <option value={session}>{session}</option>
       {/each}
     </Select>
+  {/if}
+  {#if failedSession && failedSession === $currentSession}
+    {@const name = failedSession}
+    <p role="alert" class="mt-2 text-xs text-red-300">
+      Could not load the history of {name}.
+      <button type="button" class="underline" on:click={() => loadHistory(name)}>Retry</button>
+    </p>
   {/if}
 </div>

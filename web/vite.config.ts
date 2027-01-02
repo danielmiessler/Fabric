@@ -155,6 +155,9 @@ export default defineConfig({
     }
   },
   resolve: {
+    // Vitest uses the server build of Svelte by default, which cannot mount a
+    // component. The condition is only for tests, because it changes the SSR build.
+    ...(process.env.VITEST && { conditions: ['browser'] }),
     alias: {
       process: 'process/browser'
     }

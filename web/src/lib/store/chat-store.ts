@@ -8,6 +8,7 @@ import type {
 import { ChatError, ChatService } from "$lib/services/ChatService";
 import { languageStore } from "$lib/store/language-store";
 import { selectedPatternName } from "$lib/store/pattern-store";
+import { sessionAPI } from "$lib/store/session-store";
 
 const chatService = new ChatService();
 
@@ -50,13 +51,34 @@ function handleError(error: Error | string) {
 }
 
 export const setSession = (sessionName: string | null) => {
+	const previous = get(currentSession);
 	currentSession.set(sessionName);
-	if (!sessionName) {
+	// A chat without a name keeps its messages when the user gives it a name.
+	if (!sessionName || (previous && previous !== sessionName)) {
 		clearMessages();
 	}
 };
 
+// Each clear increases this number, which cancels a history load in progress.
+let clearCount = 0;
+
+export async function loadSession(sessionName: string) {
+	currentSession.set(sessionName);
+	clearMessages();
+	const load = clearCount;
+	try {
+		const history = await sessionAPI.loadSessionMessages(sessionName);
+		if (load === clearCount) {
+			// The user can send a message before the history arrives.
+			messageStore.update((messages) => [...history, ...messages]);
+		}
+	} catch (error) {
+		if (load === clearCount) throw error;
+	}
+}
+
 export const clearMessages = () => {
+	clearCount++;
 	messageStore.set([]);
 	errorStore.set(null);
 	if (typeof localStorage !== "undefined") {

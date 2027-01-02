@@ -29,6 +29,9 @@ type VendorsManager struct {
 	// printing draws over the screen. The failures stay in Failures.
 	Quiet    bool
 	modelsMu sync.Mutex
+	// vendorsMu lets lookups read Vendors and VendorsByName during model discovery.
+	// A writer must lock modelsMu first, then vendorsMu. Either lock is sufficient for a read.
+	vendorsMu sync.RWMutex
 }
 
 // AddVendors registers one or more vendors with the manager.
@@ -37,6 +40,8 @@ type VendorsManager struct {
 func (o *VendorsManager) AddVendors(vendors ...Vendor) {
 	o.modelsMu.Lock()
 	defer o.modelsMu.Unlock()
+	o.vendorsMu.Lock()
+	defer o.vendorsMu.Unlock()
 	for _, vendor := range vendors {
 		name := strings.ToLower(vendor.GetName())
 		o.VendorsByName[name] = vendor
@@ -48,6 +53,8 @@ func (o *VendorsManager) AddVendors(vendors ...Vendor) {
 func (o *VendorsManager) Clear() {
 	o.modelsMu.Lock()
 	defer o.modelsMu.Unlock()
+	o.vendorsMu.Lock()
+	defer o.vendorsMu.Unlock()
 	o.VendorsByName = map[string]Vendor{}
 	o.Vendors = []Vendor{}
 	o.Models = nil
@@ -89,12 +96,16 @@ func (o *VendorsManager) Configure() (err error) {
 }
 
 func (o *VendorsManager) HasVendors() bool {
+	o.vendorsMu.RLock()
+	defer o.vendorsMu.RUnlock()
 	return len(o.Vendors) > 0
 }
 
 // FindByName returns a vendor by name. Lookup is case-insensitive.
 // For example, "OpenAI", "openai", and "OPENAI" all match the same vendor.
 func (o *VendorsManager) FindByName(name string) Vendor {
+	o.vendorsMu.RLock()
+	defer o.vendorsMu.RUnlock()
 	return o.VendorsByName[strings.ToLower(name)]
 }
 

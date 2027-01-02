@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
@@ -16,6 +17,7 @@ func (*unconfiguredVendor) IsConfigured() bool { return false }
 
 func TestGetChatterPrefixedVendorRouting(t *testing.T) {
 	failed := errors.New("temporary vendor configuration failure")
+	defaultFailed := errors.New("default vendor configuration failure")
 	allFailed := i18n.T("vendors_all_failed_list_models")
 	notAvailable := fmt.Sprintf(i18n.T("plugin_registry_model_not_available_for_vendor"), "beta-model", "Beta")
 	cases := []struct {
@@ -23,6 +25,7 @@ func TestGetChatterPrefixedVendorRouting(t *testing.T) {
 		query       string
 		vendor      string
 		alphaDown   bool   // Alpha, the only active vendor, fails to list models
+		defaultDown bool   // Alpha, the default vendor, fails to configure, so no vendor is active
 		beta        string // ok, recovering (fails once at startup), failing, or unconfigured
 		warm        bool
 		reconfigure bool
@@ -48,11 +51,25 @@ func TestGetChatterPrefixedVendorRouting(t *testing.T) {
 		{name: "discovery failure active prefix", query: "Alpha/alpha-model", alphaDown: true, beta: "recovering", wantErr: []string{allFailed}},
 		{name: "discovery failure known prefix unconfigured", query: "Beta/beta-model", alphaDown: true, beta: "unconfigured", wantErr: []string{allFailed}},
 		{name: "discovery failure known prefix configure error", query: "Beta/beta-model", alphaDown: true, beta: "failing", wantErr: []string{allFailed, failed.Error()}},
+
+		{name: "default failure recovers prefix", query: "bEtA/bEtA-mOdEl", defaultDown: true, beta: "recovering", wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "default failure explicit vendor control", query: "beta-model", vendor: "Beta", defaultDown: true, beta: "recovering", wantVendor: "Beta", wantModel: "beta-model", wantBeta: true},
+		{name: "default failure keeps slash ID", query: "bEtA/fUlL-mOdEl", defaultDown: true, beta: "recovering", wantVendor: "Beta", wantModel: "Beta/full-model", wantBeta: true},
+		{name: "default failure without prefix", query: "beta-model", defaultDown: true, beta: "recovering", wantErr: []string{defaultFailed.Error()}},
+		{name: "default failure default prefix", query: "Alpha/alpha-model", defaultDown: true, beta: "recovering", wantErr: []string{defaultFailed.Error()}},
+		{name: "default failure unknown prefix", query: "Gamma/beta-model", defaultDown: true, beta: "recovering", wantErr: []string{defaultFailed.Error()}},
+		{name: "default failure known prefix unconfigured", query: "Beta/beta-model", defaultDown: true, beta: "unconfigured", wantErr: []string{defaultFailed.Error()}},
+		{name: "default failure known prefix configure error", query: "Beta/beta-model", defaultDown: true, beta: "failing", wantErr: []string{defaultFailed.Error(), failed.Error()}},
+		{name: "recovered prefix keeps slash ID cold", query: "bEtA/fUlL-mOdEl", beta: "recovering", wantVendor: "Beta", wantModel: "Beta/full-model", wantBeta: true},
+		{name: "recovered prefix keeps slash ID warm", query: "bEtA/fUlL-mOdEl", beta: "recovering", warm: true, wantVendor: "Beta", wantModel: "Beta/full-model", wantBeta: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			alpha := &testVendor{name: "Alpha", models: []string{"alpha-model", "Beta/opaque-model"}}
-			beta := &testVendor{name: "Beta", models: []string{"beta-model"}}
+			beta := &testVendor{name: "Beta", models: []string{"beta-model", "Beta/full-model"}}
+			if tc.defaultDown {
+				alpha.configureErr = defaultFailed
+			}
 			if tc.beta == "failing" || tc.beta == "recovering" {
 				beta.configureErr = failed
 			}
@@ -104,5 +121,75 @@ func TestGetChatterPrefixedVendorRouting(t *testing.T) {
 				t.Errorf("Beta active = %v, want %v", got, tc.wantBeta)
 			}
 		})
+	}
+}
+
+type countingVendor struct {
+	*testVendor
+	configures int
+}
+
+func (v *countingVendor) Configure() error {
+	v.configures++
+	return v.testVendor.Configure()
+}
+
+// TestGetChatterPrefixedVendorConcurrent selects an inactive vendor from many
+// goroutines at the same time. Run it with -race.
+func TestGetChatterPrefixedVendorConcurrent(t *testing.T) {
+	for _, defaultDown := range []bool{false, true} {
+		for query, wantModel := range map[string]string{
+			"Beta/beta-model": "beta-model",
+			"Beta/full-model": "Beta/full-model",
+		} {
+			t.Run(fmt.Sprintf("%s defaultDown=%v", query, defaultDown), func(t *testing.T) {
+				alpha := &testVendor{name: "Alpha", models: []string{"alpha-model"}}
+				if defaultDown {
+					alpha.configureErr = errors.New("default vendor configuration failure")
+				}
+				beta := &countingVendor{testVendor: &testVendor{
+					name: "Beta", models: []string{"beta-model", "Beta/full-model"}, configureErr: errors.New("startup failure"),
+				}}
+				registry := newInactiveVendorRegistry(t, "Alpha", "alpha-model", alpha)
+				registry.VendorsAll.AddVendors(beta)
+				registry.ConfigureVendors()
+				beta.configureErr = nil
+				beta.configures = 0
+				_, _ = registry.VendorManager.GetModels() // Warm the catalog. It fails when no vendor is active.
+
+				var wg sync.WaitGroup
+				start := make(chan struct{})
+				for range 8 {
+					wg.Go(func() {
+						<-start
+						chatter, err := registry.GetChatter(query, 0, "", false, false)
+						if err != nil {
+							t.Error(err)
+							return
+						}
+						if got := chatter.vendor.GetName(); got != "Beta" || chatter.model != wantModel {
+							t.Errorf("got %s|%s, want Beta|%s", got, chatter.model, wantModel)
+						}
+					})
+				}
+				close(start)
+				wg.Wait()
+
+				if beta.configures != 1 {
+					t.Errorf("Beta configured %d times, want 1", beta.configures)
+				}
+				wantActive := 2
+				if defaultDown {
+					wantActive = 1
+				}
+				manager := registry.VendorManager
+				if len(manager.Vendors) != wantActive || len(manager.VendorsByName) != wantActive {
+					t.Errorf("active vendors: slice %d, map %d, want %d", len(manager.Vendors), len(manager.VendorsByName), wantActive)
+				}
+				if manager.FindByName("Beta") != beta {
+					t.Error("the name map does not contain Beta")
+				}
+			})
+		}
 	}
 }

@@ -121,7 +121,7 @@ function renderContent(message: Message): string {
     bind:this={messagesContainer}
   >
     <div class="messages-content flex flex-col gap-3">
-      {#each $chatState.messages as message}
+      {#each $chatState.messages as message, index}
         <div 
           class="message-item {message.role === 'system' ? 'w-full bg-blue-900/20' : message.role === 'assistant' ? 'bg-primary/5 rounded-lg p-3' : 'ml-auto'}"
           transition:fade
@@ -139,7 +139,7 @@ function renderContent(message: Message): string {
                 You
               {/if}
             </span>
-            {#if message.role === 'assistant' && $streamingStore}
+            {#if message.role === 'assistant' && $streamingStore && index === $chatState.messages.length - 1}
               <span class="loading-indicator flex gap-1">
                 <span class="dot animate-bounce">.</span>
                 <span class="dot animate-bounce delay-100">.</span>

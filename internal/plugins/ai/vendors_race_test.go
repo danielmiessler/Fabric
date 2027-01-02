@@ -5,6 +5,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
@@ -56,4 +57,40 @@ func TestVendorsManager_GetModelsConcurrent(t *testing.T) {
 			t.Fatalf("call %d got models %p, want %p", i, got, results[0])
 		}
 	}
+}
+
+type blockingVendor struct {
+	stubVendor
+	started, release chan struct{}
+}
+
+func (v *blockingVendor) ListModels(context.Context) ([]string, error) {
+	close(v.started)
+	<-v.release
+	return nil, nil
+}
+
+// TestVendorsManager_LookupDuringDiscovery makes sure that slow remote
+// discovery does not block vendor lookups.
+func TestVendorsManager_LookupDuringDiscovery(t *testing.T) {
+	vendor := &blockingVendor{stubVendor{name: "Slow"}, make(chan struct{}), make(chan struct{})}
+	manager := NewVendorsManager()
+	manager.AddVendors(vendor)
+
+	var wg sync.WaitGroup
+	wg.Go(func() { _, _ = manager.GetModels() })
+	<-vendor.started
+
+	lookup := make(chan bool, 1)
+	go func() { lookup <- manager.HasVendors() && manager.FindByName("slow") == vendor }()
+	select {
+	case found := <-lookup:
+		if !found {
+			t.Error("the active vendor was not found")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a lookup waited for model discovery")
+	}
+	close(vendor.release)
+	wg.Wait()
 }

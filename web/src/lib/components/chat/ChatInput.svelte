@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
   import { Textarea } from "$lib/components/ui/textarea";
-  import { messageStore } from '$lib/store/chat-store';
+  import { historyLoading, messageStore, startReply, streamingStore } from '$lib/store/chat-store';
   import { systemPrompt, selectedPatternName } from '$lib/store/pattern-store';
   import { toastStore } from '$lib/store/toast-store';
   import { Paperclip, Send, FileCheck } from 'lucide-svelte';
@@ -201,7 +201,7 @@
   }
 
   async function handleSubmit() {
-  if (!userInput.trim()) return;
+  if (isProcessingFiles || !userInput.trim() || !startReply()) return;
 
   try {
     console.log('\n=== Submit Handler Start ===');
@@ -323,6 +323,7 @@
     messageStore.update(messages => 
       messages.filter(m => m.format !== 'loading')
     );
+    streamingStore.set(false);
   }
 }
 
@@ -379,7 +380,7 @@
           size="icon"
           name="send"
           on:click={handleSubmit}
-          disabled={isProcessingFiles || !userInput.trim()}
+          disabled={isProcessingFiles || $historyLoading || $streamingStore || !userInput.trim()}
           class="h-10 w-10 bg-primary-800/30 hover:bg-primary-800/50 rounded-full transition-colors disabled:opacity-30"
         >
           <Send class="w-5 h-5" />

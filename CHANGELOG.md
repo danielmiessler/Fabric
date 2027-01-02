@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.4.698 (2027-01-02)
+
+### PR [#2269](https://github.com/danielmiessler/Fabric/pull/2269) by [taljeon](https://github.com/taljeon) and [ksylvan](https://github.com/ksylvan): fix: reactivate vendors selected by model prefix
+
+- Fixed vendor reactivation when a vendor is selected using a model prefix, including when the initial model list fails.
+- Fixed model prefixes for unconfigured vendors: `-m <vendor>/<model>` no longer falls back to the default vendor and returns the same error as `-V <vendor> -m <model>`.
+
+### PR [#2540](https://github.com/danielmiessler/Fabric/pull/2540) by [jayant733](https://github.com/jayant733): ci: add path-scoped frontend build and tests
+
+- Fixed type check errors in the frontend.
+- Added CI checks that run web builds and tests when frontend files change.
+- Added production UI smoke tests and an accompanying CI guide.
+
+### PR [#2541](https://github.com/danielmiessler/Fabric/pull/2541) by [victor-studios](https://github.com/victor-studios): fix(web): load a saved session when it is selected
+
+- Fix(web): load a saved session when it is selected
+
+### PR [#2563](https://github.com/danielmiessler/Fabric/pull/2563) by [ksylvan](https://github.com/ksylvan): fix: prevent vendor activation races and stale web session loads
+
+- Fixed a race condition in concurrent vendor activation by protecting active vendor lookups with a separate lock that does not wait for remote model discovery.
+- Added a fallback that activates the vendor named in a "vendor/model" prefix when the default vendor fails and no vendor is active, preserving full catalog IDs that contain a slash.
+- Ensured only the most recent web session load can update the chat or surface an error, preventing stale history from being applied.
+- Cleared previous history at the start of a load and canceled in-flight loads when the session changes or the user clears or imports a chat, and discarded file imports that newer work makes obsolete.
+- Blocked sending until the session history loads, and blocked session changes, clear, import and revert until the reply is complete.
+- The session selector fetches only the session names when it mounts. Naming waits until the names load, and a failed load shows a Retry button.
+- Naming an unnamed chat cancels a file import that is still open, without erasing the chat.
+- Added a Retry button for failed session loads, which goes away when the user starts new work, and enabled history loading when a user types the name of a saved session.
+
+### Direct commits
+
+- Ci: run path-scoped web checks on develop too
+
 ## v1.4.697 (2027-01-02)
 
 ### PR [#2315](https://github.com/danielmiessler/Fabric/pull/2315) by [pcbeingused33](https://github.com/pcbeingused33) and [ksylvan](https://github.com/ksylvan): fix(lmstudio): send the sampling options in chat requests

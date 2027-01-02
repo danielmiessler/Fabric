@@ -645,7 +645,15 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 			}
 		} else if !vendorManager.HasVendors() {
 			if _, err = o.activateVendor(defaultVendor); err != nil {
-				return
+				// A "vendor/model" prefix can select a vendor that works when the default vendor fails.
+				prefix, _, found := strings.Cut(model, "/")
+				if !found || strings.EqualFold(prefix, defaultVendor) {
+					return
+				}
+				v, activationErr := o.activateVendor(prefix)
+				if v == nil {
+					return ret, errors.Join(err, activationErr)
+				}
 			}
 		}
 
@@ -715,9 +723,15 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 							return
 						}
 						vendorName = prefix
-						model = model[idx+1:]
-						if normalized := models.FilterByVendor(prefix).FindModelNameCaseInsensitive(model); normalized != "" {
-							model = normalized
+						// The new catalog can contain the full slash ID. It wins over the name without the prefix.
+						vendorModels := models.FilterByVendor(prefix)
+						if fullID := vendorModels.FindModelNameCaseInsensitive(model); fullID != "" {
+							model = fullID
+						} else {
+							model = model[idx+1:]
+							if normalized := vendorModels.FindModelNameCaseInsensitive(model); normalized != "" {
+								model = normalized
+							}
 						}
 						ret.vendor = v
 					}

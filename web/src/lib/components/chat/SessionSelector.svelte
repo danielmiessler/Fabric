@@ -1,57 +1,48 @@
 <script lang="ts">
   import { Select } from "$lib/components/ui/select";
   import { Label } from "$lib/components/ui/label";
-  import { currentSession, setSession, messageStore } from '$lib/store/chat-store';
-  import { sessionAPI, sessions } from '$lib/store/session-store';
+  import { currentSession, failedSession, loadSession, setSession, streamingStore } from '$lib/store/chat-store';
+  import { sessionAPI } from '$lib/store/session-store';
   import { onMount } from 'svelte';
 
-  let sessionInput = '';
+  let sessionInput = $currentSession ?? '';
+  let names: string[] = [];
+  let namesState: 'loading' | 'ready' | 'failed' = 'loading';
 
-  $: sessionsList = $sessions?.map(s => s.Name) ?? [];
+  // The answer sets only this selector's state. A selector that has unmounted
+  // has no view left to update, so its late answer changes nothing visible.
+  function loadNames() {
+    namesState = 'loading';
+    sessionAPI.listSessionNames().then(
+      (list) => {
+        names = list;
+        namesState = 'ready';
+      },
+      (error) => {
+        console.error('Failed to load session names:', error);
+        namesState = 'failed';
+      }
+    );
+  }
 
+  // Naming waits for the list. Until then, the field and the dropdown are disabled.
   function handleSessionInput() {
-    const trimmed = sessionInput.trim();
-    if (trimmed) {
-      setSession(trimmed);
-    } else {
-      sessionInput = '';
-      setSession(null);
-    }
-  }
-
-  let previousSessionInput = '';
-
-  async function handleSessionSelect() {
-    // Selecting the placeholder option restores the previous value.
-    if (!sessionInput) {
-      sessionInput = previousSessionInput || $currentSession || '';
-      return;
-    }
-
-    if (sessionInput === $currentSession) {
-      return;
-    }
-
-    previousSessionInput = sessionInput;
-    setSession(sessionInput);
-
-    // Load the session history so the chat shows the earlier messages.
-    try {
-      const messages = await sessionAPI.loadSessionMessages(sessionInput);
-      messageStore.set(messages);
-    } catch (error) {
-      console.error('Failed to load session messages:', error);
-    }
-  }
-
-  onMount(async () => {
-    try {
-      await sessionAPI.loadSessions();
-    } catch (error) {
-      console.error('Failed to load sessions:', error);
+    if (namesState !== 'ready') return;
+    const name = sessionInput.trim() || null;
+    if (name !== $currentSession) {
+      if (name && names.includes(name)) loadSession(name);
+      else setSession(name);
     }
     sessionInput = $currentSession ?? '';
-  });
+  }
+
+  function handleSessionSelect() {
+    // The placeholder option has an empty value. It keeps the current session.
+    if (sessionInput) handleSessionInput();
+    else sessionInput = $currentSession ?? '';
+  }
+
+  onMount(loadNames);
 </script>
 
 <div>
@@ -60,21 +51,36 @@
     id="session-input"
     type="text"
     bind:value={sessionInput}
+    disabled={namesState !== 'ready' || $streamingStore}
     on:blur={handleSessionInput}
     on:keydown={(e) => e.key === 'Enter' && handleSessionInput()}
     placeholder="Enter session name..."
-    class="w-full px-3 py-2 text-sm bg-primary-800/30 border-none rounded-md hover:bg-primary-800/40 transition-colors text-white placeholder-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none"
+    class="w-full px-3 py-2 text-sm bg-primary-800/30 border-none rounded-md hover:bg-primary-800/40 transition-colors text-white placeholder-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
   />
-  {#if sessionsList.length > 0}
+  {#if names.length > 0}
     <Select
       bind:value={sessionInput}
+      disabled={namesState !== 'ready' || $streamingStore}
       on:change={handleSessionSelect}
       class="mt-2 bg-primary-800/30 border-none hover:bg-primary-800/40 transition-colors"
     >
       <option value="">Load existing session...</option>
-      {#each sessionsList as session}
+      {#each names as session}
         <option value={session}>{session}</option>
       {/each}
     </Select>
+  {/if}
+  {#if namesState === 'failed'}
+    <p role="alert" class="mt-2 text-xs text-red-300">
+      Could not load the session list.
+      <button type="button" class="underline" on:click={loadNames}>Retry</button>
+    </p>
+  {/if}
+  {#if $failedSession}
+    {@const name = $failedSession}
+    <p role="alert" class="mt-2 text-xs text-red-300">
+      Could not load the history of {name}.
+      <button type="button" class="underline" on:click={() => loadSession(name)}>Retry</button>
+    </p>
   {/if}
 </div>

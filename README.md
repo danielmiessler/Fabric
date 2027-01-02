@@ -447,6 +447,7 @@ Fabric supports a wide range of AI providers:
 - OrcaRouter
 - OVHcloud
 - Pzero
+- QuickSilver Pro
 - Rapid-MLX
 - Requesty
 - RuAPI

@@ -693,6 +693,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.pzero.studio/v1",
 		ImplementsResponses: false,
 	},
+	"QuickSilver Pro": {
+		Name:                "QuickSilver Pro",
+		BaseURL:             "https://api.quicksilverpro.io/v1",
+		ImplementsResponses: false,
+	},
 	"Rapid-MLX": {
 		Name:                "Rapid-MLX",
 		BaseURL:             "http://localhost:8000/v1",

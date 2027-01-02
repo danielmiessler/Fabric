@@ -1,0 +1,3 @@
+### PR [#2550](https://github.com/danielmiessler/Fabric/pull/2550) by [raullenchai](https://github.com/raullenchai): feat(providers): add QuickSilver Pro as an OpenAI-compatible provider
+
+- Added QuickSilver Pro as an OpenAI-compatible provider.

@@ -246,6 +246,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - QuickSilver Pro",
+			provider: "QuickSilver Pro",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Rapid-MLX",
 			provider: "Rapid-MLX",
 			exists:   true,

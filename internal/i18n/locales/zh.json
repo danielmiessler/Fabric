@@ -284,6 +284,7 @@
   "gemini_no_audio_data": "未从 TTS 模型收到音频数据",
   "gemini_no_text_for_tts": "未找到用于 TTS 生成的文本内容",
   "gemini_pcm_data_too_large": "PCM 数据太大：%d 字节，最大允许：%d",
+  "gemini_seed_out_of_range": "种子 %d 超出范围：必须介于 %d 和 %d 之间",
   "gemini_stream_error": "错误：%v",
   "gemini_tts_failed": "TTS 生成失败：%w",
   "gemini_unexpected_data_type": "意外的数据类型：%s，预期为音频数据",

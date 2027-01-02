@@ -1,3 +1,3 @@
-### PR [#2316](https://github.com/danielmiessler/Fabric/pull/2316) by [pcbeingused33](https://github.com/pcbeingused33): fix(gemini): pass --seed through to the generation config
+### PR [#2316](https://github.com/danielmiessler/Fabric/pull/2316) by [pcbeingused33](https://github.com/pcbeingused33) and [ksylvan](https://github.com/ksylvan): fix(gemini): pass --seed through to the generation config
 
-- Fixed the Gemini integration so the `--seed` option is now passed through to the generation config, enabling reproducible outputs.
+- Fixed the Gemini integration so the `--seed` option is now passed through to the generation config. Gemini uses the seed on a best-effort basis, so the same seed can give different outputs.

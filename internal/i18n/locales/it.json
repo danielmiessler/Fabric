@@ -284,6 +284,7 @@
   "gemini_no_audio_data": "nessun dato audio ricevuto dal modello TTS",
   "gemini_no_text_for_tts": "nessun contenuto testuale trovato per la generazione TTS",
   "gemini_pcm_data_too_large": "dati PCM troppo grandi: %d byte, massimo consentito: %d",
+  "gemini_seed_out_of_range": "il seed %d è fuori intervallo: deve essere compreso tra %d e %d",
   "gemini_stream_error": "Errore: %v",
   "gemini_tts_failed": "generazione TTS fallita: %w",
   "gemini_unexpected_data_type": "tipo di dato inaspettato: %s, attesi dati audio",

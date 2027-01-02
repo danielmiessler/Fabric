@@ -3,9 +3,11 @@ package gemini
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +129,27 @@ func TestBuildGenerateContentConfig_WithSeed(t *testing.T) {
 	}
 	if cfg.Seed != nil {
 		t.Errorf("expected no seed when none is set, got %d", *cfg.Seed)
+	}
+}
+
+func TestBuildGenerateContentConfig_SeedOutOfRange(t *testing.T) {
+	if strconv.IntSize == 32 {
+		t.Skip("a 32-bit int cannot go out of the int32 range")
+	}
+	client := &Client{}
+
+	// The int64 type lets this test compile on 32-bit platforms.
+	for _, seed := range []int64{math.MaxInt32 + 1, math.MinInt32 - 1} {
+		_, err := client.buildGenerateContentConfig(&domain.ChatOptions{Seed: int(seed)})
+		if err == nil {
+			t.Errorf("expected an error for seed %d", seed)
+			continue
+		}
+		for _, want := range []int64{seed, math.MinInt32, math.MaxInt32} {
+			if !strings.Contains(err.Error(), strconv.FormatInt(want, 10)) {
+				t.Errorf("expected %d in the error, got %q", want, err)
+			}
+		}
 	}
 }
 

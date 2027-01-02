@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -221,6 +222,9 @@ func (o *Client) buildGenerateContentConfig(opts *domain.ChatOptions) (*genai.Ge
 
 	if opts.Seed != 0 {
 		seed := int32(opts.Seed)
+		if int(seed) != opts.Seed {
+			return nil, fmt.Errorf(i18n.T("gemini_seed_out_of_range"), opts.Seed, math.MinInt32, math.MaxInt32)
+		}
 		cfg.Seed = &seed
 	}
 

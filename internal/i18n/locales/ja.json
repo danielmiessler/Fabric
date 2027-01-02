@@ -284,6 +284,7 @@
   "gemini_no_audio_data": "TTSモデルからオーディオデータが受信されませんでした",
   "gemini_no_text_for_tts": "TTS生成用のテキストコンテンツが見つかりません",
   "gemini_pcm_data_too_large": "PCMデータが大きすぎます: %d バイト、最大許容: %d",
+  "gemini_seed_out_of_range": "シード %d は範囲外です: %d から %d の間である必要があります",
   "gemini_stream_error": "エラー: %v",
   "gemini_tts_failed": "TTS生成に失敗しました: %w",
   "gemini_unexpected_data_type": "予期しないデータ型: %s、オーディオデータが必要です",

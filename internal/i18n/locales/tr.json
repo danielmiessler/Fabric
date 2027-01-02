@@ -284,6 +284,7 @@
   "gemini_no_audio_data": "TTS modelinden ses verisi alınmadı",
   "gemini_no_text_for_tts": "TTS oluşturma için metin içeriği bulunamadı",
   "gemini_pcm_data_too_large": "PCM verisi çok büyük: %d bayt, izin verilen maksimum: %d",
+  "gemini_seed_out_of_range": "seed %d aralık dışında: %d ile %d arasında olmalıdır",
   "gemini_stream_error": "Hata: %v",
   "gemini_tts_failed": "TTS oluşturma başarısız oldu: %w",
   "gemini_unexpected_data_type": "beklenmeyen veri türü: %s, beklenen ses verisi",

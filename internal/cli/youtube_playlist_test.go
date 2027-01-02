@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -254,6 +256,114 @@ func TestYouTubePlaylistWritesOneFilePerVideo(t *testing.T) {
 		got, err := os.ReadFile(name)
 		require.NoError(t, err)
 		assert.Equal(t, want, string(got))
+	}
+}
+
+// TestYouTubePlaylistSameTitle checks the file names of a --playlist run in which titles occur more than once.
+func TestYouTubePlaylistSameTitle(t *testing.T) {
+	long := strings.Repeat("語", 80)
+	for _, tc := range []struct {
+		name string
+		// Each video is an ID and a title.
+		videos    [][2]string
+		failVideo string
+		existing  string
+		want      map[string]string
+		wantErr   string
+	}{
+		{
+			name:   "same title",
+			videos: [][2]string{{"vidA", "Office Hours"}, {"vidB", "Office Hours"}, {"vidC", "Closing talk"}, {"vidD", "Office: Hours"}},
+			want:   map[string]string{"Office_Hours.md": "vidA", "Office_Hours_vidB.md": "vidB", "Closing_talk.md": "vidC", "Office_Hours_vidD.md": "vidD"},
+		},
+		{
+			name:   "titles that differ only in case",
+			videos: [][2]string{{"vidA", "Урок"}, {"vidB", "УРОК"}},
+			want:   map[string]string{"Урок.md": "vidA", "УРОК_vidB.md": "vidB"},
+		},
+		{
+			name:   "long title",
+			videos: [][2]string{{"vidA", long}, {"vidB", long}},
+			want:   map[string]string{long + ".md": "vidA", strings.Repeat("語", 78) + "_vidB.md": "vidB"},
+		},
+		{
+			name:   "same video three times",
+			videos: [][2]string{{"vidA", "Talk"}, {"vidA", "Talk"}, {"vidA", "Talk"}},
+			want:   map[string]string{"Talk.md": "vidA", "Talk_vidA.md": "vidA", "Talk_vidA_2.md": "vidA"},
+		},
+		{
+			name:   "later title is equal to a name with an ID",
+			videos: [][2]string{{"vidA", "Talk"}, {"vidB", "Talk"}, {"vidC", "Talk vidB"}},
+			want:   map[string]string{"Talk.md": "vidA", "Talk_vidB.md": "vidB", "Talk_vidB_vidC.md": "vidC"},
+		},
+		{
+			name:      "skipped video does not use its title",
+			videos:    [][2]string{{"vidA", "Talk"}, {"vidB", "Talk"}},
+			failVideo: "vidA",
+			want:      map[string]string{"Talk.md": "vidB"},
+		},
+		{
+			name:     "file from before the run",
+			videos:   [][2]string{{"vidA", "Talk"}, {"vidB", "Talk"}},
+			existing: "Talk.md",
+			want:     map[string]string{},
+			wantErr:  "file Talk.md already exists",
+		},
+		{
+			name:     "file with an ID from before the run",
+			videos:   [][2]string{{"vidA", "Talk"}, {"vidB", "Talk"}},
+			existing: "Talk_vidB.md",
+			want:     map[string]string{"Talk.md": "vidA"},
+			wantErr:  "file Talk_vidB.md already exists",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var items []map[string]any
+			for _, video := range tc.videos {
+				items = append(items, map[string]any{"snippet": map[string]any{"title": video[1], "resourceId": map[string]string{"videoId": video[0]}}})
+			}
+			stubHTTPDefaultTransport(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == "/youtube/v3/playlistItems" {
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"items": items}))
+					return
+				}
+				http.NotFound(w, r)
+			})
+			installFakeYtDlp(t, tc.failVideo)
+			flags, registry, _ := newPlaylistTestRun(t, "")
+			flags.YouTubeMetadata = false
+			flags.YouTubePlaylistSkipErrors = tc.failVideo != ""
+			t.Chdir(t.TempDir())
+			if tc.existing != "" {
+				require.NoError(t, os.WriteFile(tc.existing, []byte("old"), 0o600))
+			}
+
+			_, _, err := handleToolProcessing(flags, registry)
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+
+			want := map[string]string{}
+			for name, id := range tc.want {
+				want[name] = "Transcript for " + id + "\n"
+			}
+			if tc.existing != "" {
+				want[tc.existing] = "old"
+			}
+			got := map[string]string{}
+			entries, err := os.ReadDir(".")
+			require.NoError(t, err)
+			for _, entry := range entries {
+				content, err := os.ReadFile(entry.Name())
+				require.NoError(t, err)
+				got[entry.Name()] = string(content)
+				assert.LessOrEqual(t, len(entry.Name()), 240+len(".md"))
+			}
+			assert.Equal(t, want, got)
+		})
 	}
 }
 

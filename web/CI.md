@@ -10,7 +10,7 @@
 3. Start the built UI locally and check its HTML against the fixtures in
    `tests/fixtures/production-ui.json`. The smoke test requires no model
    credentials or running Fabric backend.
-4. Keep the workflow triggered for every PR to main. Require the **Web checks**
+4. Run the detector for PRs and pushes to `main` and `develop`. Require the **Web checks**
    job if desired. GitHub reports the skipped job as successful when the
    detector finds no web changes. A detector failure causes the web job to
    fail. Go-only changes run only the lightweight detector in this workflow.

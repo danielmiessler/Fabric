@@ -301,6 +301,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - Saetta AI",
+			provider: "Saetta AI",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Scenepond",
 			provider: "Scenepond",
 			exists:   true,

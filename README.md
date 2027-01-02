@@ -450,6 +450,7 @@ Fabric supports a wide range of AI providers:
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Saetta AI
 - Scenepond
 - Scrokroad
 - Sidehop

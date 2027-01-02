@@ -714,6 +714,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.runcrate.ai/v1",
 		ImplementsResponses: false,
 	},
+	"Saetta AI": {
+		Name:                "Saetta AI",
+		BaseURL:             "https://saettaai.com/api/v1",
+		ImplementsResponses: false,
+	},
 	"Scenepond": {
 		Name:                "Scenepond",
 		BaseURL:             "https://open.scenepond.ai/v1",

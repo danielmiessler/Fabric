@@ -2,6 +2,7 @@ package lmstudio
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -230,5 +231,117 @@ func TestSendStreamReturnsErrorEvent(t *testing.T) {
 			}
 			require.Equal(t, tc.content, content)
 		})
+	}
+}
+
+// chatPayloads sends one Send and one SendStream request with opts and returns the JSON body of each.
+func chatPayloads(t *testing.T, opts *domain.ChatOptions) (send, stream map[string]any) {
+	t.Helper()
+
+	bodies := make(chan map[string]any, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		bodies <- body
+		if body["stream"] == true {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	t.Cleanup(server.Close)
+
+	client := NewClient()
+	client.ApiUrl.Value = server.URL
+	client.HttpClient = server.Client()
+
+	msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hello"}}
+
+	_, err := client.Send(context.Background(), msgs, opts)
+	require.NoError(t, err)
+
+	channel := make(chan domain.StreamUpdate, 4)
+	require.NoError(t, client.SendStream(context.Background(), msgs, opts, channel))
+
+	require.Len(t, bodies, 2)
+	return <-bodies, <-bodies
+}
+
+func TestChatPayloadCarriesTheSamplingOptions(t *testing.T) {
+	t.Parallel()
+
+	send, stream := chatPayloads(t, &domain.ChatOptions{
+		Model:            "m",
+		Temperature:      0.3,
+		TopP:             0.8,
+		MaxTokens:        256,
+		PresencePenalty:  0.5,
+		FrequencyPenalty: 0.25,
+		Seed:             42,
+	})
+
+	for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+		require.Equal(t, 0.3, body["temperature"], name)
+		require.Equal(t, 0.8, body["top_p"], name)
+		require.EqualValues(t, 256, body["max_tokens"], name)
+		require.Equal(t, 0.5, body["presence_penalty"], name)
+		require.Equal(t, 0.25, body["frequency_penalty"], name)
+		require.EqualValues(t, 42, body["seed"], name)
+	}
+}
+
+func TestChatPayloadOmitsUnsetOptionsAndHonorsRaw(t *testing.T) {
+	t.Parallel()
+
+	send, stream := chatPayloads(t, &domain.ChatOptions{Model: "m", Temperature: 0.7})
+	for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+		require.Equal(t, 0.7, body["temperature"], name)
+		for _, key := range []string{"top_p", "max_tokens", "presence_penalty", "frequency_penalty", "seed"} {
+			require.NotContains(t, body, key, name)
+		}
+	}
+
+	send, stream = chatPayloads(t, &domain.ChatOptions{Model: "m", Raw: true, Temperature: 0.7, Seed: 42})
+	for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+		require.NotContains(t, body, "temperature", name)
+		require.NotContains(t, body, "seed", name)
+	}
+}
+
+func TestChatPayloadKeepsPositiveMaxTokensInRaw(t *testing.T) {
+	t.Parallel()
+
+	send, stream := chatPayloads(t, &domain.ChatOptions{
+		Model:            "m",
+		Raw:              true,
+		Temperature:      0.7,
+		TopP:             0.8,
+		MaxTokens:        256,
+		PresencePenalty:  0.5,
+		FrequencyPenalty: 0.25,
+		Seed:             42,
+	})
+	for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+		require.EqualValues(t, 256, body["max_tokens"], name)
+		for _, key := range []string{"temperature", "top_p", "presence_penalty", "frequency_penalty", "seed"} {
+			require.NotContains(t, body, key, name)
+		}
+	}
+}
+
+func TestChatPayloadOmitsNegativeMaxTokens(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []bool{false, true} {
+		send, stream := chatPayloads(t, &domain.ChatOptions{Model: "m", Raw: raw, MaxTokens: -1})
+		for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+			require.NotContains(t, body, "max_tokens", "%s raw=%t", name, raw)
+		}
 	}
 }

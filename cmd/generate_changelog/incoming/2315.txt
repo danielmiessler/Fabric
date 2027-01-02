@@ -1,0 +1,5 @@
+### PR [#2315](https://github.com/danielmiessler/Fabric/pull/2315) by [pcbeingused33](https://github.com/pcbeingused33) and [ksylvan](https://github.com/ksylvan): fix(lmstudio): send the sampling options in chat requests
+
+- Fixed the LM Studio plugin so that sampling options are now included in chat requests.
+- Raw mode omits the sampling options but keeps a positive `max_tokens` limit.
+- Added test coverage in `internal/plugins/ai/lmstudio/lmstudio_test.go` to verify the updated chat request behavior.

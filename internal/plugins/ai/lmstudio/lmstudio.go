@@ -89,18 +89,19 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	return models, nil
 }
 
-// applyChatOptions adds the sampling options to a chat completions payload, the way the OpenAI
-// plugin does: temperature always, the others only when set, and none in raw mode.
+// applyChatOptions adds the chat options to a chat completions payload.
+// It sends a positive max_tokens in all modes, because it is an output limit and not a sampling option.
+// Raw mode omits the sampling options. Other modes always send temperature, and send the others only when set.
 func applyChatOptions(payload map[string]any, opts *domain.ChatOptions) {
+	if opts.MaxTokens > 0 {
+		payload["max_tokens"] = opts.MaxTokens
+	}
 	if opts.Raw {
 		return
 	}
 	payload["temperature"] = opts.Temperature
 	if opts.TopP != 0 {
 		payload["top_p"] = opts.TopP
-	}
-	if opts.MaxTokens != 0 {
-		payload["max_tokens"] = opts.MaxTokens
 	}
 	if opts.PresencePenalty != 0 {
 		payload["presence_penalty"] = opts.PresencePenalty

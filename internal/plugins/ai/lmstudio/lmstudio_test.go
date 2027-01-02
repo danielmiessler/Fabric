@@ -238,11 +238,15 @@ func TestSendStreamReturnsErrorEvent(t *testing.T) {
 func chatPayloads(t *testing.T, opts *domain.ChatOptions) (send, stream map[string]any) {
 	t.Helper()
 
-	var bodies []map[string]any
+	bodies := make(chan map[string]any, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
-		bodies = append(bodies, body)
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		bodies <- body
 		if body["stream"] == true {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = w.Write([]byte("data: [DONE]\n\n"))
@@ -266,7 +270,7 @@ func chatPayloads(t *testing.T, opts *domain.ChatOptions) (send, stream map[stri
 	require.NoError(t, client.SendStream(context.Background(), msgs, opts, channel))
 
 	require.Len(t, bodies, 2)
-	return bodies[0], bodies[1]
+	return <-bodies, <-bodies
 }
 
 func TestChatPayloadCarriesTheSamplingOptions(t *testing.T) {
@@ -307,5 +311,37 @@ func TestChatPayloadOmitsUnsetOptionsAndHonorsRaw(t *testing.T) {
 	for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
 		require.NotContains(t, body, "temperature", name)
 		require.NotContains(t, body, "seed", name)
+	}
+}
+
+func TestChatPayloadKeepsPositiveMaxTokensInRaw(t *testing.T) {
+	t.Parallel()
+
+	send, stream := chatPayloads(t, &domain.ChatOptions{
+		Model:            "m",
+		Raw:              true,
+		Temperature:      0.7,
+		TopP:             0.8,
+		MaxTokens:        256,
+		PresencePenalty:  0.5,
+		FrequencyPenalty: 0.25,
+		Seed:             42,
+	})
+	for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+		require.EqualValues(t, 256, body["max_tokens"], name)
+		for _, key := range []string{"temperature", "top_p", "presence_penalty", "frequency_penalty", "seed"} {
+			require.NotContains(t, body, key, name)
+		}
+	}
+}
+
+func TestChatPayloadOmitsNegativeMaxTokens(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []bool{false, true} {
+		send, stream := chatPayloads(t, &domain.ChatOptions{Model: "m", Raw: raw, MaxTokens: -1})
+		for name, body := range map[string]map[string]any{"Send": send, "SendStream": stream} {
+			require.NotContains(t, body, "max_tokens", "%s raw=%t", name, raw)
+		}
 	}
 }

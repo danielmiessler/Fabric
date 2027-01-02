@@ -335,13 +335,13 @@ func (c *Client) parseSSEStream(reader io.Reader, channel chan domain.StreamUpda
 	var lastMessageText string
 
 	for scanner.Scan() {
-		line := scanner.Text()
-
-		if !strings.HasPrefix(line, "data: ") {
+		jsonData, ok := strings.CutPrefix(scanner.Text(), "data:")
+		if !ok {
 			continue
 		}
 
-		jsonData := strings.TrimPrefix(line, "data: ")
+		// SSE allows an optional space after the field separator.
+		jsonData = strings.TrimPrefix(jsonData, " ")
 		if jsonData == "" {
 			continue
 		}

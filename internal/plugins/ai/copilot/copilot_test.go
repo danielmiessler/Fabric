@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,29 @@ func TestParseSSEStreamLargeFrame(t *testing.T) {
 	// parseSSEStream adds a newline after the stream ends.
 	if want := largeText + "\n"; got.String() != want {
 		t.Fatalf("content truncated: got %d bytes, want %d bytes", got.Len(), len(want))
+	}
+}
+
+func TestParseSSEStreamOptionalSpace(t *testing.T) {
+	const stream = `data:{"messages":[{"@odata.type":"#microsoft.graph.copilotConversationResponseMessage","text":"Hel"}]}
+
+data: {"messages":[{"@odata.type":"#microsoft.graph.copilotConversationResponseMessage","text":"Hello"}]}
+
+data:{"messages":[{"@odata.type":"#microsoft.graph.copilotConversationResponseMessage","text":"Hello world"}]}
+
+`
+
+	channel := make(chan domain.StreamUpdate, 4)
+	if err := (&Client{}).parseSSEStream(strings.NewReader(stream), channel); err != nil {
+		t.Fatal(err)
+	}
+	close(channel)
+	var got []string
+	for update := range channel {
+		got = append(got, update.Content)
+	}
+	if want := []string{"Hel", "lo", " world", "\n"}; !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }
 

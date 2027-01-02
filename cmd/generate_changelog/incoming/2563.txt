@@ -5,6 +5,6 @@
 - Ensured only the most recent web session load can update the chat or surface an error, preventing stale history from being applied.
 - Cleared previous history at the start of a load and canceled in-flight loads when the session changes or the user clears or imports a chat, and discarded file imports that newer work makes obsolete.
 - Blocked sending until the session history loads, and blocked session changes, clear, import and revert until the reply is complete.
-- A saved session name typed before the session list loads opens that session. A name typed while the list fails waits, and Retry applies it.
+- The session selector fetches only the session names when it mounts. Naming waits until the names load, and a failed load shows a Retry button.
 - Naming an unnamed chat cancels a file import that is still open, without erasing the chat.
 - Added a Retry button for failed session loads, which goes away when the user starts new work, and enabled history loading when a user types the name of a saved session.

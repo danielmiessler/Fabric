@@ -8,7 +8,7 @@ import type {
 import { ChatError, ChatService } from "$lib/services/ChatService";
 import { languageStore } from "$lib/store/language-store";
 import { selectedPatternName } from "$lib/store/pattern-store";
-import { sessionAPI, sessions, sessionsStatus } from "$lib/store/session-store";
+import { sessionAPI } from "$lib/store/session-store";
 
 const chatService = new ChatService();
 
@@ -25,8 +25,6 @@ export const currentSession = writable<string | null>(null);
 export const historyLoading = writable<boolean>(false);
 // The session whose history did not load.
 export const failedSession = writable<string | null>(null);
-// A typed name that waits for the session list.
-export const pendingName = writable<string | null>(null);
 
 if (browser) {
 	messageStore.subscribe(($messages) => {
@@ -66,10 +64,9 @@ function cancelPending() {
 }
 
 // A reply changes the messages until it is complete. During that time, the
-// functions below do not change the session or the messages. A name that waits
-// for the session list also blocks the reply, because it may name another session.
+// functions below do not change the session or the messages.
 export function startReply(): boolean {
-	if (get(streamingStore) || get(historyLoading) || get(pendingName)) return false;
+	if (get(streamingStore) || get(historyLoading)) return false;
 	cancelPending();
 	streamingStore.set(true);
 	return true;
@@ -103,32 +100,6 @@ export async function loadSession(sessionName: string) {
 		if (load === generation) historyLoading.set(false);
 	}
 }
-
-// A name typed before the session list arrives waits for it.
-export function chooseSession(input: string) {
-	const name = input.trim() || null;
-	if (name && get(sessionsStatus) !== "ready") {
-		pendingName.set(name);
-		return;
-	}
-	commitSession(name);
-}
-
-// A saved name loads its history. Any other name keeps the chat.
-function commitSession(name: string | null) {
-	pendingName.set(null);
-	const saved = get(sessions).some((session) => session.Name === name);
-	if (name && saved && name !== get(currentSession)) {
-		loadSession(name);
-	} else {
-		setSession(name);
-	}
-}
-
-sessionsStatus.subscribe((status) => {
-	const name = get(pendingName);
-	if (status === "ready" && name) commitSession(name);
-});
 
 // Each import request increases this number. Only the last request can apply.
 let importCount = 0;

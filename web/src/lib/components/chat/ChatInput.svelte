@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
   import { Textarea } from "$lib/components/ui/textarea";
-  import { historyLoading, messageStore, pendingName, startReply, streamingStore } from '$lib/store/chat-store';
+  import { historyLoading, messageStore, startReply, streamingStore } from '$lib/store/chat-store';
   import { systemPrompt, selectedPatternName } from '$lib/store/pattern-store';
   import { toastStore } from '$lib/store/toast-store';
   import { Paperclip, Send, FileCheck } from 'lucide-svelte';
@@ -380,7 +380,7 @@
           size="icon"
           name="send"
           on:click={handleSubmit}
-          disabled={isProcessingFiles || $historyLoading || $streamingStore || $pendingName !== null || !userInput.trim()}
+          disabled={isProcessingFiles || $historyLoading || $streamingStore || !userInput.trim()}
           class="h-10 w-10 bg-primary-800/30 hover:bg-primary-800/50 rounded-full transition-colors disabled:opacity-30"
         >
           <Send class="w-5 h-5" />

@@ -1,0 +1,6 @@
+### PR [#2547](https://github.com/danielmiessler/Fabric/pull/2547) by [pushkarsingh32](https://github.com/pushkarsingh32): feat(youtube): add GetYouTubeTranscript as an opt-in transcript source
+
+- Added GetYouTubeTranscript as an opt-in transcript source for YouTube processing, tried after Tapline, TranscriptFetch and Suprsonic and before yt-dlp.
+- Existing captions only: the client always sends `mode=native`, so it never starts a paid audio transcription.
+- Reported the served caption language when the requested one is not available, with a single request per transcript.
+- Added setup and error strings for the new source across 14 locales.

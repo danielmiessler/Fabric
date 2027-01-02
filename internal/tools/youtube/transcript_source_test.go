@@ -154,6 +154,62 @@ func TestASuprsonicErrorIsReturnedWithTheYtDlpError(t *testing.T) {
 	}
 }
 
+const getYouTubeTranscriptTestBody = `{"success":true,"data":{"language_code":"en","segments":[` +
+	`{"start":1.36,"duration":1.68,"text":"We're no strangers to love"},{"start":18.64,"duration":3.24,"text":"You know the rules"}]}}`
+
+// setGetYouTubeTranscript sets the GetYouTubeTranscript key of yt and sends its GetYouTubeTranscript requests to handler.
+func setGetYouTubeTranscript(t *testing.T, yt *YouTube, handler http.HandlerFunc) {
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	yt.GetYouTubeTranscript.ApiKey.Value = "secret"
+	yt.GetYouTubeTranscript.BaseURL = server.URL
+}
+
+func TestGrabTranscriptUsesGetYouTubeTranscriptWhenOnlyItsKeyIsSet(t *testing.T) {
+	yt := NewYouTube()
+	setGetYouTubeTranscript(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(getYouTubeTranscriptTestBody)) })
+	installFakeYtDlp(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "We're no strangers to love You know the rules" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+	got, err = yt.GrabTranscriptWithTimestampsWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "[00:00:01] We're no strangers to love\n[00:00:18] You know the rules" {
+		t.Fatalf("unexpected timestamped transcript %q, error %v", got, err)
+	}
+}
+
+func TestSuprsonicGoesBeforeGetYouTubeTranscript(t *testing.T) {
+	yt := NewYouTube()
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(suprsonicTestBody)) })
+	setGetYouTubeTranscript(t, yt, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("GetYouTubeTranscript was called although Suprsonic answered")
+	})
+	installFakeYtDlp(t)
+
+	if _, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", ""); err != nil {
+		t.Fatalf("GrabTranscriptWithArgs returned error: %v", err)
+	}
+}
+
+func TestGetYouTubeTranscriptAnswersWhenTheSourcesBeforeItFail(t *testing.T) {
+	yt := newTaplineYouTube(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusPaymentRequired) })
+	setTranscriptFetch(t, yt, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	setGetYouTubeTranscript(t, yt, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(getYouTubeTranscriptTestBody)) })
+	installFakeYtDlp(t)
+	log := captureLog(t)
+
+	got, err := yt.GrabTranscriptWithArgs("dQw4w9WgXcQ", "en", "")
+	if err != nil || got != "We're no strangers to love You know the rules" {
+		t.Fatalf("unexpected transcript %q, error %v", got, err)
+	}
+	if !strings.Contains(log.String(), "Suprsonic transcript failed, falling back to GetYouTubeTranscript: Suprsonic: ") {
+		t.Fatalf("expected a message naming both sources, got %q", log.String())
+	}
+}
+
 func TestSuprsonicKeepsCaptionTextWithAngleBrackets(t *testing.T) {
 	yt := NewYouTube()
 	setSuprsonic(t, yt, func(w http.ResponseWriter, r *http.Request) {

@@ -18,9 +18,10 @@ If none returns a transcript, Fabric runs yt-dlp.
 | [Tapline](https://tapline.sh) | `TAPLINE_API_KEY` | [Varies by endpoint](https://api.tapline.sh/openapi.json). Balance checks are free. |
 | [TranscriptFetch](https://transcriptfetch.com) | `TRANSCRIPTFETCH_API_KEY` | [One per transcript](https://transcriptfetch.com/api/v2/openapi.json). Failed requests are free. |
 | [Suprsonic](https://suprsonic.ai) | `SUPRSONIC_API_KEY` | [One per successful call](https://suprsonic.ai/apis/video-info). No captions: free. A language fallback can cost two credits in total. |
+| [GetYouTubeTranscript](https://getyoutubetranscript.com) | `GETYOUTUBETRANSCRIPT_API_KEY` | [One per transcript](https://getyoutubetranscript.com/openapi.json), also when it returns another language. No captions and failed requests: free. |
 
 Hosted providers do not use `--yt-dlp-args`. If the requested language (`-g`) is unavailable, Fabric can return captions in another language.
-TranscriptFetch and Suprsonic use existing captions only. Fabric does not request paid audio transcription from them.
+TranscriptFetch, Suprsonic and GetYouTubeTranscript use existing captions only. Fabric does not request paid audio transcription from them.
 
 **Server access:** Set `--api-key` with `fabric --serve`. Otherwise, any REST client can spend your credits.
 

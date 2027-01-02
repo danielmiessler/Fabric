@@ -1,0 +1,4 @@
+### PR [#2538](https://github.com/danielmiessler/Fabric/pull/2538) by [leninworld](https://github.com/leninworld): docs: replace shut-down models in examples
+
+- Docs: replace shut-down models in examples
+The `openai-chat.sh` extension example uses `gpt-6.1-terra` instead of `gpt-5-mini`, and the changelog generator README uses `claude-opus-5-5` instead of `claude-opus-4`.

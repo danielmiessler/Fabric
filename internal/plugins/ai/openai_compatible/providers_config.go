@@ -771,6 +771,11 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.topxai.xyz/v1",
 		ImplementsResponses: false,
 	},
+	"Trace Engine": {
+		Name:                "Trace Engine",
+		BaseURL:             "http://127.0.0.1:47631/v1",
+		ImplementsResponses: false,
+	},
 	"TrustedRouter": {
 		Name:                "TrustedRouter",
 		BaseURL:             "https://api.trustedrouter.com/v1",

@@ -461,6 +461,7 @@ Fabric supports a wide range of AI providers:
 - TeamoRouter
 - Together
 - TopxAI
+- Trace Engine
 - MartLLM
 - UncensoredLabs
 - Venice AI

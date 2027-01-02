@@ -401,6 +401,11 @@ func TestCreateClient(t *testing.T) {
 			exists:   true,
 		},
 		{
+			name:     "Existing provider - HIPS",
+			provider: "HIPS",
+			exists:   true,
+		},
+		{
 			name:     "Existing provider - Wiro",
 			provider: "Wiro",
 			exists:   true,
@@ -653,6 +658,37 @@ func TestKunavoChatModels(t *testing.T) {
 	defer server.Close()
 	t.Setenv("KUNAVO_API_KEY", "synthetic-key")
 	t.Setenv("KUNAVO_API_BASE_URL", server.URL+"/v1")
+	client := NewClient(cfg)
+	if err := client.Configure(); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := client.ListModels(context.Background())
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"chat-a", "chat-b"}, ids)
+}
+
+func TestHIPSChatModels(t *testing.T) {
+	cfg, ok := GetProviderByName("HIPS")
+	if !ok {
+		t.Fatal("missing HIPS preset")
+	}
+	assert.Equal(t, "https://ai.hips.com/v1", cfg.BaseURL)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		assert.Equal(t, "Bearer synthetic-key", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"list","data":[
+			{"id":"chat-a","hips":{"task":"chat"}},
+			{"id":"image-a","hips":{"task":"image_generation"}},
+			{"id":"speech-a","hips":{"task":"speech"}},
+			{"id":"unknown"},
+			{"id":"chat-b","hips":{"task":"chat"}}
+		]}`)
+	}))
+	defer server.Close()
+	t.Setenv("HIPS_API_KEY", "synthetic-key")
+	t.Setenv("HIPS_API_BASE_URL", server.URL+"/v1")
 	client := NewClient(cfg)
 	if err := client.Configure(); err != nil {
 		t.Fatal(err)

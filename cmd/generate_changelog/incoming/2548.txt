@@ -1,0 +1,3 @@
+### PR [#2548](https://github.com/danielmiessler/Fabric/pull/2548) by [Mnilax](https://github.com/Mnilax): fix(youtube): skip complete WebVTT metadata blocks in transcripts
+
+- Fix(youtube): skip complete WebVTT metadata blocks in transcripts

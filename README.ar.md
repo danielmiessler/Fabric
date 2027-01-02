@@ -361,6 +361,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Rapid-MLX
 - Requesty
 - RuAPI
+- Saetta AI
 - Scenepond
 - Scrokroad
 - Sidehop

@@ -279,6 +279,33 @@ func TestHandleChat_ForwardsMaxTokensSeedAndRaw(t *testing.T) {
 	}
 }
 
+// docs/rest-api.md gives 0.7 and 0.9 as the defaults of temperature and topP.
+func TestHandleChat_SamplingDefaults(t *testing.T) {
+	for name, tc := range map[string]struct {
+		options     string
+		temperature float64
+		topP        float64
+	}{
+		"not in the body": {"", domain.DefaultTemperature, domain.DefaultTopP},
+		"only one set":    {`,"temperature":0.2`, 0.2, domain.DefaultTopP},
+		"set to zero":     {`,"temperature":0,"topP":0`, 0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			vendor := &streamTestVendor{serverTestVendor{name: "TestVendor", models: []string{"test-model"}}}
+			body := `{"prompts":[{"userInput":"hello","vendor":"TestVendor","model":"test-model"}]` + tc.options + `}`
+
+			resp := postChat(t, fsdb.NewDb(t.TempDir()), vendor, body)
+
+			if vendor.gotOpts == nil {
+				t.Fatalf("vendor was not called, body %q", resp.Body.String())
+			}
+			if vendor.gotOpts.Temperature != tc.temperature || vendor.gotOpts.TopP != tc.topP {
+				t.Errorf("vendor got Temperature=%v TopP=%v, want %v %v", vendor.gotOpts.Temperature, vendor.gotOpts.TopP, tc.temperature, tc.topP)
+			}
+		})
+	}
+}
+
 func TestBuildPromptChatOptions_PassesMaxTokensSeedAndRaw(t *testing.T) {
 	var request ChatRequest
 	// ChatOptions has no JSON tags, so encoding/json matches the keys without regard to case.

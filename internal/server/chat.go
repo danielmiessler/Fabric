@@ -70,7 +70,7 @@ func NewChatHandler(r *gin.Engine, registry *core.PluginRegistry, db *fsdb.Db) *
 // @Security ApiKeyAuth
 // @Router /chat [post]
 func (h *ChatHandler) HandleChat(c *gin.Context) {
-	var request ChatRequest
+	request := ChatRequest{ChatOptions: defaultChatOptions()}
 
 	if err := c.BindJSON(&request); err != nil {
 		log.Printf("Error binding JSON: %v", err)
@@ -231,6 +231,18 @@ func unreportedSendError(sendErrChan <-chan error, sawError bool) (StreamRespons
 		}, true
 	default:
 		return StreamResponse{}, false
+	}
+}
+
+// defaultChatOptions returns the options of a request that sets none. They are
+// the defaults of the CLI flags. A field in the JSON body replaces its default,
+// also when its value is 0.
+func defaultChatOptions() domain.ChatOptions {
+	return domain.ChatOptions{
+		Temperature:      domain.DefaultTemperature,
+		TopP:             domain.DefaultTopP,
+		PresencePenalty:  domain.DefaultPresencePenalty,
+		FrequencyPenalty: domain.DefaultFrequencyPenalty,
 	}
 }
 

@@ -1,0 +1,3 @@
+### PR [#2555](https://github.com/danielmiessler/Fabric/pull/2555) by [xqnode](https://github.com/xqnode): fix(anthropic): combine streaming usage and close stream body
+
+- Fix(anthropic): combine streaming usage and close stream body

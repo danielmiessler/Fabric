@@ -1,0 +1,4 @@
+### PR [#2546](https://github.com/danielmiessler/Fabric/pull/2546) by [avirenusurya](https://github.com/avirenusurya): fix(gemini): skip empty messages of a session
+
+- Fix(gemini): skip empty messages of a session
+- Fixed continuing a session on Gemini and Vertex AI when an earlier reply has no text, for example a `create_coding_feature` reply with only file changes. Before, Fabric sent a message without `parts`, which Google does not allow.

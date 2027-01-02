@@ -241,7 +241,8 @@ func newOllamaEngine(registry *core.PluginRegistry, address string, version stri
 	}
 	r.GET("/api/tags", typeConversion.ollamaTags)
 	r.GET("/api/version", func(c *gin.Context) {
-		c.Data(200, "application/json", fmt.Appendf(nil, "{\"%s\"}", version))
+		// Ollama gives the version without a "v".
+		c.JSON(http.StatusOK, gin.H{"version": strings.TrimPrefix(version, "v")})
 	})
 	r.POST("/api/chat", requireJSON, typeConversion.ollamaChat)
 

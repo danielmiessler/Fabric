@@ -176,10 +176,13 @@ func captureStdout(t *testing.T, fn func()) []byte {
 	oldStdout := os.Stdout
 	r, w, err := os.Pipe()
 	must(t, err)
-	os.Stdout = w
-	defer func() { os.Stdout = oldStdout }()
-	fn()
-	must(t, w.Close())
+	defer r.Close()
+	func() {
+		os.Stdout = w
+		defer func() { os.Stdout = oldStdout }()
+		defer w.Close()
+		fn()
+	}()
 	printed, err := io.ReadAll(r)
 	must(t, err)
 	return printed
@@ -189,5 +192,30 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCaptureStdoutAfterPanic(t *testing.T) {
+	old := os.Stdout
+	var writer *os.File
+	func() {
+		defer func() {
+			if recover() != "stop" {
+				t.Fatal("expected callback panic")
+			}
+		}()
+		captureStdout(t, func() {
+			writer = os.Stdout
+			panic("stop")
+		})
+	}()
+	if os.Stdout != old {
+		t.Fatal("stdout was not restored")
+	}
+	if _, err := writer.Stat(); err == nil {
+		t.Fatal("pipe writer is still open")
+	}
+	if got := captureStdout(t, func() { _, err := os.Stdout.WriteString("ok"); must(t, err) }); string(got) != "ok" {
+		t.Errorf("captured %q, want ok", got)
 	}
 }

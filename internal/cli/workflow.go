@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"strings"
+
+	"github.com/danielmiessler/fabric/internal/i18n"
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/core"
@@ -39,7 +43,7 @@ type patternResolver interface {
 // stepLabel returns the "[step N/TOTAL pattern]" prefix. Every workflow log line
 // and error starts with it, so one grep pattern finds them all.
 func stepLabel(idx, total int, pattern string) string {
-	return fmt.Sprintf("[step %d/%d %s]", idx+1, total, pattern)
+	return fmt.Sprintf(i18n.T("workflow_step_label"), idx+1, total, pattern)
 }
 
 // LoadWorkflow parses a workflow definition from a YAML or JSON file (JSON is
@@ -47,17 +51,17 @@ func stepLabel(idx, total int, pattern string) string {
 func LoadWorkflow(path string) (wf *Workflow, err error) {
 	absPath, err := util.GetAbsolutePath(path)
 	if err != nil {
-		return nil, fmt.Errorf("invalid workflow path: %w", err)
+		return nil, fmt.Errorf(i18n.T("workflow_invalid_path"), err)
 	}
 
 	data, err := os.ReadFile(absPath)
 	if err != nil {
-		return nil, fmt.Errorf("error reading workflow file: %w", err)
+		return nil, fmt.Errorf(i18n.T("workflow_read_failed"), err)
 	}
 
 	wf = &Workflow{}
 	if err = yaml.Unmarshal(data, wf); err != nil {
-		return nil, fmt.Errorf("error parsing workflow file: %w", err)
+		return nil, fmt.Errorf(i18n.T("workflow_parse_failed"), err)
 	}
 	return
 }
@@ -73,7 +77,7 @@ func LoadWorkflow(path string) (wf *Workflow, err error) {
 // that don't have a configured fsdb.
 func (wf *Workflow) Validate(patterns patternResolver) error {
 	if len(wf.Steps) == 0 {
-		return fmt.Errorf("workflow has no steps")
+		return errors.New(i18n.T("workflow_no_steps"))
 	}
 
 	var prev string
@@ -83,16 +87,16 @@ func (wf *Workflow) Validate(patterns patternResolver) error {
 		label := stepLabel(i, total, name)
 
 		if name == "" {
-			return fmt.Errorf("%s missing required field 'pattern'", stepLabel(i, total, "?"))
+			return fmt.Errorf(i18n.T("workflow_missing_pattern"), stepLabel(i, total, "?"))
 		}
 		if name == prev {
-			return fmt.Errorf("%s repeats the previous step", label)
+			return fmt.Errorf(i18n.T("workflow_repeats_previous_step"), label)
 		}
 		prev = name
 
 		if patterns != nil && !fsdb.LooksLikePatternFilePath(name) {
 			if _, err := patterns.GetRaw(name); err != nil {
-				return fmt.Errorf("%s pattern not found: %w", label, err)
+				return fmt.Errorf(i18n.T("workflow_pattern_not_found"), label, err)
 			}
 		}
 	}
@@ -119,7 +123,10 @@ func runWorkflow(
 		isLast := i == total-1
 		label := stepLabel(i, total, step.Pattern)
 		stepErr := func(e error) error {
-			return fmt.Errorf("%s failed: %w", label, e)
+			if _, ok := errors.AsType[*domain.ProviderError](e); ok {
+				return fmt.Errorf(i18n.T("workflow_step_provider_error"), label)
+			}
+			return fmt.Errorf(i18n.T("workflow_step_failed"), label, e)
 		}
 
 		stepInput, usedOverride := resolveStepInputWithOverride(step, input)
@@ -130,14 +137,7 @@ func runWorkflow(
 		// Progress goes to stderr so stdout holds only the result.
 		fmt.Fprintf(os.Stderr, "%s running...\n", label)
 
-		model := flags.Model
-		if step.Model != "" {
-			model = step.Model
-		}
-		vendor := flags.Vendor
-		if step.Vendor != "" {
-			vendor = step.Vendor
-		}
+		model, vendor := resolveStepModel(step, flags)
 
 		// Only the last step streams. Earlier steps return their output whole.
 		stream := flags.Stream && isLast
@@ -153,6 +153,14 @@ func runWorkflow(
 		// output of a step goes to the next step as literal text.
 		stepInputHasVars := flags.InputHasVars && (i == 0 || usedOverride)
 
+		msg := &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: stepInput}
+		// The attachments belong to the input of the run, so only the first step gets them.
+		if i == 0 && len(flags.Attachments) > 0 {
+			if msg.MultiContent, err = flags.attachmentParts(context.Background()); err != nil {
+				return "", stepErr(err)
+			}
+		}
+
 		req := &domain.ChatRequest{
 			ContextName:           flags.Context,
 			PatternName:           step.Pattern,
@@ -162,12 +170,7 @@ func runWorkflow(
 			StrategyName:          flags.Strategy,
 			Language:              language,
 			Meta:                  meta,
-		}
-		if stepInput != "" {
-			req.Message = &chat.ChatCompletionMessage{
-				Role:    chat.ChatMessageRoleUser,
-				Content: stepInput,
-			}
+			Message:               msg,
 		}
 
 		// Copy the options so per-step changes do not leak into the next step.
@@ -183,7 +186,7 @@ func runWorkflow(
 			return "", stepErr(err)
 		}
 
-		out, extractErr := extractStepOutput(session)
+		out, extractErr := extractStepOutput(session, isLast && (flags.Extract || flags.ExtractLast))
 		if extractErr != nil {
 			return "", stepErr(extractErr)
 		}
@@ -196,19 +199,21 @@ func runWorkflow(
 	return result, nil
 }
 
-// extractStepOutput returns the trimmed assistant response. It fails when the
-// session has no message or the content is blank.
-func extractStepOutput(session *fsdb.Session) (string, error) {
+// Keep the original indentation and trailing spaces for code extraction.
+func extractStepOutput(session *fsdb.Session, preserveWhitespace bool) (string, error) {
 	if session == nil {
-		return "", fmt.Errorf("model returned no session")
+		return "", errors.New(i18n.T("workflow_model_no_session"))
 	}
 	last := session.GetLastMessage()
 	if last == nil {
-		return "", fmt.Errorf("model returned no message")
+		return "", errors.New(i18n.T("workflow_model_no_message"))
 	}
 	out := strings.TrimSpace(last.Content)
 	if out == "" {
-		return "", fmt.Errorf("model returned empty output")
+		return "", errors.New(i18n.T("workflow_model_empty_output"))
+	}
+	if preserveWhitespace {
+		return last.Content, nil
 	}
 	return out, nil
 }
@@ -222,7 +227,7 @@ func handleWorkflowProcessing(currentFlags *Flags, registry *core.PluginRegistry
 	}
 
 	if err = wf.Validate(registry.Db.Patterns); err != nil {
-		return fmt.Errorf("workflow %s is invalid: %w", currentFlags.Workflow, err)
+		return fmt.Errorf(i18n.T("workflow_invalid"), currentFlags.Workflow, err)
 	}
 
 	if messageTools != "" {
@@ -239,10 +244,14 @@ func handleWorkflowProcessing(currentFlags *Flags, registry *core.PluginRegistry
 		return
 	}
 
+	result = currentFlags.selectOutput(result)
+
 	// Print the result unless streaming already printed it. Remove terminal
 	// control sequences from the displayed copy only.
-	if !currentFlags.Stream || chatOptions.SuppressThink {
-		fmt.Println(domain.SanitizeTerminalOutput(result))
+	if !currentFlags.Stream || chatOptions.SuppressThink || chatOptions.BufferStream {
+		if _, err = fmt.Println(domain.SanitizeTerminalOutput(strings.TrimSuffix(result, "\n"))); err != nil {
+			return fmt.Errorf(i18n.T("workflow_stdout_write_failed"), err)
+		}
 	}
 
 	if currentFlags.Copy {
@@ -264,6 +273,22 @@ func resolveStepInputWithOverride(step WorkflowStep, carriedInput string) (chose
 		return override, true
 	}
 	return carriedInput, false
+}
+
+// resolveStepModel returns the model and vendor for one step. The step fields
+// come first, then -m and -V. A step without a model or a vendor also uses
+// FABRIC_MODEL_<PATTERN> when -m is not set. A vendor in that value replaces -V.
+func resolveStepModel(step WorkflowStep, flags *Flags) (model string, vendor string) {
+	stepFlags := &Flags{
+		Pattern: step.Pattern,
+		Model:   cmp.Or(step.Model, flags.Model),
+		Vendor:  cmp.Or(step.Vendor, flags.Vendor),
+	}
+	// The variable can name a model from a different vendor.
+	if step.Vendor == "" {
+		applyPatternModel(stepFlags)
+	}
+	return stepFlags.Model, stepFlags.Vendor
 }
 
 func mergeVars(base, override map[string]string) map[string]string {

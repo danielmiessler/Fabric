@@ -26,6 +26,7 @@ import (
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 	"github.com/danielmiessler/fabric/internal/plugins"
 	"github.com/danielmiessler/fabric/internal/plugins/ai"
+	anthropicplugin "github.com/danielmiessler/fabric/internal/plugins/ai/anthropic"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/middleware"
@@ -174,15 +175,6 @@ func fetchBedrockRegions() []string {
 	return regions
 }
 
-// maskSecret returns the first 4 and last 4 characters of a secret, or "****"
-// when the secret has 12 characters or fewer.
-func maskSecret(s string) string {
-	if len(s) <= 12 {
-		return "****"
-	}
-	return s[:4] + "..." + s[len(s)-4:]
-}
-
 // NewClient returns a new Bedrock plugin client.
 // Client initialization is deferred to configure() so that explicit credentials
 // from the .env file or --setup can be used when available.
@@ -229,40 +221,17 @@ func (c *BedrockClient) Setup() (err error) {
 	}
 
 	switch authChoice.Value {
+	// Ask shows a saved credential as a mask, and Enter keeps the saved value.
 	case "1":
-		// Show a saved key masked.
-		savedKey := c.bedrockAPIKey.Value
-		if savedKey != "" {
-			c.bedrockAPIKey.Value = maskSecret(savedKey)
-		}
 		if err = c.bedrockAPIKey.Ask("Bedrock"); err != nil {
 			return
 		}
-		// Enter keeps the masked value, so restore the saved key.
-		if c.bedrockAPIKey.Value == maskSecret(savedKey) {
-			c.bedrockAPIKey.Value = savedKey
-		}
 	case "2":
-		savedAccess := c.bedrockAccessKey.Value
-		if savedAccess != "" {
-			c.bedrockAccessKey.Value = maskSecret(savedAccess)
-		}
 		if err = c.bedrockAccessKey.Ask("Bedrock"); err != nil {
 			return
 		}
-		if c.bedrockAccessKey.Value == maskSecret(savedAccess) {
-			c.bedrockAccessKey.Value = savedAccess
-		}
-
-		savedSecret := c.bedrockSecretKey.Value
-		if savedSecret != "" {
-			c.bedrockSecretKey.Value = maskSecret(savedSecret)
-		}
 		if err = c.bedrockSecretKey.Ask("Bedrock"); err != nil {
 			return
-		}
-		if c.bedrockSecretKey.Value == maskSecret(savedSecret) {
-			c.bedrockSecretKey.Value = savedSecret
 		}
 	default:
 		return fmt.Errorf(i18n.T("bedrock_setup_invalid_auth_selection"), authChoice.Value)
@@ -478,14 +447,10 @@ func (c *BedrockClient) SendStream(ctx context.Context, msgs []*chat.ChatComplet
 
 	messages := c.toMessages(msgs)
 
-	// Some models, such as Claude, reject a request that sets both temperature
-	// and top_p. Send only temperature.
 	var converseInput = bedrockruntime.ConverseStreamInput{
-		ModelId:  aws.String(opts.Model),
-		Messages: messages,
-		InferenceConfig: &types.InferenceConfiguration{
-			Temperature: aws.Float32(float32(opts.Temperature)),
-		},
+		ModelId:         aws.String(opts.Model),
+		Messages:        messages,
+		InferenceConfig: inferenceConfig(opts),
 	}
 
 	response, err := c.runtimeClient.ConverseStream(ctx, &converseInput)
@@ -554,8 +519,9 @@ func (c *BedrockClient) Send(ctx context.Context, msgs []*chat.ChatCompletionMes
 	messages := c.toMessages(msgs)
 
 	var converseInput = bedrockruntime.ConverseInput{
-		ModelId:  aws.String(opts.Model),
-		Messages: messages,
+		ModelId:         aws.String(opts.Model),
+		Messages:        messages,
+		InferenceConfig: inferenceConfig(opts),
 	}
 	response, err := c.runtimeClient.Converse(ctx, &converseInput)
 	if err != nil {
@@ -568,6 +534,18 @@ func (c *BedrockClient) Send(ctx context.Context, msgs []*chat.ChatCompletionMes
 	}
 
 	return responseTextFromContent(responseText.Value.Content)
+}
+
+// inferenceConfig returns the sampling settings for a Converse or ConverseStream request.
+// Claude models reject a request that sets both temperature and top_p, so the request
+// sends temperature only. Newer Claude models reject all sampling parameters and get none.
+func inferenceConfig(opts *domain.ChatOptions) *types.InferenceConfiguration {
+	if strings.Contains(opts.Model, "anthropic.claude") && !anthropicplugin.ModelAcceptsSamplingParams(opts.Model) {
+		return nil
+	}
+	return &types.InferenceConfiguration{
+		Temperature: aws.Float32(float32(opts.Temperature)),
+	}
 }
 
 func responseTextFromContent(content []types.ContentBlock) (string, error) {

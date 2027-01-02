@@ -8,24 +8,36 @@ import (
 	"strings"
 
 	"github.com/atotto/clipboard"
+	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/i18n"
 	debuglog "github.com/danielmiessler/fabric/internal/log"
 )
 
+var writeClipboard = clipboard.WriteAll
+
+func (o *Flags) selectOutput(reply string) string {
+	if o.Extract || o.ExtractLast {
+		if code, found := domain.ExtractFencedCodeBlock(reply, o.ExtractLast); found {
+			return code
+		}
+	}
+	return reply
+}
+
 func CopyToClipboard(message string) (err error) {
-	if err = clipboard.WriteAll(message); err != nil {
+	if err = writeClipboard(message); err != nil {
 		err = fmt.Errorf(i18n.T("could_not_copy_to_clipboard"), err)
 	}
 	return
 }
 
 func CreateOutputFile(message string, fileName string) (err error) {
-	if _, err = os.Stat(fileName); err == nil {
+	file, err := os.OpenFile(fileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if os.IsExist(err) {
 		err = fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), fileName)
 		return
 	}
-	var file *os.File
-	if file, err = os.Create(fileName); err != nil {
+	if err != nil {
 		err = fmt.Errorf(i18n.T("error_creating_file"), err)
 		return
 	}
@@ -36,7 +48,7 @@ func CreateOutputFile(message string, fileName string) (err error) {
 	if _, err = file.WriteString(message); err != nil {
 		err = fmt.Errorf(i18n.T("error_writing_to_file"), err)
 	} else {
-		debuglog.Log("\n\n[Output also written to %s]\n", fileName)
+		debuglog.Log("\n\n[Output written to file]\n")
 	}
 	return
 }
@@ -47,16 +59,20 @@ func CreateAudioOutputFile(audioData []byte, fileName string) (err error) {
 		fileName += ".wav"
 	}
 
-	// Unlike CreateOutputFile, this function overwrites and prints nothing.
-	// handleChatProcessing checks for an existing file before the TTS call and prints the success message.
-	var file *os.File
-	if file, err = os.Create(fileName); err != nil {
-		err = fmt.Errorf(i18n.T("error_creating_audio_file"), err)
-		return
+	// Another process may have created the file during the TTS call.
+	file, err := os.OpenFile(fileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	if os.IsExist(err) {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), fileName)
 	}
-	defer file.Close()
+	if err != nil {
+		return fmt.Errorf(i18n.T("error_creating_audio_file"), err)
+	}
 
-	if _, err = file.Write(audioData); err != nil {
+	_, err = file.Write(audioData)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		err = fmt.Errorf(i18n.T("error_writing_audio_data"), err)
 	}
 	return

@@ -1,6 +1,8 @@
 package fsdb
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,6 +142,47 @@ func TestGetApplyVariables(t *testing.T) {
 			assert.Equal(t, tt.want, result.Pattern)
 		})
 	}
+}
+
+func TestGetApplyVariables_InputInPluginValue(t *testing.T) {
+	entity, cleanup := setupTestPatternsEntity(t)
+	defer cleanup()
+
+	tests := []struct {
+		name    string
+		pattern string
+		input   string
+		want    string
+	}{
+		{"upper", "{{plugin:text:upper:{{input}}}}", "Hello", "HELLO"},
+		{"lower", "{{plugin:text:lower:{{input}}}}", "Hello", "hello"},
+		{"title", "{{plugin:text:title:{{input}}}}", "hello world", "Hello World"},
+		{"trim", "[{{plugin:text:trim:{{input}}}}]", "  Hello\n", "[Hello]"},
+		{"nested plugins", "{{plugin:text:trim:{{plugin:text:lower:{{input}}}}}}", "  Hello\n", "hello"},
+		{"plain input too", "{{plugin:text:lower:{{input}}}}|{{input}}", "Hello", "hello|Hello"},
+		{"input with braces", "{{plugin:text:lower:{{input}}}}", "func F() {}", "func f() {}"},
+		{"input with a token", "{{plugin:text:lower:{{input}}}}", "A}}{{plugin:sys:os}}", "a}}{{plugin:sys:os}}"},
+		{"repeated input", "{{plugin:text:upper:{{input}} - {{input}}}}", "Hello", "HELLO - HELLO"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			createTestPattern(t, entity, "test-pattern", tt.pattern)
+
+			result, err := entity.GetApplyVariables("test-pattern", nil, tt.input)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, result.Pattern)
+		})
+	}
+}
+
+func TestGetApplyVariables_EmptyInputInPluginValue(t *testing.T) {
+	entity, cleanup := setupTestPatternsEntity(t)
+	defer cleanup()
+	createTestPattern(t, entity, "test-pattern", "{{plugin:text:lower:{{input}}}}")
+
+	_, err := entity.GetApplyVariables("test-pattern", nil, "")
+	require.ErrorContains(t, err, fmt.Sprintf(i18n.T("template_text_empty_input"), "lower"))
 }
 
 func TestGetWithoutVariables(t *testing.T) {
@@ -471,4 +514,71 @@ func TestPatternsEntity_CustomPatternsEmpty(t *testing.T) {
 	pattern, err := entity.getFromDB("main-pattern")
 	require.NoError(t, err)
 	assert.Equal(t, "Main pattern content", pattern.Pattern)
+}
+
+func TestPrintLatestPatterns(t *testing.T) {
+	tests := []struct {
+		name     string
+		contents string
+		latest   int
+		want     string
+	}{
+		{
+			name:     "skips trailing newline for latest 1",
+			contents: "alpha\nbeta\ngamma\n",
+			latest:   1,
+			want:     "gamma\n",
+		},
+		{
+			name:     "skips trailing newline for all entries",
+			contents: "alpha\nbeta\ngamma\n",
+			latest:   3,
+			want:     "gamma\nbeta\nalpha\n",
+		},
+		{
+			name:     "strips CRLF line endings",
+			contents: "alpha\r\nbeta\r\ngamma\r\n",
+			latest:   3,
+			want:     "gamma\nbeta\nalpha\n",
+		},
+		{
+			name:     "empty file prints nothing",
+			contents: "",
+			latest:   2,
+			want:     "",
+		},
+		{
+			name:     "no trailing newline keeps existing output",
+			contents: "alpha\nbeta\ngamma",
+			latest:   2,
+			want:     "gamma\nbeta\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			uniqueFile := filepath.Join(t.TempDir(), "unique_patterns.txt")
+			require.NoError(t, os.WriteFile(uniqueFile, []byte(tt.contents), 0o644))
+
+			entity := &PatternsEntity{UniquePatternsFilePath: uniqueFile}
+
+			oldStdout := os.Stdout
+			r, w, err := os.Pipe()
+			require.NoError(t, err)
+			t.Cleanup(func() { os.Stdout = oldStdout })
+			os.Stdout = w
+
+			printErr := entity.PrintLatestPatterns(tt.latest)
+
+			require.NoError(t, w.Close())
+			os.Stdout = oldStdout
+
+			out, readErr := io.ReadAll(r)
+			require.NoError(t, r.Close())
+			require.NoError(t, readErr)
+
+			require.NoError(t, printErr)
+			assert.Equal(t, tt.want, string(out))
+		})
+	}
 }

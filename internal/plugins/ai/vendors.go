@@ -25,7 +25,10 @@ type VendorsManager struct {
 	Vendors       []Vendor
 	VendorsByName map[string]Vendor
 	Models        *VendorsModels
-	modelsMu      sync.Mutex
+	// Quiet keeps the vendor failures off the screen. The TUI sets it, because
+	// printing draws over the screen. The failures stay in Failures.
+	Quiet    bool
+	modelsMu sync.Mutex
 }
 
 // AddVendors registers one or more vendors with the manager.
@@ -56,15 +59,25 @@ func (o *VendorsManager) SetupFillEnvFileContent(envFileContent *bytes.Buffer) {
 	}
 }
 
+// GetModels returns the model catalog. A fresh read prints each vendor that
+// failed to list models, once, unless Quiet is set. A cached catalog prints
+// nothing, so a caller that runs on every request does not repeat the same lines.
 func (o *VendorsManager) GetModels() (ret *VendorsModels, err error) {
 	// Many goroutines can call GetModels, for example from the REST server.
 	// The lock makes sure that only one call reads the models.
 	o.modelsMu.Lock()
 	defer o.modelsMu.Unlock()
-	if o.Models == nil {
-		err = o.readModels()
+	if o.Models != nil {
+		return o.Models, nil
 	}
-	ret = o.Models
+	ret, err = o.readModels()
+	if !o.Quiet {
+		ret.PrintFailures()
+	}
+	// Do not cache a failed discovery. The next call tries the vendors again.
+	if err == nil {
+		o.Models = ret
+	}
 	return
 }
 
@@ -85,13 +98,16 @@ func (o *VendorsManager) FindByName(name string) Vendor {
 	return o.VendorsByName[strings.ToLower(name)]
 }
 
-func (o *VendorsManager) readModels() (err error) {
+// readModels returns an error if no vendors are configured or if all vendors fail.
+// If all vendors fail, it also returns the empty catalog.
+func (o *VendorsManager) readModels() (ret *VendorsModels, err error) {
 	if len(o.Vendors) == 0 {
 		err = errors.New(i18n.T("vendors_no_ai_vendors_configured_read_models"))
 		return
 	}
 
-	o.Models = NewVendorsModels()
+	ret = NewVendorsModels()
+	failed := 0
 
 	var wg sync.WaitGroup
 	resultsChan := make(chan modelResult, len(o.Vendors))
@@ -110,13 +126,18 @@ func (o *VendorsManager) readModels() (err error) {
 
 	for result := range resultsChan {
 		if result.err != nil {
-			fmt.Println(result.vendorName, result.err)
+			failed++
+			// getModels prints the failure, or the TUI shows it.
+			ret.Failures = append(ret.Failures, fmt.Sprintf("%s %v", result.vendorName, result.err))
 		} else {
 			sort.Slice(result.models, func(i, j int) bool {
 				return strings.ToLower(result.models[i]) < strings.ToLower(result.models[j])
 			})
-			o.Models.AddGroupItems(result.vendorName, result.models...)
+			ret.AddGroupItems(result.vendorName, result.models...)
 		}
+	}
+	if failed == len(o.Vendors) {
+		err = errors.New(i18n.T("vendors_all_failed_list_models"))
 	}
 	return
 }

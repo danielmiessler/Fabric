@@ -103,6 +103,7 @@ _fabric() {
     '(-d --changeDefaultModel)'{-d,--changeDefaultModel}'[Change default model]' \
     '(-y --youtube)'{-y,--youtube}'[YouTube video or play list URL]:youtube url:' \
     '(--playlist)--playlist[Prefer playlist over video if both ids are present in the URL]' \
+    '(--playlist-skip-errors)--playlist-skip-errors[Skip failed videos in a YouTube playlist and report them on stderr]' \
     '(--transcript)--transcript[Grab transcript from YouTube video and send to chat]' \
     '(--transcript-with-timestamps)--transcript-with-timestamps[Grab transcript from YouTube video with timestamps]' \
     '(--visual)--visual[Extract visual data from video using OCR and FFmpeg]' \
@@ -116,6 +117,17 @@ _fabric() {
     '(-q --scrape_question)'{-q,--scrape_question}'[Search question using Jina AI]:question:' \
     '(--serply_search)--serply_search[Search Google using Serply]:query:' \
     '(--firecrawl_search)--firecrawl_search[Search the web using Firecrawl]:query:' \
+    '(--parallel_search)--parallel_search[Search the web using Parallel]:query:' \
+    '(--searchapi_search)--searchapi_search[Search Google using SearchApi]:query:' \
+    '(--serpapi_search)--serpapi_search[Search the web using SerpApi]:query:' \
+    '(--sofya_search)--sofya_search[Search the web using Sofya]:query:' \
+    '(--specstream_search)--specstream_search[Search the web using SpecStream]:query:' \
+    '(--contextdev_search)--contextdev_search[Search the web using Context.dev]:query:' \
+    '(--tinyfish_search)--tinyfish_search[Search the web using TinyFish]:query:' \
+    '(--perplexity_search)--perplexity_search[Search with Perplexity and print the results or send them to chat]:query:' \
+    '(--exa_search)--exa_search[Search the web using Exa]:query:' \
+    '(--olostep_search)--olostep_search[Search the web using Olostep]:query:' \
+    '(--keenable_search)--keenable_search[Search the web using Keenable]:query:' \
     '(-e --seed)'{-e,--seed}'[Seed to be used for LMM generation]:seed:' \
     '(--thinking)--thinking[Set reasoning/thinking level]:level:(off low medium high)' \
     '(-w --wipecontext)'{-w,--wipecontext}'[Wipe context]:context:_fabric_contexts' \
@@ -129,6 +141,7 @@ _fabric() {
     '(--print-prompt)--print-prompt[Print the rendered prompt without sending it to a model]' \
     '(--serve)--serve[Serve the Fabric Rest API]' \
     '(--serveOllama)--serveOllama[Serve the Fabric Rest API with ollama endpoints]' \
+    '(--tui)--tui[Open the interactive terminal UI]' \
     '(--address)--address[The address to bind the REST API (default: :8080)]:address:' \
     '(--api-key)--api-key[API key used to secure server routes]:api-key:' \
     '*--cors-origins[Browser origins that can call the server (repeatable; * for all)]:origin:' \

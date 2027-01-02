@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -59,6 +60,7 @@ type Flags struct {
 	ChangeDefaultModel              bool                 `short:"d" long:"changeDefaultModel" description:"Change default model"`
 	YouTube                         string               `short:"y" long:"youtube" description:"YouTube video or play list \"URL\" to grab transcript, comments from it and send to chat or print it put to the console and store it in the output file"`
 	YouTubePlaylist                 bool                 `long:"playlist" description:"Prefer playlist over video if both ids are present in the URL"`
+	YouTubePlaylistSkipErrors       bool                 `long:"playlist-skip-errors" description:"Skip failed videos in a YouTube playlist and report them on stderr"`
 	YouTubeTranscript               bool                 `long:"transcript" description:"Grab transcript from YouTube video and send to chat (it is used per default)."`
 	YouTubeTranscriptWithTimestamps bool                 `long:"transcript-with-timestamps" description:"Grab transcript from YouTube video with timestamps and send to chat"`
 	YouTubeVisual                   bool                 `long:"visual" description:"Extract visual data from video using OCR and FFmpeg"`
@@ -72,7 +74,18 @@ type Flags struct {
 	ScrapeURL                       string               `short:"u" long:"scrape_url" description:"Scrape website URL to markdown using Jina AI"`
 	ScrapeQuestion                  string               `short:"q" long:"scrape_question" description:"Search question using Jina AI"`
 	SerplySearch                    string               `long:"serply_search" description:"Search Google using Serply and send the results to chat"`
+	ParallelSearch                  string               `long:"parallel_search" description:"Search the web using Parallel (anonymous by default) and return source excerpts"`
 	FirecrawlSearch                 string               `long:"firecrawl_search" description:"Search the web using Firecrawl and send the top pages to chat as Markdown"`
+	SearchApiSearch                 string               `long:"searchapi_search" description:"Search Google using SearchApi and send the results to chat"`
+	SerpApiSearch                   string               `long:"serpapi_search" description:"Search the web using SerpApi and return titles, links and snippets"`
+	SofyaSearch                     string               `long:"sofya_search" description:"Search the web using Sofya and send the top pages to chat as Markdown"`
+	SpecStreamSearch                string               `long:"specstream_search" description:"Search the web using SpecStream and send the top results with page passages to chat"`
+	ContextDevSearch                string               `long:"contextdev_search" description:"Search the web using Context.dev and return relevant passages"`
+	TinyFishSearch                  string               `long:"tinyfish_search" description:"Search the web using TinyFish and send the top results to chat"`
+	PerplexitySearch                string               `long:"perplexity_search" description:"Search with Perplexity and print the results or send them to chat"`
+	ExaSearch                       string               `long:"exa_search" description:"Search the web using Exa and return relevant passages"`
+	OlostepSearch                   string               `long:"olostep_search" description:"Search the web using Olostep and send the top pages to chat as Markdown"`
+	KeenableSearch                  string               `long:"keenable_search" description:"Search the web using Keenable (no API key required) and send the results to chat"`
 	Seed                            int                  `short:"e" long:"seed" yaml:"seed" description:"Seed to be used for LMM generation"`
 	WipeContext                     string               `short:"w" long:"wipecontext" description:"Wipe context"`
 	WipeSession                     string               `short:"W" long:"wipesession" description:"Wipe session"`
@@ -85,6 +98,7 @@ type Flags struct {
 	DryRun                          bool                 `long:"dry-run" description:"Show what would be sent to the model without actually sending it"`
 	Serve                           bool                 `long:"serve" description:"Serve the Fabric Rest API"`
 	ServeOllama                     bool                 `long:"serveOllama" description:"Serve the Fabric Rest API with ollama endpoints"`
+	TUI                             bool                 `long:"tui" description:"Open the interactive terminal UI"`
 	ServeAddress                    string               `long:"address" description:"The address to bind the REST API" default:"127.0.0.1:8080"`
 	ServeAPIKey                     string               `long:"api-key" env:"FABRIC_API_KEY" description:"API key used to secure server routes" default:""`
 	ServeCORSOrigins                []string             `long:"cors-origins" env:"FABRIC_CORS_ORIGINS" env-delim:"," description:"Browser origins that can call the server (repeatable; * for all)"`
@@ -129,38 +143,6 @@ var execNamesWithoutPattern = []string{"", "fabric", "fabric-ai", "main", "cmd"}
 // Init Initialize flags. returns a Flags struct and an error
 func Init() (ret *Flags, err error) {
 	debuglog.SetLevel(debuglog.LevelFromInt(parseDebugLevel(os.Args[1:])))
-	// usedFlags records which YAML-backed flags the command line set. YAML must not override them.
-	usedFlags := make(map[string]bool)
-	yamlArgsScan := os.Args[1:]
-
-	flagToYamlTag := make(map[string]string)
-	t := reflect.TypeFor[Flags]()
-	for field := range t.Fields() {
-		yamlTag := field.Tag.Get("yaml")
-		if yamlTag != "" {
-			longTag := field.Tag.Get("long")
-			shortTag := field.Tag.Get("short")
-			if longTag != "" {
-				flagToYamlTag[longTag] = yamlTag
-				debuglog.Debug(debuglog.Detailed, "Mapped long flag %s to yaml tag %s\n", longTag, yamlTag)
-			}
-			if shortTag != "" {
-				flagToYamlTag[shortTag] = yamlTag
-				debuglog.Debug(debuglog.Detailed, "Mapped short flag %s to yaml tag %s\n", shortTag, yamlTag)
-			}
-		}
-	}
-
-	for _, arg := range yamlArgsScan {
-		flag := extractFlag(arg)
-
-		if flag != "" {
-			if yamlTag, exists := flagToYamlTag[flag]; exists {
-				usedFlags[yamlTag] = true
-				debuglog.Debug(debuglog.Detailed, "CLI flag used: %s (yaml: %s)\n", flag, yamlTag)
-			}
-		}
-	}
 
 	ret = &Flags{}
 	parser := flags.NewParser(ret, flags.HelpFlag|flags.PassDoubleDash)
@@ -172,6 +154,20 @@ func Init() (ret *Flags, err error) {
 			os.Exit(0)
 		}
 		return
+	}
+
+	// usedFlags records which YAML-backed flags the command line set. YAML must not override them.
+	// The parser knows every flag syntax, such as "-sp name", "-t0.2" or "/t 0.2" on Windows.
+	usedFlags := make(map[string]bool)
+	for _, group := range parser.Groups() {
+		for _, opt := range group.Options() {
+			if opt.IsSet() && !opt.IsSetDefault() {
+				if yamlTag := opt.Field().Tag.Get("yaml"); yamlTag != "" {
+					usedFlags[yamlTag] = true
+					debuglog.Debug(debuglog.Detailed, "CLI flag used: %s (yaml: %s)\n", opt, yamlTag)
+				}
+			}
+		}
 	}
 
 	if ret.Pattern == "" {
@@ -197,11 +193,12 @@ func Init() (ret *Flags, err error) {
 
 	if ret.Config != "" {
 		var yamlFlags *Flags
-		if yamlFlags, err = loadYAMLConfig(ret.Config); err != nil {
+		var yamlKeys map[string]any
+		if yamlFlags, yamlKeys, err = loadYAMLConfig(ret.Config); err != nil {
 			return
 		}
 
-		// YAML fills only the flags that the command line did not set.
+		// YAML fills only the flags that the file sets and the command line did not set.
 		flagsVal := reflect.ValueOf(ret).Elem()
 		yamlVal := reflect.ValueOf(yamlFlags).Elem()
 		flagsType := flagsVal.Type()
@@ -209,7 +206,7 @@ func Init() (ret *Flags, err error) {
 		for i := 0; i < flagsType.NumField(); i++ {
 			field := flagsType.Field(i)
 			if yamlTag := field.Tag.Get("yaml"); yamlTag != "" {
-				if !usedFlags[yamlTag] {
+				if _, inYAML := yamlKeys[yamlTag]; inYAML && !usedFlags[yamlTag] {
 					flagField := flagsVal.Field(i)
 					yamlField := yamlVal.Field(i)
 					if flagField.CanSet() {
@@ -221,7 +218,7 @@ func Init() (ret *Flags, err error) {
 						} else {
 							flagField.Set(yamlField)
 						}
-						debuglog.Debug(debuglog.Detailed, "Applied YAML value for %s: %v\n", yamlTag, yamlField.Interface())
+						debuglog.Debug(debuglog.Detailed, "Applied YAML value for %s\n", yamlTag)
 					}
 				}
 			}
@@ -261,22 +258,6 @@ func parseDebugLevel(args []string) int {
 	return 0
 }
 
-func extractFlag(arg string) string {
-	var flag string
-	if after, ok := strings.CutPrefix(arg, "--"); ok {
-		flag = after
-		if i := strings.Index(flag, "="); i > 0 {
-			flag = flag[:i]
-		}
-	} else if strings.HasPrefix(arg, "-") && len(arg) > 1 {
-		flag = strings.TrimPrefix(arg, "-")
-		if i := strings.Index(flag, "="); i > 0 {
-			flag = flag[:i]
-		}
-	}
-	return flag
-}
-
 func assignWithConversion(targetField, sourceField reflect.Value) error {
 	if sourceField.Kind() == reflect.String {
 		str := sourceField.String()
@@ -308,28 +289,34 @@ func assignWithConversion(targetField, sourceField reflect.Value) error {
 	return fmt.Errorf(i18n.T("unsupported_conversion"), sourceField.Kind(), targetField.Kind())
 }
 
-func loadYAMLConfig(configPath string) (*Flags, error) {
+// loadYAMLConfig returns the flags from the config file and the set of keys the file contains.
+func loadYAMLConfig(configPath string) (*Flags, map[string]any, error) {
 	absPath, err := util.GetAbsolutePath(configPath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("invalid_config_path"), err)
+		return nil, nil, fmt.Errorf(i18n.T("invalid_config_path"), err)
 	}
 
 	data, err := os.ReadFile(absPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf(i18n.T("config_file_not_found"), absPath)
+			return nil, nil, fmt.Errorf(i18n.T("config_file_not_found"), absPath)
 		}
-		return nil, fmt.Errorf(i18n.T("error_reading_config_file"), err)
+		return nil, nil, fmt.Errorf(i18n.T("error_reading_config_file"), err)
 	}
 
 	config := &Flags{}
 	if err := yaml.Unmarshal(data, config); err != nil {
-		return nil, fmt.Errorf(i18n.T("error_parsing_config_file"), err)
+		return nil, nil, fmt.Errorf(i18n.T("error_parsing_config_file"), err)
 	}
 
-	debuglog.Debug(debuglog.Detailed, "Config: %v\n", config)
+	var values map[string]any
+	if err := yaml.Unmarshal(data, &values); err != nil {
+		return nil, nil, fmt.Errorf(i18n.T("error_parsing_config_file"), err)
+	}
 
-	return config, nil
+	debuglog.Debug(debuglog.Detailed, "Loaded configuration (%d bytes)\n", len(data))
+
+	return config, values, nil
 }
 
 func readStdin() (ret string, err error) {
@@ -471,7 +458,13 @@ func (o *Flags) BuildChatOptions() (ret *domain.ChatOptions, err error) {
 	return
 }
 
-func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err error) {
+// BuildChatRequest is BuildChatRequestContext without a context.
+func (o *Flags) BuildChatRequest(Meta string) (*domain.ChatRequest, error) {
+	return o.BuildChatRequestContext(context.Background(), Meta)
+}
+
+// BuildChatRequestContext builds the chat request. ctx ends the requests for URL attachments.
+func (o *Flags) BuildChatRequestContext(ctx context.Context, Meta string) (ret *domain.ChatRequest, err error) {
 	ret = &domain.ChatRequest{
 		ContextName:           o.Context,
 		SessionName:           o.Session,
@@ -485,41 +478,14 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 
 	var message *chat.ChatCompletionMessage
 	if len(o.Attachments) > 0 {
+		// BuildSession applies variables and {{input}} to Content, then moves it into the parts.
 		message = &chat.ChatCompletionMessage{
-			Role: chat.ChatMessageRoleUser,
+			Role:    chat.ChatMessageRoleUser,
+			Content: strings.TrimSpace(o.Message),
 		}
 
-		if o.Message != "" {
-			message.MultiContent = append(message.MultiContent, chat.ChatMessagePart{
-				Type: chat.ChatMessagePartTypeText,
-				Text: strings.TrimSpace(o.Message),
-			})
-		}
-
-		for _, attachmentValue := range o.Attachments {
-			var attachment *domain.Attachment
-			if attachment, err = domain.NewAttachment(attachmentValue); err != nil {
-				return
-			}
-			url := attachment.URL
-			if url == nil {
-				var base64Image string
-				if base64Image, err = attachment.Base64Content(); err != nil {
-					return
-				}
-				var mimeType string
-				if mimeType, err = attachment.ResolveType(); err != nil {
-					return
-				}
-				dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, base64Image)
-				url = &dataURL
-			}
-			message.MultiContent = append(message.MultiContent, chat.ChatMessagePart{
-				Type: chat.ChatMessagePartTypeImageURL,
-				ImageURL: &chat.ChatMessageImageURL{
-					URL: *url,
-				},
-			})
+		if message.MultiContent, err = o.attachmentParts(ctx); err != nil {
+			return
 		}
 	} else if o.Message != "" {
 		message = &chat.ChatCompletionMessage{
@@ -538,13 +504,49 @@ func (o *Flags) BuildChatRequest(Meta string) (ret *domain.ChatRequest, err erro
 	return
 }
 
+// attachmentParts loads the attachments of -a as message parts.
+func (o *Flags) attachmentParts(ctx context.Context) (parts []chat.ChatMessagePart, err error) {
+	for _, attachmentValue := range o.Attachments {
+		var attachment *domain.Attachment
+		if attachment, err = domain.NewAttachmentContext(ctx, attachmentValue); err != nil {
+			return
+		}
+		url := attachment.URL
+		if url == nil {
+			var base64Image string
+			if base64Image, err = attachment.Base64Content(); err != nil {
+				return
+			}
+			var mimeType string
+			if mimeType, err = attachment.ResolveType(); err != nil {
+				return
+			}
+			dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, base64Image)
+			url = &dataURL
+		}
+		parts = append(parts, chat.ChatMessagePart{
+			Type: chat.ChatMessagePartTypeImageURL,
+			ImageURL: &chat.ChatMessageImageURL{
+				URL: *url,
+			},
+		})
+	}
+	return
+}
+
 func (o *Flags) AppendMessage(message string) {
 	o.Message = AppendMessage(o.Message, message)
 }
 
 func (o *Flags) IsChatRequest() (ret bool) {
-	ret = o.Message != "" || len(o.Attachments) > 0 || o.Context != "" || o.Session != "" || o.Pattern != "" || o.Workflow != "" || o.PrintPrompt
+	ret = o.Message != "" || len(o.Attachments) > 0 || o.Context != "" || o.Session != "" || o.Pattern != "" || o.Workflow != "" || o.PrintPrompt || o.TUI
 	return
+}
+
+// isSearchOnly reports whether the run only prints the results of a search tool.
+func (o *Flags) isSearchOnly() bool {
+	return !o.IsChatRequest() && strings.TrimSpace(o.SerplySearch+o.FirecrawlSearch+o.ParallelSearch+o.SearchApiSearch+o.SerpApiSearch+
+		o.SofyaSearch+o.KeenableSearch+o.SpecStreamSearch+o.ContextDevSearch+o.TinyFishSearch+o.PerplexitySearch+o.ExaSearch+o.OlostepSearch) != ""
 }
 
 func (o *Flags) WriteOutput(message string) (err error) {

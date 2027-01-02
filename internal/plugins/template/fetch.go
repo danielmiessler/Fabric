@@ -45,8 +45,6 @@ type FetchPlugin struct{}
 // Apply executes fetch operations:
 //   - get:URL: Fetches content from URL, returns text content
 func (p *FetchPlugin) Apply(operation string, value string) (string, error) {
-	debugf("Fetch: operation=%q value=%q", operation, value)
-
 	switch operation {
 	case "get":
 		return p.fetch(value)
@@ -96,8 +94,6 @@ func (p *FetchPlugin) validateTextContent(content []byte) error {
 
 // fetch downloads urlStr and applies the size, content-type, and UTF-8 checks.
 func (p *FetchPlugin) fetch(urlStr string) (string, error) {
-	debugf("Fetch: requesting URL %q", urlStr)
-
 	client := util.NewPublicHTTPClient(fetchTimeout, fetchDialControl)
 	req, err := http.NewRequest("GET", urlStr, nil)
 	if err != nil {

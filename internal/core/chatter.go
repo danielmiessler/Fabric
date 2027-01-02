@@ -37,6 +37,13 @@ func NewChatter(db *fsdb.Db) *Chatter {
 	return &Chatter{db: db}
 }
 
+// closeQuietly closes ch. A vendor may have closed ch before it panicked, so
+// the panic of a second close is ignored.
+func closeQuietly(ch chan domain.StreamUpdate) {
+	defer func() { _ = recover() }()
+	close(ch)
+}
+
 // recordFirstStreamError sends err to errChan when the channel has space. It discards later errors.
 func recordFirstStreamError(errChan chan error, err error) {
 	if err == nil {
@@ -46,7 +53,7 @@ func recordFirstStreamError(errChan chan error, err error) {
 	select {
 	case errChan <- err:
 	default:
-		debuglog.Debug(debuglog.Wire, "additional stream error discarded: %v\n", err)
+		debuglog.Debug(debuglog.Wire, "additional stream error discarded\n")
 	}
 }
 
@@ -69,6 +76,15 @@ func (o *Chatter) NeedsRawMode() bool {
 	return o.vendor != nil && o.vendor.NeedsRawMode(o.model)
 }
 
+// Used returns the vendor name and model that Send uses. GetChatter fills them
+// in from the defaults when the caller names neither.
+func (o *Chatter) Used() (vendor, model string) {
+	if o.vendor != nil {
+		vendor = o.vendor.GetName()
+	}
+	return vendor, o.model
+}
+
 // Send processes a chat request and applies file changes for create_coding_feature pattern
 func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *domain.ChatOptions) (session *fsdb.Session, err error) {
 	if o.NeedsRawMode() {
@@ -87,7 +103,9 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		defer unlock()
 	}
 
-	if session, err = o.BuildSession(request, opts.Raw, true); err != nil {
+	// A dry run does not save the session, so it does not announce a new one.
+	// A dry run and a TUI run do not print the new-session notice. The TUI draws the screen.
+	if session, err = o.BuildSession(request, opts.Raw, !o.DryRun && !opts.Quiet); err != nil {
 		return
 	}
 
@@ -101,7 +119,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 	if debuglog.GetLevel() >= debuglog.Wire {
 		debuglog.Debug(debuglog.Wire, "FABRIC->LLM request messages (%d)\n", len(vendorMessages))
 		for i, msg := range vendorMessages {
-			debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] role=%s content=%q\n", i, msg.Role, msg.Content)
+			debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] role=%s bytes=%d\n", i, msg.Role, len(msg.Content))
 			if len(msg.MultiContent) > 0 {
 				debuglog.Debug(debuglog.Wire, "FABRIC->LLM [%d] parts=%d\n", i, len(msg.MultiContent))
 			}
@@ -138,14 +156,23 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 
 		go func() {
 			defer close(done)
+			// A vendor panic becomes an error. Vendors do not defer the close of
+			// responseChan, so the recover closes it. Otherwise the loop below waits forever.
+			defer func() {
+				if r := recover(); r != nil {
+					recordFirstStreamError(errChan, fmt.Errorf(i18n.T("chatter_error_vendor_panic"), r))
+					closeQuietly(responseChan)
+				}
+			}()
 			if streamErr := o.vendor.SendStream(ctx, session.GetVendorMessages(), opts, responseChan); streamErr != nil {
 				recordFirstStreamError(errChan, &domain.ProviderError{Err: streamErr})
 			}
 		}()
 
+		var reply strings.Builder
 		for update := range responseChan {
 			if debuglog.GetLevel() >= debuglog.Wire {
-				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s content=%q\n", update.Type, update.Content)
+				debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream update type=%s bytes=%d\n", update.Type, len(update.Content))
 				if update.Usage != nil {
 					debuglog.Debug(debuglog.Wire, "LLM->FABRIC stream usage input=%d output=%d total=%d\n", update.Usage.InputTokens, update.Usage.OutputTokens, update.Usage.TotalTokens)
 				}
@@ -162,7 +189,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 			}
 			switch update.Type {
 			case domain.StreamTypeContent:
-				message += update.Content
+				reply.WriteString(update.Content)
 				if !opts.SuppressThink && !opts.BufferStream && !opts.Quiet {
 					// Remove terminal control sequences from the displayed copy only.
 					var done string
@@ -184,13 +211,11 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 					)
 				}
 			case domain.StreamTypeError:
-				if !opts.Quiet {
-					fmt.Fprintf(os.Stderr, "%s\n", fmt.Sprintf(i18n.T("chatter_error_stream_update"), update.Content))
-				}
 				recordFirstStreamError(errChan, &domain.ProviderError{Err: errors.New(update.Content)})
 			}
 		}
 
+		message = reply.String()
 		fmt.Print(domain.SanitizeTerminalOutput(held))
 		if printedStream && !opts.SuppressThink && !strings.HasSuffix(message, "\n") && !opts.Quiet {
 			fmt.Println()
@@ -212,7 +237,7 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 			return
 		}
 		if debuglog.GetLevel() >= debuglog.Wire {
-			debuglog.Debug(debuglog.Wire, "LLM->FABRIC response content=%q\n", message)
+			debuglog.Debug(debuglog.Wire, "LLM->FABRIC response bytes=%d\n", len(message))
 		}
 	}
 
@@ -220,26 +245,34 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 		message = domain.StripThinkBlocks(message, opts.ThinkStartTag, opts.ThinkEndTag)
 	}
 
-	if message == "" {
+	// Most vendors end a stream with a newline, so an empty reply is not always "".
+	if strings.TrimSpace(message) == "" {
 		session = nil
 		err = errors.New(i18n.T("chatter_error_empty_response"))
 		return
 	}
 
 	// Apply file changes only in CLI mode, where UpdateChan is nil.
-	// API mode streams responses and must not write files without supervision.
-	if request.PatternName == "create_coding_feature" && opts.UpdateChan == nil {
+	// API mode and the TUI stream responses (the TUI sets UpdateChan). They must
+	// not write files without supervision. The TUI refuses this pattern before the run.
+	// A dry run reply is the request text, and the pattern in it has an example
+	// of the file changes format. Do not apply that example.
+	if request.PatternName == "create_coding_feature" && opts.UpdateChan == nil && !o.DryRun {
 		summary, fileChanges, parseErr := domain.ParseFileChanges(message)
 		if parseErr != nil {
 			// The error can contain a path or an operation from the model.
 			fmt.Printf("%s\n", domain.SanitizeTerminalOutput(fmt.Sprintf(i18n.T("chatter_warning_parse_file_changes_failed"), parseErr)))
+			// Keep the full reply, so that the changes that were not applied are not lost.
+			summary = message
 		} else if len(fileChanges) > 0 {
 			projectRoot, err := os.Getwd()
 			if err != nil {
 				fmt.Printf("%s\n", fmt.Sprintf(i18n.T("chatter_warning_get_current_directory_failed"), err))
+				summary = message
 			} else {
 				if applyErr := domain.ApplyFileChanges(projectRoot, fileChanges); applyErr != nil {
 					fmt.Printf("%s\n", fmt.Sprintf(i18n.T("chatter_warning_apply_file_changes_failed"), applyErr))
+					summary = message
 				} else {
 					fmt.Println(i18n.T("chatter_info_file_changes_applied_successfully"))
 					fmt.Printf("%s\n\n", i18n.T("chatter_help_review_changes_with_git_diff"))
@@ -251,7 +284,9 @@ func (o *Chatter) Send(ctx context.Context, request *domain.ChatRequest, opts *d
 
 	session.Append(&chat.ChatCompletionMessage{Role: chat.ChatMessageRoleAssistant, Content: message})
 
-	if session.Name != "" {
+	// A dry run reply is not a model reply. If the session keeps it, the next
+	// request sends it to the model.
+	if session.Name != "" && !o.DryRun {
 		err = o.db.Sessions.SaveSession(session)
 	}
 	return
@@ -342,7 +377,6 @@ func (o *Chatter) BuildSession(
 		if systemMessage != "" {
 			session.Append(&chat.ChatCompletionMessage{Role: chat.ChatMessageRoleSystem, Content: systemMessage})
 		}
-		session.Append(msg)
 	} else {
 		// Raw mode, a pattern that contains the input, or no input:
 		// send all of the text in one user message.
@@ -350,17 +384,17 @@ func (o *Chatter) BuildSession(
 		if !inputUsed {
 			text = joinPromptSections(systemMessage, msg.Content)
 		}
-		merged := &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text}
-		if len(msg.MultiContent) > 0 {
-			// Attachments: the text goes first, then the parts from the request.
-			merged.Content = ""
-			if text != "" {
-				merged.MultiContent = []chat.ChatMessagePart{{Type: chat.ChatMessagePartTypeText, Text: text}}
-			}
-			merged.MultiContent = append(merged.MultiContent, msg.MultiContent...)
-		}
-		session.Append(merged)
+		msg = &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: text, MultiContent: msg.MultiContent}
 	}
+	if len(msg.MultiContent) > 0 && msg.Content != "" {
+		// Attachments: a message cannot have Content and parts, so the text becomes the first part.
+		withText := *msg
+		withText.MultiContent = append(
+			[]chat.ChatMessagePart{{Type: chat.ChatMessagePartTypeText, Text: msg.Content}}, msg.MultiContent...)
+		withText.Content = ""
+		msg = &withText
+	}
+	session.Append(msg)
 
 	if session.IsEmpty() {
 		session = nil

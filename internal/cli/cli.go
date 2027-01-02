@@ -2,7 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/danielmiessler/fabric/internal/core"
@@ -35,7 +37,7 @@ func Cli(version string) (err error) {
 		return
 	}
 
-	var registry, err2 = initializeFabric()
+	var registry, err2 = initializeFabric(currentFlags.isSearchOnly())
 	if err2 != nil {
 		if !currentFlags.Setup {
 			debuglog.Log("%s\n", err2.Error())
@@ -72,10 +74,29 @@ func Cli(version string) (err error) {
 		return
 	}
 
+	// Check the TUI flags before any download or model call.
+	if currentFlags.TUI {
+		if err = validateTUIFlags(currentFlags); err != nil {
+			return
+		}
+		if err = tuiTerminalCheck(); err != nil {
+			return
+		}
+	}
+
 	// Validate prompt-export-only combinations before any expensive preprocessing.
 	if currentFlags.PrintPrompt {
 		if err = validatePromptExportFlags(currentFlags); err != nil {
 			return
+		}
+	}
+
+	// CreateOutputFile refuses an existing file, so check the path before any download or model call.
+	if currentFlags.Output != "" {
+		if _, statErr := os.Lstat(currentFlags.Output); statErr == nil {
+			return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), currentFlags.Output)
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return statErr
 		}
 	}
 
@@ -87,22 +108,28 @@ func Cli(version string) (err error) {
 		currentFlags.Message = AppendMessage(currentFlags.Message, transcriptionMessage)
 	}
 
+	// In TUI mode the readability error is a notice in the TUI, not a line on the screen.
+	var readabilityNotice string
 	if currentFlags.HtmlReadability {
 		if msg, cleanErr := converter.HtmlReadability(currentFlags.Message); cleanErr != nil {
-			fmt.Println(i18n.T("html_readability_error"), cleanErr)
+			readabilityNotice = i18n.T("html_readability_error") + " " + cleanErr.Error()
+			if !currentFlags.TUI {
+				fmt.Println(readabilityNotice)
+			}
 		} else {
 			currentFlags.Message = msg
 		}
 	}
 
 	var messageTools string
-	if messageTools, err = handleToolProcessing(currentFlags, registry); err != nil {
+	if messageTools, handled, err = handleToolProcessing(currentFlags, registry); err != nil || handled {
 		return
 	}
 
-	// handleToolProcessing already printed the tool output.
-	if messageTools != "" && !currentFlags.IsChatRequest() {
-		return nil
+	// The TUI starts after the transcription, readability and tool steps, so
+	// that their text is the start input.
+	if handled, err = handleTUI(currentFlags, registry, messageTools, readabilityNotice); err != nil || handled {
+		return
 	}
 
 	if handled, err = handlePromptExport(currentFlags, registry, messageTools); err != nil || handled {
@@ -135,10 +162,12 @@ func processYoutubeVideo(
 		}
 		if flags.YouTubeTranscriptWithTimestamps {
 			if transcript, err = registry.YouTube.GrabTranscriptWithTimestampsWithArgs(videoId, language, flags.YtDlpArgs); err != nil {
+				err = youtube.WithYtDlpDetail(err)
 				return
 			}
 		} else {
 			if transcript, err = registry.YouTube.GrabTranscriptWithArgs(videoId, language, flags.YtDlpArgs); err != nil {
+				err = youtube.WithYtDlpDetail(err)
 				return
 			}
 		}

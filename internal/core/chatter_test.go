@@ -15,6 +15,8 @@ import (
 
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
+	"github.com/danielmiessler/fabric/internal/i18n"
+	"github.com/danielmiessler/fabric/internal/plugins/ai/dryrun"
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 )
 
@@ -511,6 +513,83 @@ func TestChatter_Send_StreamingSuccessfulAggregation(t *testing.T) {
 	}
 }
 
+func BenchmarkChatterSendStream(b *testing.B) {
+	for _, count := range []int{1024, 8192} {
+		b.Run(fmt.Sprintf("%d_chunks", count), func(b *testing.B) {
+			const text = "word"
+			chunks := make([]domain.StreamUpdate, count)
+			for i := range chunks {
+				chunks[i] = domain.StreamUpdate{Type: domain.StreamTypeContent, Content: text}
+			}
+			chatter := &Chatter{Stream: true, vendor: &mockVendor{streamChunks: chunks}, model: "test-model"}
+			request := &domain.ChatRequest{
+				Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hello"},
+			}
+			opts := &domain.ChatOptions{Quiet: true}
+
+			b.ReportAllocs()
+			b.SetBytes(int64(count * len(text)))
+			for b.Loop() {
+				if _, err := chatter.Send(b.Context(), request, opts); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// TestChatter_Send_EmptyReplyIsAnError checks that a reply with no text fails in both modes.
+// Most vendors end a stream with a newline, so the empty reply of a stream is not "".
+func TestChatter_Send_EmptyReplyIsAnError(t *testing.T) {
+	newline := domain.StreamUpdate{Type: domain.StreamTypeContent, Content: "\n"}
+	usage := domain.StreamUpdate{Type: domain.StreamTypeUsage, Usage: &domain.UsageMetadata{InputTokens: 11, TotalTokens: 11}}
+	tests := []struct {
+		name   string
+		stream bool
+		chunks []domain.StreamUpdate
+	}{
+		{name: "no stream", stream: false},
+		{name: "stream without content", stream: true, chunks: []domain.StreamUpdate{usage}},
+		{name: "stream with only the final newline", stream: true, chunks: []domain.StreamUpdate{usage, newline}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := fsdb.NewDb(t.TempDir())
+			if err := db.Sessions.Configure(); err != nil {
+				t.Fatalf("configure: %v", err)
+			}
+			chatter := &Chatter{
+				db:     db,
+				Stream: tt.stream,
+				model:  "test-model",
+				vendor: &mockVendor{
+					streamChunks: tt.chunks,
+					sendFunc: func(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+						return "", nil
+					},
+				},
+			}
+			request := &domain.ChatRequest{
+				SessionName: "empty",
+				Message:     &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "test message"},
+			}
+
+			session, err := chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model", Quiet: true})
+
+			if err == nil || err.Error() != i18n.T("chatter_error_empty_response") {
+				t.Errorf("Expected the empty response error, got: %v", err)
+			}
+			if session != nil {
+				t.Errorf("Expected no session, got %v", session)
+			}
+			if db.Sessions.Exists("empty") {
+				t.Error("Expected the session with an empty reply not to be saved")
+			}
+		})
+	}
+}
+
 func TestChatter_Send_StreamingBufferStreamDoesNotPrint(t *testing.T) {
 	db := fsdb.NewDb(t.TempDir())
 
@@ -535,18 +614,11 @@ func TestChatter_Send_StreamingBufferStreamDoesNotPrint(t *testing.T) {
 		BufferStream: true,
 	}
 
-	oldStdout := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("failed to create pipe: %v", err)
-	}
-	os.Stdout = w
-
-	session, sendErr := chatter.Send(context.Background(), request, opts)
-
-	w.Close()
-	os.Stdout = oldStdout
-	printed, _ := io.ReadAll(r)
+	var session *fsdb.Session
+	var sendErr error
+	printed := captureStdout(t, func() {
+		session, sendErr = chatter.Send(context.Background(), request, opts)
+	})
 
 	if sendErr != nil {
 		t.Fatalf("Expected no error, but got: %v", sendErr)
@@ -703,6 +775,139 @@ func TestChatter_Send_ConcurrentSameSessionKeepsAllMessages(t *testing.T) {
 	}
 }
 
+// TestChatter_Send_DryRunLeavesSessionUnchanged checks that a dry run does not
+// write a named session. The dry run reply is not a model reply. If the session
+// keeps it, the next request sends it to the model.
+func TestChatter_Send_DryRunLeavesSessionUnchanged(t *testing.T) {
+	db := fsdb.NewDb(t.TempDir())
+	if err := db.Sessions.Configure(); err != nil {
+		t.Fatalf("configure: %v", err)
+	}
+	saved := `[{"role":"user","content":"earlier"},{"role":"assistant","content":"reply"}]`
+	if err := db.Sessions.Save("existing", []byte(saved)); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	chatter := &Chatter{db: db, DryRun: true, vendor: dryrun.NewClient(), model: "test-model"}
+
+	printed := captureStdout(t, func() {
+		for _, name := range []string{"existing", "new"} {
+			request := &domain.ChatRequest{
+				SessionName: name,
+				Message:     &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hello"},
+			}
+			if _, err := chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model"}); err != nil {
+				t.Errorf("Send on session %q: %v", name, err)
+			}
+		}
+	})
+
+	if got, err := db.Sessions.Load("existing"); err != nil || string(got) != saved {
+		t.Errorf("existing session = %q (error %v), want it unchanged", got, err)
+	}
+	if db.Sessions.Exists("new") {
+		t.Error("dry run made a file for the new session")
+	}
+	if len(printed) != 0 {
+		t.Errorf("dry run printed %q, want nothing", printed)
+	}
+}
+
+// TestChatter_Send_DryRunAppliesNoFileChanges checks that a dry run of
+// create_coding_feature does not write files. The dry run reply contains the
+// pattern, and the pattern has an example of the file changes format.
+func TestChatter_Send_DryRunAppliesNoFileChanges(t *testing.T) {
+	db := fsdb.NewDb(t.TempDir())
+	patternDir := filepath.Join(db.Patterns.Dir, "create_coding_feature")
+	if err := os.MkdirAll(patternDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	pattern := "Use this format:\n" + domain.FileChangesMarker + "\n" +
+		`[{"operation": "create", "path": "README.md", "content": "example"}]` + "\n"
+	if err := os.WriteFile(filepath.Join(patternDir, "system.md"), []byte(pattern), 0o644); err != nil {
+		t.Fatalf("write pattern: %v", err)
+	}
+
+	project := t.TempDir()
+	t.Chdir(project)
+	if err := os.WriteFile("README.md", []byte("keep"), 0o644); err != nil {
+		t.Fatalf("write README.md: %v", err)
+	}
+
+	chatter := &Chatter{db: db, DryRun: true, vendor: dryrun.NewClient(), model: "test-model"}
+	request := &domain.ChatRequest{
+		PatternName: "create_coding_feature",
+		Message:     &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "add a feature"},
+	}
+	session, err := chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model"})
+	if err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(project, "README.md")); err != nil || string(got) != "keep" {
+		t.Errorf("README.md = %q (error %v), want %q", got, err, "keep")
+	}
+	// The reply is the full dry run text, not only the text before the marker.
+	if got := session.GetLastMessage().Content; !strings.HasSuffix(got, dryrun.DryRunResponse) {
+		t.Errorf("reply %q does not end with the dry run response", got)
+	}
+}
+
+// TestChatter_Send_KeepsFileChangesThatWereNotApplied checks that a reply loses
+// its file changes only when Fabric wrote them to disk.
+func TestChatter_Send_KeepsFileChangesThatWereNotApplied(t *testing.T) {
+	tests := []struct {
+		name    string
+		changes string
+		applied bool
+	}{
+		{"applied", `[{"operation": "create", "path": "main.c", "content": "int main;"}]`, true},
+		{"invalid JSON", `[{"operation": "create", "path": "main.c", "content": "puts("hi");"}]`, false},
+		{"absolute path", `[{"operation": "create", "path": "/src/main.c", "content": "int main;"}]`, false},
+		{"path in .git", `[{"operation": "create", "path": ".git/main.c", "content": "int main;"}]`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := fsdb.NewDb(t.TempDir())
+			patternDir := filepath.Join(db.Patterns.Dir, "create_coding_feature")
+			if err := os.MkdirAll(patternDir, 0o755); err != nil {
+				t.Fatalf("mkdir: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(patternDir, "system.md"), []byte("Add a feature."), 0o644); err != nil {
+				t.Fatalf("write pattern: %v", err)
+			}
+			t.Chdir(t.TempDir())
+
+			summary := "Adds a C program.\n"
+			reply := summary + domain.FileChangesMarker + "\n" + tt.changes
+			chatter := &Chatter{db: db, model: "test-model", vendor: &mockVendor{
+				sendFunc: func(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+					return reply, nil
+				},
+			}}
+			request := &domain.ChatRequest{
+				PatternName: "create_coding_feature",
+				Message:     &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "add a feature"},
+			}
+
+			var session *fsdb.Session
+			var err error
+			captureStdout(t, func() {
+				session, err = chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model"})
+			})
+			if err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			want := reply
+			if tt.applied {
+				want = summary
+			}
+			if got := session.GetLastMessage().Content; got != want {
+				t.Errorf("reply = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // A streamed reply goes to the terminal with no OSC 52 sequence, and the
 // session keeps the full text.
 func TestChatter_Send_StreamingSanitizesTerminalOutput(t *testing.T) {
@@ -717,17 +922,11 @@ func TestChatter_Send_StreamingSanitizesTerminalOutput(t *testing.T) {
 		Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "test message"},
 	}
 
-	oldStdout := os.Stdout
-	t.Cleanup(func() { os.Stdout = oldStdout })
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("failed to create pipe: %v", err)
-	}
-	os.Stdout = w
-	session, sendErr := chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model"})
-	w.Close()
-	os.Stdout = oldStdout
-	printed, _ := io.ReadAll(r)
+	var session *fsdb.Session
+	var sendErr error
+	printed := captureStdout(t, func() {
+		session, sendErr = chatter.Send(context.Background(), request, &domain.ChatOptions{Model: "test-model"})
+	})
 
 	if sendErr != nil {
 		t.Fatalf("Expected no error, but got: %v", sendErr)
@@ -737,5 +936,72 @@ func TestChatter_Send_StreamingSanitizesTerminalOutput(t *testing.T) {
 	}
 	if got := session.GetLastMessage().Content; got != raw {
 		t.Errorf("session content %q, want %q", got, raw)
+	}
+}
+
+// captureStdout runs fn and returns the text that fn writes to stdout.
+func captureStdout(t *testing.T, fn func()) []byte {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	oldStdout := os.Stdout
+	os.Stdout = w
+	defer func() { os.Stdout = oldStdout }()
+	fn()
+	w.Close()
+	printed, _ := io.ReadAll(r)
+	return printed
+}
+
+// panicVendor panics in SendStream and does not close the channel.
+type panicVendor struct{ mockVendor }
+
+func (panicVendor) SendStream(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions, chan domain.StreamUpdate) error {
+	panic("vendor broke")
+}
+
+func TestChatter_Send_VendorPanicBecomesError(t *testing.T) {
+	chatter := &Chatter{db: fsdb.NewDb(t.TempDir()), Stream: true, vendor: &panicVendor{}, model: "test-model"}
+	request := &domain.ChatRequest{Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+	type result struct{ err error }
+	done := make(chan result, 1)
+	go func() {
+		_, err := chatter.Send(context.Background(), request, &domain.ChatOptions{})
+		done <- result{err}
+	}()
+	select {
+	case r := <-done:
+		if r.err == nil || !strings.Contains(r.err.Error(), "vendor broke") {
+			t.Fatalf("err = %v, want the panic as an error", r.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Send did not return after a vendor panic")
+	}
+}
+
+// A quiet run does not print the new-session notice. The TUI uses Quiet.
+func TestChatter_Send_QuietRunDoesNotAnnounceSession(t *testing.T) {
+	for _, quiet := range []bool{false, true} {
+		t.Run(fmt.Sprintf("quiet=%v", quiet), func(t *testing.T) {
+			db := fsdb.NewDb(t.TempDir())
+			if err := db.Sessions.Configure(); err != nil {
+				t.Fatal(err)
+			}
+			chatter := &Chatter{db: db, vendor: &mockVendor{sendFunc: func(context.Context, []*chat.ChatCompletionMessage, *domain.ChatOptions) (string, error) {
+				return "ok", nil
+			}}, model: "test-model"}
+			request := &domain.ChatRequest{SessionName: "new-session", Message: &chat.ChatCompletionMessage{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+
+			out := string(captureStdout(t, func() {
+				if _, err := chatter.Send(context.Background(), request, &domain.ChatOptions{Quiet: quiet}); err != nil {
+					t.Fatal(err)
+				}
+			}))
+			if has := strings.Contains(out, "new-session"); has == quiet {
+				t.Errorf("notice printed = %v with quiet = %v, output %q", has, quiet, out)
+			}
+		})
 	}
 }

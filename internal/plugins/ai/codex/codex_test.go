@@ -166,6 +166,25 @@ func TestBuildCodexResponseParamsMovesSystemPromptToInstructions(t *testing.T) {
 	}
 }
 
+func TestBuildCodexResponseParamsUsesCodexWebSearchToolType(t *testing.T) {
+	client := NewClient()
+
+	req := client.buildCodexResponseParams([]*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "What changed in the latest release?"},
+	}, &domain.ChatOptions{
+		Model:  "gpt-5.4",
+		Search: true,
+	})
+
+	encoded, err := json.Marshal(req.Tools)
+	if err != nil {
+		t.Fatalf("json.Marshal(tools) error = %v", err)
+	}
+	if got, want := string(encoded), `[{"type":"web_search"}]`; got != want {
+		t.Fatalf("tools = %s, want %s", got, want)
+	}
+}
+
 func TestListModelsFiltersSupportedVisibleModels(t *testing.T) {
 	modelsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got == "" {
@@ -628,6 +647,7 @@ func TestSendStreamClosesChannelAndMapsHTTPError(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
+		w.Header().Set("Retry-After-Ms", "1") // The SDK still retries, but with a short wait.
 		http.Error(w, `{"error":{"message":"usage limit reached"}}`, http.StatusTooManyRequests)
 	}))
 	defer apiServer.Close()
@@ -909,6 +929,9 @@ func TestRunOAuthFlowIgnoresCallbackWithWrongState(t *testing.T) {
 	}
 }
 
+// failedResponseFrame is the SSE frame of a response that fails on the server.
+const failedResponseFrame = `data: {"type":"response.failed","response":{"error":{"code":"server_error","message":"The model failed to generate a response."}}}`
+
 func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -916,7 +939,7 @@ func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
 			"type":  string(constant.ResponseOutputTextDelta("").Default()),
 			"delta": "partial",
 		}))
-		writeSSE(w, "data: "+`{"type":"response.failed","sequence_number":2,"response":{"id":"resp_1","object":"response","created_at":0,"status":"failed","model":"gpt-5.4","output":[],"error":{"code":"server_error","message":"The model failed to generate a response."},"parallel_tool_calls":false,"tool_choice":"auto","tools":[]}}`)
+		writeSSE(w, failedResponseFrame)
 		writeSSE(w, "data: [DONE]")
 	}))
 	defer apiServer.Close()
@@ -932,6 +955,40 @@ func TestSendStreamReturnsTheErrorOfAFailedResponse(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "The model failed to generate a response.") {
 		t.Fatalf("SendStream() error = %q, want the message of the failed response", err.Error())
+	}
+}
+
+func TestSendReturnsTheErrorOfAFailedResponse(t *testing.T) {
+	const delta = `data: {"type":"response.output_text.delta","delta":"partial"}`
+
+	for name, frames := range map[string][]string{
+		"after some text": {delta, failedResponseFrame, "data: [DONE]"},
+		"before any text": {failedResponseFrame, "data: [DONE]"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for _, frame := range frames {
+					writeSSE(w, frame)
+				}
+			}))
+			defer apiServer.Close()
+
+			client := newConfiguredTestClient(t, apiServer.URL, "acct_failed", testJWT("acct_failed", time.Now().Add(time.Hour)))
+
+			text, err := client.Send(context.Background(), []*chat.ChatCompletionMessage{
+				{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+			}, &domain.ChatOptions{Model: "gpt-5.4"})
+			if err == nil {
+				t.Fatalf("Send() = %q with no error, want the error of the failed response", text)
+			}
+			if want := "The model failed to generate a response. (server_error)"; err.Error() != want {
+				t.Fatalf("Send() error = %q, want %q", err.Error(), want)
+			}
+			if text != "" {
+				t.Fatalf("Send() text = %q, want no text with the error", text)
+			}
+		})
 	}
 }
 
@@ -1018,5 +1075,100 @@ func TestSetupRejectsPlaintextRemoteAuthOrigin(t *testing.T) {
 	// The check runs before the OAuth flow opens a browser.
 	if err := client.Setup(); err == nil || !strings.Contains(err.Error(), "http://auth.example.com") {
 		t.Fatalf("Setup() error = %v, want a refusal of http://auth.example.com", err)
+	}
+}
+
+// errorEventFrame is the flat SSE error event defined by the Responses API.
+const errorEventFrame = "event: error\ndata: {\"type\":\"error\",\"code\":\"server_error\",\"message\":\"Stream aborted.\",\"param\":null,\"sequence_number\":2}"
+
+func TestSendStreamReturnsErrorEvent(t *testing.T) {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
+			"type":  string(constant.ResponseOutputTextDelta("").Default()),
+			"delta": "partial",
+		}))
+		writeSSE(w, errorEventFrame)
+		writeSSE(w, "data: "+marshalJSON(t, map[string]any{
+			"type":  string(constant.ResponseOutputTextDelta("").Default()),
+			"delta": "LATE",
+		}))
+	}))
+	defer apiServer.Close()
+
+	client := newConfiguredTestClient(t, apiServer.URL, "acct_err", testJWT("acct_err", time.Now().Add(time.Hour)))
+
+	updates := make(chan domain.StreamUpdate, 8)
+	err := client.SendStream(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+	}, &domain.ChatOptions{Model: "gpt-5.4"}, updates)
+	if want := "Stream aborted. (server_error)"; err == nil || err.Error() != want {
+		t.Fatalf("SendStream() error = %v, want %q", err, want)
+	}
+	var content string
+	for u := range updates {
+		if u.Type == domain.StreamTypeContent {
+			content += u.Content
+		}
+	}
+	if content != "partial" {
+		t.Fatalf("SendStream() content = %q, want %q", content, "partial")
+	}
+}
+
+func TestSendReturnsErrorEvent(t *testing.T) {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, `data: {"type":"response.output_text.delta","delta":"partial"}`)
+		writeSSE(w, errorEventFrame)
+		writeSSE(w, `data: {"type":"response.output_text.delta","delta":"LATE"}`)
+	}))
+	defer apiServer.Close()
+
+	client := newConfiguredTestClient(t, apiServer.URL, "acct_err", testJWT("acct_err", time.Now().Add(time.Hour)))
+
+	text, err := client.Send(context.Background(), []*chat.ChatCompletionMessage{
+		{Role: chat.ChatMessageRoleUser, Content: "Hello"},
+	}, &domain.ChatOptions{Model: "gpt-5.4"})
+	if want := "Stream aborted. (server_error)"; err == nil || err.Error() != want {
+		t.Fatalf("Send() error = %v, want %q", err, want)
+	}
+	if text != "" {
+		t.Fatalf("Send() text = %q, want empty", text)
+	}
+}
+
+// A cancel during the refresh must not drop the rotated refresh token.
+func TestEnsureAccessTokenRefreshSurvivesCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	authServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/oauth/token" {
+			http.NotFound(w, r)
+			return
+		}
+		// The run is canceled while the server handles the refresh.
+		cancel()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(refreshResponse{
+			IDToken:      testJWT("acct_cancel", time.Now().Add(2*time.Hour)),
+			AccessToken:  testJWT("acct_cancel", time.Now().Add(2*time.Hour)),
+			RefreshToken: "refresh-after-cancel",
+		})
+	}))
+	defer authServer.Close()
+
+	client := NewClient()
+	client.ApiBaseURL.Value = "https://example.invalid"
+	client.AuthBaseURL.Value = authServer.URL
+	client.RefreshToken.Value = "refresh-old"
+	client.AccessToken.Value = testJWT("acct_cancel", time.Now().Add(-time.Hour))
+	client.AccountID.Value = "acct_cancel"
+
+	if _, _, err := client.ensureAccessToken(ctx, false); err != nil {
+		t.Fatalf("ensureAccessToken() error = %v", err)
+	}
+	if client.RefreshToken.Value != "refresh-after-cancel" {
+		t.Fatalf("refresh token = %q, want refresh-after-cancel", client.RefreshToken.Value)
 	}
 }

@@ -80,6 +80,11 @@ func NewClient() *Client {
 	client.Client = openaivendor.NewClientCompatibleNoSetupQuestions(vendorName, client.configure)
 	client.ImplementsResponses = true
 
+	// The Codex backend validates the same Responses API web search tool the
+	// official Codex CLI sends: {"type":"web_search"}. The OpenAI default,
+	// "web_search_preview", is rejected with HTTP 400 when Search is enabled.
+	client.Client.SetWebSearchToolName("web_search")
+
 	client.AccessToken = client.AddSetting("Access Token", false)
 	client.RefreshToken = client.AddSetting("Refresh Token", true)
 	client.AccountID = client.AddSetting("Account ID", true)
@@ -283,6 +288,10 @@ func (c *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, o
 		case "response.completed":
 			resp := event.AsResponseCompleted().Response
 			completedResp = &resp
+		case string(constant.Error("").Default()):
+			return "", failedResponseError(responses.ResponseError{Code: responses.ResponseErrorCode(event.Code), Message: event.Message})
+		case string(constant.ResponseFailed("").Default()):
+			return "", failedResponseError(event.AsResponseFailed().Response.Error)
 		}
 	}
 
@@ -342,12 +351,10 @@ func (c *Client) SendStream(
 					return err
 				}
 			}
+		case string(constant.Error("").Default()):
+			return failedResponseError(responses.ResponseError{Code: responses.ResponseErrorCode(event.Code), Message: event.Message})
 		case string(constant.ResponseFailed("").Default()):
-			e := event.AsResponseFailed().Response.Error
-			if e.Code != "" {
-				return fmt.Errorf("%s (%s)", e.Message, e.Code)
-			}
-			return errors.New(e.Message)
+			return failedResponseError(event.AsResponseFailed().Response.Error)
 		}
 	}
 
@@ -361,6 +368,14 @@ func (c *Client) SendStream(
 	}
 
 	return c.mapRequestError(stream.Err())
+}
+
+// failedResponseError is the error that a response.failed event carries.
+func failedResponseError(e responses.ResponseError) error {
+	if e.Code != "" {
+		return fmt.Errorf("%s (%s)", e.Message, e.Code)
+	}
+	return errors.New(e.Message)
 }
 
 func sendStreamUpdate(ctx context.Context, channel chan domain.StreamUpdate, update domain.StreamUpdate) error {

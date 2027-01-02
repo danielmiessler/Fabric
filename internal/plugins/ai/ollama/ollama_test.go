@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -126,14 +127,14 @@ func TestLoadImageBytes_RefusesLargeImage(t *testing.T) {
 	require.NoError(t, err)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write(make([]byte, maxImageSize+1))
+		_, _ = w.Write(make([]byte, util.MaxAttachmentSize+1))
 	}))
 	t.Cleanup(server.Close)
 	allowTestServer(t, server)
 
 	img, err := (&Client{}).loadImageBytes(context.Background(), server.URL+"/image.png")
 	assert.Nil(t, img)
-	assert.EqualError(t, err, fmt.Sprintf(i18n.T("ollama_image_too_large"), server.URL+"/image.png", maxImageSize))
+	assert.EqualError(t, err, fmt.Sprintf(i18n.T("ollama_image_too_large"), server.URL+"/image.png", util.MaxAttachmentSize))
 }
 
 func TestLoadImageBytes_DataURLSuccess(t *testing.T) {
@@ -192,6 +193,44 @@ func TestSendStreamHonorsContextCancellation(t *testing.T) {
 	}
 
 	require.ErrorIs(t, <-errCh, context.Canceled)
+}
+
+func TestSendStreamRequiresDone(t *testing.T) {
+	for _, done := range []bool{false, true} {
+		t.Run(fmt.Sprintf("done=%t", done), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				enc := json.NewEncoder(w)
+				_ = enc.Encode(ollamaChatResponse{Message: ollamaMessage{Content: "hello"}})
+				if done {
+					_ = enc.Encode(ollamaChatResponse{Done: true, PromptEvalCount: 3, EvalCount: 1})
+				}
+			}))
+			t.Cleanup(server.Close)
+			baseURL, err := url.Parse(server.URL)
+			require.NoError(t, err)
+			client := &Client{apiUrl: baseURL, httpClient: server.Client()}
+			updates := make(chan domain.StreamUpdate, 3)
+			msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+			err = client.SendStream(context.Background(), msgs, &domain.ChatOptions{Model: "test"}, updates)
+
+			var content string
+			var usage *domain.UsageMetadata
+			for update := range updates {
+				content += update.Content
+				if update.Usage != nil {
+					usage = update.Usage
+				}
+			}
+			require.Equal(t, "hello", content)
+			if done {
+				require.NoError(t, err)
+				require.Equal(t, &domain.UsageMetadata{InputTokens: 3, OutputTokens: 1, TotalTokens: 4}, usage)
+			} else {
+				require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+				require.Nil(t, usage)
+			}
+		})
+	}
 }
 
 func TestSendStreamClosesChannelOnChatError(t *testing.T) {
@@ -260,4 +299,28 @@ func TestOllamaWireFormat(t *testing.T) {
 	require.ErrorAs(t, err, &statusErr)
 	assert.Equal(t, http.StatusNotFound, statusErr.StatusCode)
 	assert.Equal(t, "model not found", statusErr.Message)
+}
+
+func TestCreateChatRequestMapsMaxTokensAndSeed(t *testing.T) {
+	client := &Client{}
+	msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+
+	req, err := client.createChatRequest(context.Background(), msgs, &domain.ChatOptions{Model: "m", MaxTokens: 128, Seed: 42})
+	require.NoError(t, err)
+	assert.Equal(t, 128, req.Options["num_predict"])
+	assert.Equal(t, 42, req.Options["seed"])
+
+}
+
+// 0 means vendor default. A negative limit has no meaning for Fabric, so it is not sent.
+func TestCreateChatRequestOmitsUnsetMaxTokensAndSeed(t *testing.T) {
+	client := &Client{}
+	msgs := []*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "hi"}}
+
+	for _, maxTokens := range []int{0, -1} {
+		req, err := client.createChatRequest(context.Background(), msgs, &domain.ChatOptions{Model: "m", MaxTokens: maxTokens})
+		require.NoError(t, err)
+		assert.NotContains(t, req.Options, "num_predict", "MaxTokens=%d", maxTokens)
+		assert.NotContains(t, req.Options, "seed")
+	}
 }

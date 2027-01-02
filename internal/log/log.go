@@ -19,7 +19,7 @@ const (
 	Detailed
 	// Trace is the most verbose level.
 	Trace
-	// Wire logs full request/response exchanges with model backends.
+	// Wire logs request and response metadata.
 	Wire
 )
 

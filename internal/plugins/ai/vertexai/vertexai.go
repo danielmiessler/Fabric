@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/vertex"
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"github.com/anthropics/anthropic-sdk-go/v2/vertex"
 	"github.com/danielmiessler/fabric/internal/chat"
 	"github.com/danielmiessler/fabric/internal/domain"
 	"github.com/danielmiessler/fabric/internal/i18n"
@@ -24,7 +25,23 @@ const (
 	cloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform"
 	defaultRegion      = "global"
 	defaultMaxTokens   = 4096
+
+	// legacyVertexAPIVersion is the Vertex AI name of the API version that
+	// accepts temperature and top_p (anthropic.LegacyAPIVersion). SDK v1 sent it.
+	legacyVertexAPIVersion = "vertex-2023-10-16"
 )
+
+// samplingOptions returns the anthropic plugin's sampling options for Vertex AI.
+// Vertex AI reads the API version from the anthropic_version body field. The SDK
+// copies the header into that field only when the body has no such field, so
+// this body value wins.
+func samplingOptions(opts *domain.ChatOptions) []option.RequestOption {
+	reqOpts := anthropicplugin.SamplingOptions(opts)
+	if reqOpts == nil {
+		return nil
+	}
+	return append(reqOpts, option.WithJSONSet("anthropic_version", legacyVertexAPIVersion))
+}
 
 // NewClient creates a new Vertex AI client for accessing Claude models via Google Cloud
 func NewClient() (ret *Client) {
@@ -125,14 +142,36 @@ func getMaxTokens(opts *domain.ChatOptions) int64 {
 	return int64(defaultMaxTokens)
 }
 
+// claudeMessages changes chat messages into Claude messages. It returns an error
+// if no messages remain or if an attachment is a remote URL. Claude on Vertex AI
+// accepts only base64 attachments.
+func claudeMessages(msgs []*chat.ChatCompletionMessage) ([]anthropic.MessageParam, error) {
+	messages := anthropicplugin.ToMessages(msgs)
+	if len(messages) == 0 {
+		return nil, errors.New(i18n.T("vertexai_no_valid_messages"))
+	}
+	for _, message := range messages {
+		if message.OfUser == nil {
+			continue
+		}
+		for _, block := range message.OfUser.Content {
+			if (block.OfImage != nil && block.OfImage.Source.OfURL != nil) ||
+				(block.OfDocument != nil && block.OfDocument.Source.OfURL != nil) {
+				return nil, errors.New(i18n.T("vertexai_claude_remote_attachment"))
+			}
+		}
+	}
+	return messages, nil
+}
+
 func (c *Client) sendClaude(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (string, error) {
 	if c.client == nil {
 		return "", errors.New(i18n.T("vertexai_client_not_initialized"))
 	}
 
-	anthropicMessages := c.toMessages(msgs)
-	if len(anthropicMessages) == 0 {
-		return "", errors.New(i18n.T("vertexai_no_valid_messages"))
+	anthropicMessages, err := claudeMessages(msgs)
+	if err != nil {
+		return "", err
 	}
 
 	params := anthropic.MessageNewParams{
@@ -141,9 +180,7 @@ func (c *Client) sendClaude(ctx context.Context, msgs []*chat.ChatCompletionMess
 		Messages:  anthropicMessages,
 	}
 
-	anthropicplugin.SetSamplingParams(&params, opts)
-
-	response, err := c.client.Messages.New(ctx, params)
+	response, err := c.client.Messages.New(ctx, params, samplingOptions(opts)...)
 	if err != nil {
 		return "", err
 	}
@@ -177,9 +214,9 @@ func (c *Client) sendStreamClaude(ctx context.Context, msgs []*chat.ChatCompleti
 
 	defer close(channel)
 
-	anthropicMessages := c.toMessages(msgs)
-	if len(anthropicMessages) == 0 {
-		return errors.New(i18n.T("vertexai_no_valid_messages"))
+	anthropicMessages, err := claudeMessages(msgs)
+	if err != nil {
+		return err
 	}
 
 	params := anthropic.MessageNewParams{
@@ -188,9 +225,7 @@ func (c *Client) sendStreamClaude(ctx context.Context, msgs []*chat.ChatCompleti
 		Messages:  anthropicMessages,
 	}
 
-	anthropicplugin.SetSamplingParams(&params, opts)
-
-	stream := c.client.Messages.NewStreaming(ctx, params)
+	stream := c.client.Messages.NewStreaming(ctx, params, samplingOptions(opts)...)
 
 	for stream.Next() {
 		event := stream.Current()
@@ -246,7 +281,10 @@ func (c *Client) sendGemini(ctx context.Context, msgs []*chat.ChatCompletionMess
 		return "", fmt.Errorf(i18n.T("vertexai_failed_gemini_client"), err)
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
 	if len(contents) == 0 {
 		return "", errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -313,7 +351,10 @@ func (c *Client) sendStreamGemini(ctx context.Context, msgs []*chat.ChatCompleti
 		return fmt.Errorf(i18n.T("vertexai_failed_gemini_client"), err)
 	}
 
-	contents := geminicommon.ConvertMessages(msgs)
+	contents, err := geminicommon.ConvertMessages(ctx, msgs)
+	if err != nil {
+		return err
+	}
 	if len(contents) == 0 {
 		return errors.New(i18n.T("vertexai_no_valid_messages"))
 	}
@@ -356,60 +397,4 @@ func (c *Client) sendStreamGemini(ctx context.Context, msgs []*chat.ChatCompleti
 	}
 
 	return nil
-}
-
-func (c *Client) toMessages(msgs []*chat.ChatCompletionMessage) []anthropic.MessageParam {
-	// System content goes into the first user message. The code adds filler
-	// messages to keep user and assistant roles alternating.
-
-	var anthropicMessages []anthropic.MessageParam
-	var systemContent string
-
-	isFirstUserMessage := true
-	lastRoleWasUser := false
-
-	for _, msg := range msgs {
-		if strings.TrimSpace(msg.Content) == "" {
-			continue
-		}
-
-		switch msg.Role {
-		case chat.ChatMessageRoleSystem:
-			if systemContent != "" {
-				systemContent += "\\n" + msg.Content
-			} else {
-				systemContent = msg.Content
-			}
-		case chat.ChatMessageRoleUser:
-			userContent := msg.Content
-			if isFirstUserMessage && systemContent != "" {
-				userContent = systemContent + "\\n\\n" + userContent
-				isFirstUserMessage = false
-			}
-			if lastRoleWasUser {
-				anthropicMessages = append(anthropicMessages, anthropic.NewAssistantMessage(anthropic.NewTextBlock("Okay.")))
-			}
-			anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(userContent)))
-			lastRoleWasUser = true
-		case chat.ChatMessageRoleAssistant:
-			if isFirstUserMessage && systemContent != "" {
-				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(systemContent)))
-				lastRoleWasUser = true
-				isFirstUserMessage = false
-			} else if !lastRoleWasUser && len(anthropicMessages) > 0 {
-				anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock("Hi")))
-				lastRoleWasUser = true
-			}
-			anthropicMessages = append(anthropicMessages, anthropic.NewAssistantMessage(anthropic.NewTextBlock(msg.Content)))
-			lastRoleWasUser = false
-		default:
-			continue
-		}
-	}
-
-	if len(anthropicMessages) == 0 && systemContent != "" {
-		anthropicMessages = append(anthropicMessages, anthropic.NewUserMessage(anthropic.NewTextBlock(systemContent)))
-	}
-
-	return anthropicMessages
 }

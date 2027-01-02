@@ -21,25 +21,9 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 	if messageTools != "" {
 		currentFlags.AppendMessage(messageTools)
 	}
-	applyPatternModel(currentFlags)
 
-	var chatter *core.Chatter
-	if chatter, err = registry.GetChatter(currentFlags.Model, currentFlags.ModelContextLength,
-		currentFlags.Vendor, currentFlags.Stream, currentFlags.DryRun); err != nil {
-		return
-	}
-
-	var session *fsdb.Session
-	var chatReq *domain.ChatRequest
-	if chatReq, err = currentFlags.BuildChatRequest(strings.Join(os.Args[1:], " ")); err != nil {
-		return
-	}
-
-	if chatReq.Language == "" {
-		chatReq.Language = registry.Language.DefaultLanguage.Value
-	}
-	var chatOptions *domain.ChatOptions
-	if chatOptions, err = currentFlags.BuildChatOptions(); err != nil {
+	chatter, chatReq, chatOptions, err := prepareChat(context.Background(), currentFlags, registry, strings.Join(os.Args[1:], " "))
+	if err != nil {
 		return
 	}
 
@@ -74,28 +58,24 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 		chatOptions.AudioFormat = "wav"
 	}
 
+	var session *fsdb.Session
 	if session, err = chatter.Send(context.Background(), chatReq, chatOptions); err != nil {
 		return
 	}
 
 	result := session.GetLastMessage().Content
 
-	// Keep only the requested fenced code block. The session keeps the full response.
-	if (currentFlags.Extract || currentFlags.ExtractLast) && !(isTTSModel && isAudioOutput) {
-		if code, found := domain.ExtractFencedCodeBlock(result, currentFlags.ExtractLast); found {
-			result = code
-		}
+	if !(isTTSModel && isAudioOutput) {
+		result = currentFlags.selectOutput(result)
 	}
 
-	// Print the result unless streaming already printed it.
-	if !currentFlags.Stream || currentFlags.SuppressThink || chatOptions.BufferStream {
-		// Do not print raw audio data.
-		if isTTSModel && isAudioOutput && strings.HasPrefix(result, "FABRIC_AUDIO_DATA:") {
-			fmt.Printf(i18n.T("tts_audio_generated_successfully"), currentFlags.Output)
-		} else {
-			// Remove terminal control sequences from the displayed copy only.
-			fmt.Println(domain.SanitizeTerminalOutput(result))
-		}
+	// Print the result unless streaming already printed it. Report audio only after saving it.
+	shouldPrint := !currentFlags.Stream || currentFlags.SuppressThink || chatOptions.BufferStream
+	audioData, hasAudioPrefix := strings.CutPrefix(result, "FABRIC_AUDIO_DATA:")
+	isAudioReply := isTTSModel && isAudioOutput && hasAudioPrefix
+	if shouldPrint && !isAudioReply {
+		// Remove terminal control sequences from the displayed copy only.
+		fmt.Println(domain.SanitizeTerminalOutput(result))
 	}
 
 	if currentFlags.Copy {
@@ -108,28 +88,47 @@ func handleChatProcessing(currentFlags *Flags, registry *core.PluginRegistry, me
 		if currentFlags.OutputSession {
 			sessionAsString := session.String()
 			err = CreateOutputFile(sessionAsString, currentFlags.Output)
-		} else {
-			if isTTSModel && isAudioOutput {
-				if strings.HasPrefix(result, "FABRIC_AUDIO_DATA:") {
-					audioData := result[len("FABRIC_AUDIO_DATA:"):]
-					err = CreateAudioOutputFile([]byte(audioData), currentFlags.Output)
-				} else {
-					// A TTS response without the prefix is an error message. Write it as text.
-					err = CreateOutputFile(result, currentFlags.Output)
-				}
-			} else {
-				err = CreateOutputFile(result, currentFlags.Output)
+		} else if isAudioReply {
+			err = CreateAudioOutputFile([]byte(audioData), currentFlags.Output)
+			if err == nil && shouldPrint {
+				fmt.Printf(i18n.T("tts_audio_generated_successfully"), currentFlags.Output)
 			}
+		} else {
+			// A TTS response without the prefix is an error message. Write it as text.
+			err = CreateOutputFile(result, currentFlags.Output)
 		}
 	}
 
 	if chatOptions.Notification {
-		if err = sendNotification(chatOptions, chatReq.PatternName, result); err != nil {
+		if notifyErr := sendNotification(chatOptions, chatReq.PatternName, result); notifyErr != nil {
 			// A notification failure does not fail the command.
-			debuglog.Log("Failed to send notification: %v\n", err)
+			debuglog.Log("Failed to send notification: %v\n", notifyErr)
 		}
 	}
 
+	return
+}
+
+// prepareChat applies FABRIC_MODEL_<PATTERN> to flags and builds the
+// chatter, the chat request and the chat options. The CLI and the TUI use it.
+// meta is the text that the request records as the command line. ctx ends the
+// requests for URL attachments.
+func prepareChat(ctx context.Context, flags *Flags, registry *core.PluginRegistry, meta string) (chatter *core.Chatter, chatReq *domain.ChatRequest, chatOptions *domain.ChatOptions, err error) {
+	applyPatternModel(flags)
+
+	if chatter, err = registry.GetChatter(flags.Model, flags.ModelContextLength,
+		flags.Vendor, flags.Stream, flags.DryRun); err != nil {
+		return
+	}
+
+	if chatReq, err = flags.BuildChatRequestContext(ctx, meta); err != nil {
+		return
+	}
+	if chatReq.Language == "" {
+		chatReq.Language = registry.Language.DefaultLanguage.Value
+	}
+
+	chatOptions, err = flags.BuildChatOptions()
 	return
 }
 

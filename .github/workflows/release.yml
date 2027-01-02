@@ -15,12 +15,13 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ./go.mod
 
@@ -37,20 +38,44 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Go
-        uses: actions/setup-go@v6
+        id: setup-go
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: ./go.mod
+      # The release build keeps its own Go build cache, separate from the test
+      # job. Each release saves a new entry. The next release restores the newest
+      # entry with the same Go version, .goreleaser.yaml and go.sum. If there is
+      # none, it restores the newest entry with the same Go version and
+      # .goreleaser.yaml. Go checks each cached result by content, so an entry from
+      # an older commit or an older go.sum is safe.
+      - name: Restore release build cache
+        id: release-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ runner.temp }}/release-go-build
+          key: release-go-build-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('.goreleaser.yaml') }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            release-go-build-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('.goreleaser.yaml') }}-${{ hashFiles('go.sum') }}-
+            release-go-build-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('.goreleaser.yaml') }}-
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@v7.3.0
         with:
           distribution: goreleaser
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOCACHE: ${{ runner.temp }}/release-go-build
+      # Each run has a unique key, so the save never hits an existing entry.
+      - name: Save release build cache
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ runner.temp }}/release-go-build
+          key: ${{ steps.release-cache.outputs.cache-primary-key }}
       - name: Update Release Description
         run: go run ./cmd/generate_changelog --release ${{ github.event.client_payload.tag || github.ref_name }}
         env:

@@ -363,34 +363,88 @@ Fabric 支持广泛的 AI 供应商：
 **OpenAI 兼容供应商：**
 
 - Abacus
+- AIGROW
 - AIML
+- Ainestra Cloud
+- airub
 - AIStupidLevel
+- Anubis Router
 - API Route
 - Apple Foundation Models（本地，macOS 27 或更高版本：运行一次 `sudo fm license`，然后运行 `fm serve --port 1976`；无需 API 密钥；在 `fabric -S` 中选择一次即可启用）
+- Atlara
+- AtlasCloud
+- BeatAPI
+- BF16
+- Brocoding
+- BullModel
 - Cerebras
+- cheapaimodel
 - Cheaper Inference
+- CommentLLM
+- DarkAPI
 - DeepSeek
 - DigitalOcean
+- Dory2-Metal
+- DropRouter
 - Eden AI
+- Flatkey
+- Fluence
+- GenMagic
+- GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
+- HaryAI
+- Hopscotch
 - Hostinger Router
+- Impact Relay
+- Infer
+- Inference.net
+- Kitool
+- Kunavo
 - Langdock
+- Lebrel
 - LiteLLM
+- llm.buzz
+- LLMTR
+- LowRefusal
+- Lunomi
 - MiniMax
 - Mistral
+- Morse
+- Nodecode
+- NotHoly
 - Novita AI
+- OakLM
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter
 - Pzero
+- Rapid-MLX
 - Requesty
+- RuAPI
+- Scenepond
+- Scrokroad
+- Sidehop
 - SiliconCloud
+- Straitly
+- Synap
 - Synthorai
+- TeamoRouter
 - Together
+- TopxAI
+- MartLLM
+- UncensoredLabs
 - Venice AI
+- Voight
+- Vuto
+- Wafer
+- Wiro
+- WorldRouter
+- 星渡 Xindu（Responses API，请选择当前密钥分组可用的模型）
 - Y-API
 - Z AI
 
@@ -536,6 +590,7 @@ Application Options:
   -y, --youtube=                    YouTube video or play list "URL" to grab transcript, comments from it and
                                     send to chat or print it put to the console and store it in the output file
       --playlist                    Prefer playlist over video if both ids are present in the URL
+      --playlist-skip-errors        Skip failed videos in a YouTube playlist and report them on stderr
       --transcript                  Grab transcript from YouTube video and send to chat (it is used per
                                     default).
       --transcript-with-timestamps  Grab transcript from YouTube video with timestamps and send to chat
@@ -657,7 +712,7 @@ fabric --serve
 Fabric 可以通过暴露 Ollama 兼容的 API 端点，作为 Ollama 的直接替代品：
 
 ```bash
-fabric --serve --serveOllama
+fabric --serveOllama
 ```
 
 这将启用以下 Ollama 兼容端点：

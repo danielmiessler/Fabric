@@ -38,8 +38,8 @@ Fabric also reads JSON files, because JSON is also YAML:
 | Field       | Necessary | What it does                                                                                       |
 | ----------- | --------- | -------------------------------------------------------------------------------------------------- |
 | `pattern`   | Yes       | The pattern name, or a path to a pattern file (a path starts with `/`, `~`, `.`, or `\`).          |
-| `model`     | No        | The model for this step. If you do not set it, the step uses `-m` or your default model.           |
-| `vendor`    | No        | The vendor for this step. If you do not set it, the step uses `-V` or your default vendor.         |
+| `model`     | No        | The model for this step. The default is `-m`, `FABRIC_MODEL_<PATTERN>`, or your default model.     |
+| `vendor`    | No        | The vendor for this step. The default is `FABRIC_MODEL_<PATTERN>`, `-V`, or your default vendor.   |
 | `variables` | No        | Pattern variables for this step. They replace `-v` values that have the same name.                 |
 | `input`     | No        | Your own input text for this step. It replaces the output of the previous step for this step only. |
 
@@ -58,15 +58,19 @@ Fabric writes progress lines to stderr, for example `[step 1/2 summarize_meeting
 
 ### Flags that apply to all steps
 
-These flags have the same effect as in a run with one pattern:
+These settings have the same effect as in a run with one pattern:
 
 - `-m` and `-V` set the model and vendor for each step that does not set its own.
+- `FABRIC_MODEL_<PATTERN>` sets the model for the steps with that pattern. The value is `model` or `vendor|model`. A vendor in the value replaces `-V` for those steps. Fabric ignores the variable when you use `-m`, or when the step sets its own `model` or `vendor`.
 - `-v` sets pattern variables. A step `variables` value with the same name replaces the `-v` value.
 - `-C` (context), `--strategy`, and `-g` (language) apply to each step.
 - `-c` copies the last output to the clipboard. `-o` writes it to a file.
+- `--extract` and `--extract-last` keep only the first or last fenced code block of the last output. If the output has no code block, Fabric keeps all of it.
 - `--dry-run` shows the prompts, but does not send them to a model.
 
 `--stream` applies to the last step only. Fabric does not show the output of the other steps. It gives that output only to the next step.
+
+`-a` (attachment) applies to the first step only.
 
 `--input-has-vars` replaces the variables in your input and in each `input` value in the workflow file. Fabric does not replace variables in the output of a step. It gives that output to the next step as literal text.
 

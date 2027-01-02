@@ -3,6 +3,7 @@ package fsdb
 import (
 	"crypto/rand"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,9 +104,26 @@ func (o *Db) IsEnvFileExists() (ret bool) {
 	return
 }
 
+// SaveEnv writes the settings in content to the .env file. It keeps the other
+// entries of the file, for example FABRIC_API_KEY. It removes an entry if its
+// variable is empty in the environment, because a reset in the setup empties it.
+// Comments and key order are not preserved.
 func (o *Db) SaveEnv(content string) error {
 	return o.WithEnvLock(func() error {
-		if err := writeFileAtomic(o.EnvFilePath, []byte(content), 0600); err != nil {
+		settings, err := godotenv.Unmarshal(content)
+		if err != nil {
+			return fmt.Errorf(i18n.T("db_error_updating_env_file"), err)
+		}
+		env, err := o.ReadEnvFile()
+		if err != nil {
+			return err
+		}
+		maps.DeleteFunc(env, func(name, _ string) bool {
+			value, found := os.LookupEnv(name)
+			return found && value == ""
+		})
+		maps.Copy(env, settings)
+		if err := writeEnvFileAtomic(o.EnvFilePath, env); err != nil {
 			return fmt.Errorf(i18n.T("db_error_updating_env_file"), err)
 		}
 		return nil

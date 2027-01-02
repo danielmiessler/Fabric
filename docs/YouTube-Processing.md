@@ -4,21 +4,32 @@ Fabric provides powerful YouTube video processing capabilities that allow you to
 
 ## Prerequisites
 
-- **yt-dlp**: Required for transcript extraction. Install on MacOS with:
+For transcripts, use [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) without an API key or enable a supported YouTube transcript service with `fabric --setup`.
+On macOS, run `brew install yt-dlp` to install yt-dlp.
 
-  ```bash
-  brew install yt-dlp
-  ```
+### Optional hosted transcript providers
 
-  Or use the package manager of your choice for your operating system.
+You can also set a provider's API key with the environment variable below. Remove the key to disable the provider.
+Fabric tries providers in table order, skips providers without keys, and stops at the first transcript.
+If none returns a transcript, Fabric runs yt-dlp.
 
-  See the [yt-dlp wiki page](https://github.com/yt-dlp/yt-dlp/wiki/Installation) for your specific installation instructions.
+| Provider | Environment variable | Credit cost |
+| --- | --- | --- |
+| [Tapline](https://tapline.sh) | `TAPLINE_API_KEY` | [Varies by endpoint](https://api.tapline.sh/openapi.json). Balance checks are free. |
+| [TranscriptFetch](https://transcriptfetch.com) | `TRANSCRIPTFETCH_API_KEY` | [One per transcript](https://transcriptfetch.com/api/v2/openapi.json). Failed requests are free. |
+| [Suprsonic](https://suprsonic.ai) | `SUPRSONIC_API_KEY` | [One per successful call](https://suprsonic.ai/apis/video-info). No captions: free. A language fallback can cost two credits in total. |
 
-- **YouTube API Key** (optional): Only needed for comments and metadata extraction. Configure with:
+Hosted providers do not use `--yt-dlp-args`. If the requested language (`-g`) is unavailable, Fabric can return captions in another language.
+TranscriptFetch and Suprsonic use existing captions only. Fabric does not request paid audio transcription from them.
 
-  ```bash
-  fabric --setup
-  ```
+**Server access:** Set `--api-key` with `fabric --serve`. Otherwise, any REST client can spend your credits.
+
+### Comments, metadata, and playlists
+
+These features require a YouTube API key or a provider that supports them. Configure either with `fabric --setup`.
+Of the providers above, only Tapline supports these features in Fabric. If you configure both, Fabric tries Tapline first, then the YouTube API.
+Tapline returns about 20 top-level comments without replies. Its metadata has an empty `categoryId`.
+If the upload time is unavailable, `publishedAt` contains only the date.
 
 ## Basic Usage
 
@@ -40,7 +51,7 @@ fabric -y "https://www.youtube.com/watch?v=VIDEO_ID" --transcript-with-timestamp
 
 ### Extract Comments
 
-Get video comments (requires YouTube API key):
+Get video comments:
 
 ```bash
 fabric -y "https://www.youtube.com/watch?v=VIDEO_ID" --comments --pattern analyze_claims
@@ -102,9 +113,20 @@ Process entire playlists:
 # Process all videos in a playlist
 fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist --pattern summarize
 
+# Summarize the available transcripts even if some videos fail
+fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist --playlist-skip-errors --pattern summarize
+
 # Save playlist videos to CSV
 fabric -y "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist -o playlist.csv
 ```
+
+By default, Fabric stops at the first video it cannot process. With `--playlist-skip-errors`, Fabric continues with the remaining videos and lists the skipped videos and their errors on stderr. Only successful videos go to the model or to individual Markdown files.
+
+If every video fails, Fabric exits with an error without calling the model. A partial playlist succeeds if the remaining steps succeed. Errors fetching the playlist or writing files still stop the run.
+
+The CSV export runs only when the command has no pattern, workflow, context, session, attachment, input text, or `--print-prompt` flag. With one of these, `-o` gets the model response.
+
+If your config file has a `pattern:` key, each command has a pattern. To get the CSV, use `--config` with a file that has no `pattern:` key.
 
 ### Language Support
 
@@ -203,7 +225,7 @@ fabric -y "https://www.youtube.com/watch?v=VIDEO_ID" --pattern write_blog_post
 
 ### Error Messages
 
-- **"YouTube is not configured"**: Run `fabric --setup` to configure YouTube API
+- **"YouTube is not configured"**: Run `fabric --setup` to configure a [source for comments, metadata, and playlists](#comments-metadata-and-playlists).
 - **"yt-dlp failed"**: Check video URL and try with `--yt-dlp-args` for authentication
 - **"No transcript content found"**: Video may not have subtitles available
 - **"HTTP Error 429: Too Many Requests"**: YouTube rate limit exceeded. This is increasingly common. Solutions:
@@ -245,7 +267,7 @@ The REST API server (`fabric --serve`) also uses this value for the `/youtube/tr
 Set up your YouTube API key:
 
 ```bash
-export FABRIC_YOUTUBE_API_KEY="your_api_key_here"
+export YOUTUBE_API_KEY="your_api_key_here"
 ```
 
 ## Tips and Best Practices

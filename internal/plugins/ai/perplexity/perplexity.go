@@ -34,6 +34,7 @@ func NewClient() *Client {
 	c := &Client{openai.NewClientCompatibleWithResponses("Perplexity", "https://api.perplexity.ai/v1", true, nil)}
 	c.SetWebSearchToolName("web_search")
 	c.SetResponseParamsHook(agentParams)
+	c.AddHeader("X-Pplx-Integration", "fabric")
 	return c
 }
 

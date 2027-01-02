@@ -2,10 +2,15 @@
 package geminicommon
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
+	"github.com/danielmiessler/fabric/internal/i18n"
+
 	"github.com/danielmiessler/fabric/internal/chat"
+	"github.com/danielmiessler/fabric/internal/util"
+	"github.com/gabriel-vasile/mimetype"
 	"google.golang.org/genai"
 )
 
@@ -16,9 +21,14 @@ const (
 	CitationFormat    = "- [%s](%s)"
 )
 
+// attachmentDialControl checks the IP address of each connection for a remote
+// attachment. A test replaces it to connect to an httptest server.
+var attachmentDialControl = util.DenyNonPublicAddress
+
 // ConvertMessages converts fabric chat messages to genai Content format.
+// It returns an error if it cannot read an attachment.
 // Gemini's API only accepts "user" and "model" roles, so other roles are mapped to "user".
-func ConvertMessages(msgs []*chat.ChatCompletionMessage) []*genai.Content {
+func ConvertMessages(ctx context.Context, msgs []*chat.ChatCompletionMessage) ([]*genai.Content, error) {
 	var contents []*genai.Content
 
 	for _, msg := range msgs {
@@ -44,14 +54,23 @@ func ConvertMessages(msgs []*chat.ChatCompletionMessage) []*genai.Content {
 			case chat.ChatMessagePartTypeText:
 				content.Parts = append(content.Parts, &genai.Part{Text: part.Text})
 			case chat.ChatMessagePartTypeImageURL:
-				// TODO: image parts are dropped. Gemini needs an inline data part built from the URL.
+				if part.ImageURL == nil || part.ImageURL.URL == "" {
+					continue
+				}
+				data, err := util.LoadAttachment(ctx, part.ImageURL.URL, attachmentDialControl)
+				if err != nil {
+					return nil, err
+				}
+				// Gemini takes images, PDF, audio and video as inline data.
+				mimeType, _, _ := strings.Cut(mimetype.Detect(data).String(), ";")
+				content.Parts = append(content.Parts, genai.NewPartFromBytes(data, mimeType))
 			}
 		}
 
 		contents = append(contents, content)
 	}
 
-	return contents
+	return contents, nil
 }
 
 // ExtractText extracts just the text parts from a Gemini response. Thought
@@ -92,7 +111,7 @@ func BlockedError(response *genai.GenerateContentResponse) error {
 		return nil
 	}
 	if feedback := response.PromptFeedback; feedback != nil && feedback.BlockReason != "" {
-		return reasonError("the prompt was blocked", string(feedback.BlockReason), feedback.BlockReasonMessage)
+		return reasonError(i18n.T("gemini_prompt_blocked"), string(feedback.BlockReason), feedback.BlockReasonMessage)
 	}
 	for _, candidate := range response.Candidates {
 		if candidate == nil {
@@ -102,7 +121,7 @@ func BlockedError(response *genai.GenerateContentResponse) error {
 		case genai.FinishReasonSafety, genai.FinishReasonRecitation, genai.FinishReasonBlocklist,
 			genai.FinishReasonProhibitedContent, genai.FinishReasonSPII, genai.FinishReasonImageSafety,
 			genai.FinishReasonImageProhibitedContent, genai.FinishReasonImageRecitation:
-			return reasonError("the response was stopped", string(candidate.FinishReason), candidate.FinishMessage)
+			return reasonError(i18n.T("gemini_response_stopped"), string(candidate.FinishReason), candidate.FinishMessage)
 		}
 	}
 	return nil

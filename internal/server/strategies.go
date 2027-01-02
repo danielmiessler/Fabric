@@ -20,7 +20,12 @@ type StrategyMeta struct {
 // NewStrategiesHandler registers the /strategies GET endpoint
 func NewStrategiesHandler(r *gin.Engine) {
 	r.GET("/strategies", func(c *gin.Context) {
-		strategiesDir := filepath.Join(os.Getenv("HOME"), ".config", "fabric", "strategies")
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to determine home directory"})
+			return
+		}
+		strategiesDir := filepath.Join(homeDir, ".config", "fabric", "strategies")
 
 		files, err := os.ReadDir(strategiesDir)
 		if err != nil {

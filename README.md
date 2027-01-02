@@ -83,6 +83,24 @@ Below are the **new features and capabilities** we've added (newest first):
 
 ### Recent Major Features
 
+- [v1.4.695](https://github.com/danielmiessler/fabric/releases/tag/v1.4.695) (Dec 28, 2026) — **Faster CI and Release Builds**: Release builds can now reuse their dedicated Go build cache, introduced in [v1.4.660](https://github.com/danielmiessler/fabric/releases/tag/v1.4.660), even after dependency updates. CI also runs race detection tests ([v1.4.670](https://github.com/danielmiessler/fabric/releases/tag/v1.4.670)) and Nix formatting checks ([v1.4.654](https://github.com/danielmiessler/fabric/releases/tag/v1.4.654)) in parallel with the main Go tests, can refresh its test caches every four hours from `main` ([v1.4.690](https://github.com/danielmiessler/fabric/releases/tag/v1.4.690)), and has fixes for order-dependent tests and wider race detection coverage ([v1.4.692](https://github.com/danielmiessler/fabric/releases/tag/v1.4.692)).
+- [v1.4.693](https://github.com/danielmiessler/fabric/releases/tag/v1.4.693) (Dec 28, 2026) — **More Efficient Streaming**: Fabric accumulates streamed replies without repeatedly copying the text received so far, reducing memory allocations for long responses while keeping terminal output and saved sessions unchanged.
+- [v1.4.689](https://github.com/danielmiessler/fabric/releases/tag/v1.4.689) (Dec 28, 2026) — **YouTube Playlist and Transcript Options**: Adds `--playlist-skip-errors`, which continues through a YouTube playlist when some videos fail and lists the failed videos on stderr, along with Suprsonic as a third opt-in transcript source ([v1.4.677](https://github.com/danielmiessler/fabric/releases/tag/v1.4.677)).
+- [v1.4.687](https://github.com/danielmiessler/fabric/releases/tag/v1.4.687) (Dec 28, 2026) — **HaryAI, Wafer, and OakLM Providers**: Adds OakLM as an OpenAI-compatible provider, following HaryAI and Wafer in [v1.4.675](https://github.com/danielmiessler/fabric/releases/tag/v1.4.675). See [Supported AI Providers](#supported-ai-providers).
+- [v1.4.683](https://github.com/danielmiessler/fabric/releases/tag/v1.4.683) (Dec 28, 2026) — **Terminal UI**: Adds `fabric --tui`, an interactive terminal UI for picking a pattern and a model, entering input, and watching the reply stream. See [Terminal UI](#terminal-ui).
+- [v1.4.679](https://github.com/danielmiessler/fabric/releases/tag/v1.4.679) (Dec 28, 2026) — **SerpApi Web Search**: Adds `--serpapi_search`, bringing Fabric to 13 standalone web search flags. See [Optional web search](#optional-web-search).
+- [v1.4.668](https://github.com/danielmiessler/fabric/releases/tag/v1.4.668) (Dec 26, 2026) — **Many More AI Providers**: Since April, the README's provider list has grown by 71 providers, including Claude Code through the local CLI ([v1.4.481](https://github.com/danielmiessler/fabric/releases/tag/v1.4.481)), llama.cpp ([v1.4.496](https://github.com/danielmiessler/fabric/releases/tag/v1.4.496)), local Apple Foundation Models ([v1.4.497](https://github.com/danielmiessler/fabric/releases/tag/v1.4.497)), OpenCode Zen and Go ([v1.4.504](https://github.com/danielmiessler/fabric/releases/tag/v1.4.504)), OVHcloud, DropRouter, Ainestra Cloud, Voight, and dozens of OpenAI-compatible providers and routers contributed by the community. See [Supported AI Providers](#supported-ai-providers).
+- [v1.4.651](https://github.com/danielmiessler/fabric/releases/tag/v1.4.651) (Dec 26, 2026) — **Smarter `--thinking=off`**: Fabric now discovers how each model turns reasoning off, using the OpenRouter model list and the public OpenAI model pages, instead of relying on a list of model names, so new models work without a Fabric release.
+- [v1.4.633](https://github.com/danielmiessler/fabric/releases/tag/v1.4.633) (Dec 24, 2026) — **Exa and Olostep Web Search**: Adds `--exa_search` and `--olostep_search`. Fabric now ships 12 standalone web search flags, including Serply, Firecrawl, Keenable (no API key required), Sofya, SearchApi, Parallel, SpecStream, Context.dev, TinyFish, and Perplexity, all documented in one [Optional web search](#optional-web-search) reference.
+- [v1.4.610](https://github.com/danielmiessler/fabric/releases/tag/v1.4.610) (Dec 16, 2026) — **Tapline and TranscriptFetch for YouTube**: Adds opt-in hosted sources for YouTube transcripts, comments, metadata, and playlists, with TranscriptFetch added as a second transcript source in [v1.4.644](https://github.com/danielmiessler/fabric/releases/tag/v1.4.644).
+- [v1.4.517](https://github.com/danielmiessler/fabric/releases/tag/v1.4.517) (Oct 9, 2026) — **Arabic and Turkish Localization**: Adds Arabic localization with Bahrain and Saudi regional variants, following Turkish in [v1.4.475](https://github.com/danielmiessler/fabric/releases/tag/v1.4.475).
+- [v1.4.514](https://github.com/danielmiessler/fabric/releases/tag/v1.4.514) (Oct 5, 2026) — **Prompt Export**: Adds `--print-prompt`, which renders the composed chat messages and exits without calling a model.
+- [v1.4.508](https://github.com/danielmiessler/fabric/releases/tag/v1.4.508) (Oct 3, 2026) — **Configurable CORS**: Adds configurable CORS support to the REST and Ollama servers, with origins set through flags or environment variables.
+- [v1.4.487](https://github.com/danielmiessler/fabric/releases/tag/v1.4.487) (Sep 28, 2026) — **Code Block Extraction**: Adds `--extract` and `--extract-last` to output only the first or last fenced code block of a response.
+- [v1.4.484](https://github.com/danielmiessler/fabric/releases/tag/v1.4.484) (Sep 26, 2026) — **Workflows**: Adds `--workflow` for sequential pattern composition, chaining multiple patterns from a YAML or JSON file and piping each step's output into the next.
+- [v1.4.469](https://github.com/danielmiessler/fabric/releases/tag/v1.4.469) (Aug 3, 2026) — **Web App PDF Handling**: Replaces the PDF.js pipeline with a pdf-inspector WASM worker, and sends one chat request for all attached files instead of one per file.
+- [v1.4.460](https://github.com/danielmiessler/fabric/releases/tag/v1.4.460) (Jul 24, 2026) — **Claude Opus 5**: Adds Claude Opus 5 support and refreshes dependencies, following Claude Opus 4.8 in [v1.4.453](https://github.com/danielmiessler/fabric/releases/tag/v1.4.453), Claude Fable 5 in [v1.4.455](https://github.com/danielmiessler/fabric/releases/tag/v1.4.455), and Claude Sonnet 5 in [v1.4.457](https://github.com/danielmiessler/fabric/releases/tag/v1.4.457).
+- [v1.4.450](https://github.com/danielmiessler/fabric/releases/tag/v1.4.450) (Apr 23, 2026) — **GrokAI Search Grounding**: Adds search grounding for GrokAI through the xAI Responses API, returning grounded results with real source URLs.
 - [v1.4.447](https://github.com/danielmiessler/fabric/releases/tag/v1.4.447) (April 16, 2026) — **Claude Opus 4.7**: Updates the Anthropic SDK to v1.37.0 and adds the new [Claude Opus 4.7](https://www.anthropic.com/news/claude-opus-4-7) to the available models, including 1M-token context window support.
 - [v1.4.437](https://github.com/danielmiessler/fabric/releases/tag/v1.4.437) (March 16, 2026) — **OpenAI Codex PLugin**: Fabric now supports using OpenAI Codex (with your OpenAI subscription) as a backend!
 - [v1.4.417](https://github.com/danielmiessler/fabric/releases/tag/v1.4.417) (Feb 21, 2026) — **Azure AI Gateway Plugin**: Added Azure AI Gateway plugin supporting multiple backends (AWS Bedrock, Azure OpenAI, Google Vertex AI) through a unified Azure APIM Gateway with shared subscription key authentication.
@@ -148,7 +166,7 @@ Keep in mind that many of these were recorded when Fabric was Python-based, so r
     - [Add aliases for all patterns](#add-aliases-for-all-patterns)
       - [Save your files in markdown using aliases](#save-your-files-in-markdown-using-aliases)
     - [Migration](#migration)
-    - [Upgrading](#upgrading)
+    - [Upgrading/Replacing](#upgradingreplacing)
     - [Shell Completions](#shell-completions)
       - [Quick install (no clone required)](#quick-install-no-clone-required)
       - [Zsh Completion](#zsh-completion)
@@ -156,7 +174,9 @@ Keep in mind that many of these were recorded when Fabric was Python-based, so r
       - [Fish Completion](#fish-completion)
   - [Usage](#usage)
     - [Debug Levels](#debug-levels)
+    - [Optional web search](#optional-web-search)
     - [Dry Run Mode](#dry-run-mode)
+    - [Prompt Export](#prompt-export)
     - [Extensions](#extensions)
   - [REST API Server](#rest-api-server)
     - [Ollama Compatibility Mode](#ollama-compatibility-mode)
@@ -352,7 +372,7 @@ Fabric supports a wide range of AI providers:
 - OpenAI Codex (ChatGPT/Codex subscription OAuth via private backend)
 - Anthropic (Claude)
 - Claude Code (Claude subscription via the local `claude` CLI)
-- Google Gemini
+- Google Gemini (API key, or Google OAuth through Vertex AI: see [Gemini OAuth](./docs/Gemini-OAuth.md))
 - Ollama (local models)
 - Azure OpenAI
 - Amazon Bedrock
@@ -363,36 +383,93 @@ Fabric supports a wide range of AI providers:
 **OpenAI-Compatible Providers:**
 
 - Abacus
+- AIGROW
 - AIML
+- Ainestra Cloud
+- airub
 - AIStupidLevel
+- Anubis Router
 - API Route
 - Apple Foundation Models (local, macOS 27 or later: run `sudo fm license` once, then `fm serve --port 1976`; no API key; select it once in `fabric -S` to enable it)
+- Atlara
+- AtlasCloud
+- AtmoRouter
+- BeatAPI
+- BF16
+- Brocoding
+- BullModel
 - Cerebras
+- cheapaimodel
 - Cheaper Inference
+- CommentLLM
+- DarkAPI
 - DeepSeek
 - DemonRoute
 - DigitalOcean
+- Dory2-Metal
+- DropRouter
 - Eden AI
+- Flatkey
+- Fluence
+- GenMagic
+- GMI Cloud
 - GrokAI
 - Groq
+- Guts Verse
+- HaryAI
+- Hopscotch
 - Hostinger Router
+- Impact Relay
+- Infer
+- Inference.net
+- Kitool
+- Kunavo
 - Langdock
+- Lebrel
 - LiteLLM
+- llm.buzz
+- LLMTR
+- LowRefusal
+- Lunomi
 - MiniMax
 - Mistral
+- Morse
+- Nodecode
+- NotHoly
 - Novita AI
+- OakLM
+- Obscurify AI
 - OpenCode Go
 - OpenCode Zen
+- OpenLux
 - OpenRouter
 - Opper
 - OrcaRouter
 - OVHcloud
 - Pzero
+- Rapid-MLX
 - Requesty
+- RuAPI
+- Scenepond
+- Scrokroad
+- Sidehop
 - SiliconCloud
+- StandardCompute
+- Straitly
+- Synap
 - Synthorai
+- TeamoRouter
 - Together
+- TopxAI
+- MartLLM
+- UncensoredLabs
 - Venice AI
+- Voight
+- Vuto
+- Wafer
+- Wiro
+- WorldRouter
+- Xindu (Responses API, select a model available to your key group)
 - Y-API
 - Z AI
 
@@ -723,6 +800,7 @@ Application Options:
   -y, --youtube=                    YouTube video or play list "URL" to grab transcript, comments from it and
                                     send to chat or print it put to the console and store it in the output file
       --playlist                    Prefer playlist over video if both ids are present in the URL
+      --playlist-skip-errors        Skip failed videos in a YouTube playlist and report them on stderr
       --transcript                  Grab transcript from YouTube video and send to chat (it is used per
                                     default).
       --transcript-with-timestamps  Grab transcript from YouTube video with timestamps and send to chat
@@ -738,7 +816,18 @@ Application Options:
   -u, --scrape_url=                 Scrape website URL to markdown using Jina AI
   -q, --scrape_question=            Search question using Jina AI
       --serply_search=              Search Google using Serply and send the results to chat
+      --parallel_search=            Search the web using Parallel (anonymous by default) and return source excerpts
       --firecrawl_search=           Search the web using Firecrawl and send the top pages to chat as Markdown
+      --searchapi_search=           Search Google using SearchApi and send the results to chat
+      --serpapi_search=             Search the web using SerpApi and return titles, links and snippets
+      --sofya_search=               Search the web using Sofya and send the top pages to chat as Markdown
+      --specstream_search=          Search the web using SpecStream and send the top results with page passages to chat
+      --contextdev_search=          Search the web using Context.dev and return relevant passages
+      --tinyfish_search=            Search the web using TinyFish (requires TINYFISH_API_KEY) and send the top results to chat
+      --perplexity_search=          Search with Perplexity and print the results or send them to chat
+      --exa_search=                 Search the web using Exa (requires EXA_API_KEY) and return relevant passages
+      --olostep_search=             Search the web using Olostep (requires OLOSTEP_API_KEY) and send the top pages to chat as Markdown
+      --keenable_search=            Search the web using Keenable (no API key required) and send the results to chat
   -e, --seed=                       Seed to be used for LMM generation
   -w, --wipecontext=                Wipe context
   -W, --wipesession=                Wipe session
@@ -751,6 +840,7 @@ Application Options:
       --dry-run                     Show what would be sent to the model without actually sending it
       --serve                       Serve the Fabric Rest API
       --serveOllama                 Serve the Fabric Rest API with ollama endpoints
+      --tui                         Open the interactive terminal UI
       --address=                    The address to bind the REST API (default: :8080)
       --api-key=                    API key used to secure server routes
       --cors-origins=               Browser origins that can call the server (repeatable; * for all)
@@ -801,6 +891,69 @@ Use the `--debug` flag to control runtime logging:
 - `2`: detailed debugging
 - `3`: trace level
 - `4`: wire level (full request and response bodies)
+
+### Optional web search
+
+These flags search the web and print the results without a model. Add `-p summarize` (or another pattern) to send the results to a configured model.
+
+```bash
+# No key needed: Keenable's public endpoint
+fabric --keenable_search "golang generics tutorial"
+
+# Send the same results to a configured model
+fabric --keenable_search "golang generics tutorial" -p summarize
+```
+
+| Flag | Provider | Key | Environment variable | Notes |
+| --- | --- | --- | --- | --- |
+| `--serply_search` | [Serply](https://serply.io/docs) | Required | `SERPLY_API_KEY` | Google results: titles, URLs and snippets |
+| `--firecrawl_search` | [Firecrawl](https://docs.firecrawl.dev/features/search?utm_source=fabric&utm_medium=integration) | Required | `FIRECRAWL_API_KEY` | Full pages as Markdown. [Get a key](https://www.firecrawl.dev/signin?utm_source=fabric&utm_medium=integration) |
+| `--parallel_search` | [Parallel](https://docs.parallel.ai/integrations/mcp/quickstart) | Optional | `PARALLEL_API_KEY` | Source URLs and excerpts. Anonymous use needs no key. A key bills your Parallel account |
+| `--searchapi_search` | [SearchApi](https://www.searchapi.io/docs/google) | Required | `SEARCHAPI_API_KEY` | Google organic results. [Get a key](https://www.searchapi.io) |
+| `--serpapi_search` | [SerpApi](https://serpapi.com/search-api) | Required | `SERPAPI_API_KEY` | Google organic results by default. `SERPAPI_ENGINE` accepts any engine that takes a `q` parameter and returns `organic_results` or `news_results`, such as `search_index`, `google_light` or `google_news`. Engines that take another parameter or return other fields, such as `yahoo`, return an error or empty output. [Get a key](https://serpapi.com/manage-api-key) |
+| `--sofya_search` | [Sofya](https://sofya.co/docs) | Required | `SOFYA_API_KEY` | Full pages as Markdown. [Get a key](https://sofya.co) |
+| `--specstream_search` | [SpecStream](https://specstream.ai/agents.md) | Required | `SPECSTREAM_API_KEY` | Top results with page passages. [Get a key](https://specstream.ai/workspace) |
+| `--contextdev_search` | [Context.dev](https://docs.context.dev) | Required | `CONTEXT_DEV_API_KEY` | Relevant passages |
+| `--tinyfish_search` | [TinyFish](https://docs.tinyfish.ai) | Required | `TINYFISH_API_KEY` | Top results. [Get a key](https://agent.tinyfish.ai/api-keys) |
+| `--perplexity_search` | [Perplexity Search](https://docs.perplexity.ai/api-reference/search-post) | Required | `PERPLEXITY_SEARCH_API_KEY` | Separate from the Perplexity model vendor, which uses `PERPLEXITY_API_KEY` |
+| `--exa_search` | [Exa](https://exa.ai/docs/reference/search) | Required | `EXA_API_KEY` | Relevant passages with source URLs. [Get a key](https://dashboard.exa.ai/api-keys?utm_source=fabric&utm_medium=github&utm_campaign=oss_integrations) |
+| `--olostep_search` | [Olostep](https://docs.olostep.com/features/search) | Required | `OLOSTEP_API_KEY` | Full pages as Markdown. [Get a key](https://www.olostep.com/dashboard/api-keys) |
+| `--keenable_search` | [Keenable](https://keenable.ai) | Optional | `KEENABLE_API_KEY` | Works without a key. A key uses the keyed endpoint |
+| `-q`, `--scrape_question` | [Jina AI](https://jina.ai) | Optional | `JINA_AI_API_KEY` | Answers a search question through `s.jina.ai`. `-u` scrapes one URL with the same key |
+
+**Common setup**
+
+- Set the key in your shell, in `~/.config/fabric/.env`, or with `fabric --setup`. Use the environment variable names in scripts, because the setup menu order can change. If you need encrypted storage, load the key from a secret manager at runtime.
+- Run one search flag per standalone run. Fabric runs the first search flag it finds and prints its results. With `-p` or another chat option, Fabric sends the results of every search flag you set.
+- Results print to stdout. Add `-o FILE` to save them as well.
+- A search flag whose key is missing fails with a "not configured" error and sends no request.
+- Search-only runs need no configured model and no existing `.env` file.
+- Model-native `--search` is separate from these flags. It uses the search built into Anthropic, OpenAI, Gemini or Grok models. `--search-location` applies only to it.
+- Each provider bills its own account. Full-page providers (Firecrawl, Sofya, Olostep) return page text. With `-p`, that text uses your model's context window and counts toward its cost.
+- Search results and pages come from the web. Sanitize them before you show them on a web page, and allow only HTTP and HTTPS links.
+
+**Provider notes**
+
+- **Parallel:** uses [Parallel's Unified MCP server](https://docs.parallel.ai/integrations/mcp/quickstart) in its default Fast mode. Fabric exposes only the search tool, not fetch, research, or other server tools. Anonymous access is rate-limited. Authentication and rate-limit errors are returned directly, and Fabric does not retry anonymously.
+- **Olostep:** new accounts get 500 free credits. A 5-result search uses about 20 credits.
+- **Perplexity:** the search key is separate from `PERPLEXITY_API_KEY`, which the Perplexity model vendor uses.
+- **Keenable:** with `KEENABLE_API_KEY`, Fabric uses the keyed endpoint. Without it, Fabric uses the public endpoint.
+
+### Terminal UI
+
+`fabric --tui` opens a terminal UI. Pick a pattern and a model, type or paste the input, and press `ctrl+s` to run. The reply streams into the Output tab.
+
+Keys: `tab` and `shift+tab` switch tabs, `enter` chooses the item under the cursor, `/` filters a list, `ctrl+s` runs, and `esc` or the first `ctrl+c` cancels a run. A second `ctrl+c` quits.
+
+- With `-V` and no `-m`, the run goes to that vendor, also when the Models tab shows the default model. `FABRIC_MODEL_<PATTERN>` applies in that case too. With `-m` and no `-V`, a model that two vendors offer is an error. Use `-V` to choose one.
+- The reply goes to the Output tab only. These flags are refused: `--output`, `--copy`, `--notification`, `--notification-command`, `--workflow`, `--print-prompt`, `--image-file`, `--suppress-think`, `--extract`, `--extract-last`, `--show-metadata` and `--output-session`. A value set in the YAML config file refuses the TUI too.
+- The input stops at 10000 lines. A tab in the input is sent as typed. A tab in the reply shows as four spaces.
+- The TUI needs a terminal for its screen. Redirected output stops the TUI with an error. Piped input works when a controlling terminal gives the keys. Without one, the TUI stops with an error.
+- An unknown `-p` pattern shows a notice in the status line. The TUI starts with no pattern selected.
+- Model list failures and a `--readability` error show as notices in the status line, not on the screen. Extension commands run without their `Executing command` line, so it does not draw over the screen.
+- The colors follow the terminal background when the terminal reports it.
+- With `--debug`, debug output goes to a private temporary file while the TUI runs. The path is printed when the TUI exits.
+- The `create_coding_feature` pattern and TTS models do not run in the TUI.
 
 ### Dry Run Mode
 
@@ -854,7 +1007,7 @@ For complete endpoint documentation, authentication setup, and usage examples, s
 Fabric can serve as a drop-in replacement for Ollama by exposing Ollama-compatible API endpoints. Start the server with:
 
 ```bash
-fabric --serve --serveOllama
+fabric --serveOllama
 ```
 
 This enables the following Ollama-compatible endpoints:
@@ -901,7 +1054,7 @@ Now let's look at some things you can do with Fabric.
     pbpaste | fabric --stream --pattern analyze_claims
     ```
 
-3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      Youtube video (much like in the original introduction video).
+3. Run the `extract_wisdom` Pattern with the `--stream` option to get immediate and streaming results from any      YouTube video (much like in the original introduction video).
 
     ```bash
     fabric -y "https://youtube.com/watch?v=uXs-zPc63kM" --stream --pattern extract_wisdom
@@ -913,6 +1066,12 @@ Now let's look at some things you can do with Fabric.
 
     ```bash
     fabric -u https://github.com/danielmiessler/fabric/ -p analyze_claims
+    ```
+
+6. Compress long input before you run a pattern, to use fewer tokens. See [Input Compression](./docs/Input-Compression.md).
+
+    ```bash
+    cat long_document.txt | compress "main ideas and claims" | fabric --pattern summarize
     ```
 
 ## Just use the Patterns
@@ -1150,6 +1309,6 @@ Made with [contrib.rocks](https://contrib.rocks).
 
 <img src="https://img.shields.io/badge/Sponsor-❤️-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white" alt="Sponsor">
 
-**I spend hundreds of hours a year on open source. If you'd like to help support this project, you can [sponsor me here](https://github.com/sponsors/danielmiessler). 🙏🏼**
+**If you find Fabric useful, please consider supporting its creator, [Daniel Miessler](https://github.com/sponsors/danielmiessler), and its lead maintainer, [Kayvan Sylvan](https://github.com/sponsors/ksylvan), through GitHub Sponsors. 🙏🏼**
 
 </div>

@@ -29,9 +29,27 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func TestNeedsRawModeGPT6(t *testing.T) {
-	if !NewClient().NeedsRawMode("gpt-6-astra") {
-		t.Fatal("gpt-6 models should use raw mode")
+func TestNeedsRawMode(t *testing.T) {
+	tests := []struct {
+		model string
+		want  bool
+	}{
+		{"gpt-5", true},
+		{"gpt-6-astra", true},
+		{"o1", true},
+		{"o3-mini", true},
+		{"o4-mini", true},
+		{"glm-4.6", true},
+		{"gpt-4o-mini-search-preview", true},
+		{"gpt-4o-mini-search-preview-2025-03-11", true},
+		{"gpt-4o-search-preview", true},
+		{"gpt-4o-search-preview-2025-03-11", true},
+		{"gpt-4o", false},
+		{"gpt-4.1", false},
+		{"openai/o3", false},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, NewClient().NeedsRawMode(tt.model), tt.model)
 	}
 }
 
@@ -231,6 +249,28 @@ func TestBuildResponseParams_GrokAI_WithoutSearch(t *testing.T) {
 	assert.Nil(t, params.Tools, "Expected no tools when search is disabled")
 }
 
+func TestSendResponsesReturnsErrorWhenResponseFails(t *testing.T) {
+	for name, output := range map[string]string{
+		"before any text": `[]`,
+		"after some text": `[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Hel"}]}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"object":"response","status":"failed","output":%s,"error":{"code":"server_error","message":"Generation failed."}}`, output)
+			}))
+			defer server.Close()
+
+			client := newConfiguredOpenAITestClient(t, server.URL, true)
+			text, err := client.Send(context.Background(),
+				[]*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "Hello"}},
+				&domain.ChatOptions{Model: "gpt-5.6-terra"})
+			assert.Empty(t, text)
+			require.EqualError(t, err, "response failed: Generation failed. (server_error)")
+		})
+	}
+}
+
 func TestProviderErrorMessageIsPreserved(t *testing.T) {
 	const providerMessage = "The model 'gpt-nope' does not exist"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -268,6 +308,31 @@ func TestProviderErrorMessageIsPreserved(t *testing.T) {
 			TranscribeFile(context.Background(), audio, AllowedTranscriptionModels[0], false)
 		check(t, err)
 	})
+}
+
+// A redirect must not send the API key or the prompt to another origin. The
+// SDK calls rely on the origin check in openai-go. The direct fetch refuses
+// all redirects.
+func TestClientRefusesRedirects(t *testing.T) {
+	withTempModelsCache(t)
+	trap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("redirect followed: %s %s with Authorization %q", r.Method, r.URL.Path, r.Header.Get("Authorization"))
+	}))
+	defer trap.Close()
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, trap.URL+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer gateway.Close()
+
+	client := newConfiguredOpenAITestClient(t, gateway.URL, false)
+	_, err := client.ListModels(context.Background())
+	assert.Error(t, err, "SDK and direct /models fetch")
+	_, err = client.Send(context.Background(),
+		[]*chat.ChatCompletionMessage{{Role: chat.ChatMessageRoleUser, Content: "secret prompt"}},
+		&domain.ChatOptions{Model: "gpt-4o"})
+	assert.Error(t, err, "SDK chat completion")
+	_, err = FetchModelsDirectly(context.Background(), gateway.URL, "test-key", "Test", nil)
+	assert.Error(t, err, "direct /models fetch with the default client")
 }
 
 func newConfiguredOpenAITestClient(t *testing.T, baseURL string, implementsResponses bool) *Client {

@@ -41,12 +41,26 @@ import (
 	"github.com/danielmiessler/fabric/internal/plugins/db/fsdb"
 	"github.com/danielmiessler/fabric/internal/plugins/template"
 	"github.com/danielmiessler/fabric/internal/tools"
+	"github.com/danielmiessler/fabric/internal/tools/contextdev"
 	"github.com/danielmiessler/fabric/internal/tools/custom_patterns"
+	"github.com/danielmiessler/fabric/internal/tools/exa"
 	"github.com/danielmiessler/fabric/internal/tools/firecrawl"
 	"github.com/danielmiessler/fabric/internal/tools/jina"
+	"github.com/danielmiessler/fabric/internal/tools/keenable"
 	"github.com/danielmiessler/fabric/internal/tools/lang"
+	"github.com/danielmiessler/fabric/internal/tools/olostep"
+	"github.com/danielmiessler/fabric/internal/tools/parallel"
+	"github.com/danielmiessler/fabric/internal/tools/perplexitysearch"
+	"github.com/danielmiessler/fabric/internal/tools/searchapi"
+	"github.com/danielmiessler/fabric/internal/tools/serpapi"
 	"github.com/danielmiessler/fabric/internal/tools/serply"
+	"github.com/danielmiessler/fabric/internal/tools/sofya"
+	"github.com/danielmiessler/fabric/internal/tools/specstream"
 	"github.com/danielmiessler/fabric/internal/tools/spotify"
+	"github.com/danielmiessler/fabric/internal/tools/suprsonic"
+	"github.com/danielmiessler/fabric/internal/tools/tapline"
+	"github.com/danielmiessler/fabric/internal/tools/tinyfish"
+	"github.com/danielmiessler/fabric/internal/tools/transcriptfetch"
 	"github.com/danielmiessler/fabric/internal/tools/youtube"
 	"github.com/danielmiessler/fabric/internal/util"
 )
@@ -61,11 +75,25 @@ func NewPluginRegistry(db *fsdb.Db) (ret *PluginRegistry, err error) {
 		YouTube:        youtube.NewYouTube(),
 		Language:       lang.NewLanguage(),
 		Jina:           jina.NewClient(),
+		Keenable:       keenable.NewClient(),
 		Serply:         serply.NewClient(),
 		Firecrawl:      firecrawl.NewClient(),
+		Parallel:       parallel.NewClient(),
+		SearchApi:      searchapi.NewClient(),
+		SerpApi:        serpapi.NewClient(),
+		Sofya:          sofya.NewClient(),
+		SpecStream:     specstream.NewClient(),
+		ContextDev:     contextdev.NewClient(),
+		TinyFish:       tinyfish.NewClient(),
+		Perplexity:     perplexitysearch.NewClient(),
+		Exa:            exa.NewClient(),
+		Olostep:        olostep.NewClient(),
 		Spotify:        spotify.NewSpotify(),
 		Strategies:     strategy.NewStrategiesManager(),
 	}
+	ret.Tapline = ret.YouTube.Tapline
+	ret.TranscriptFetch = ret.YouTube.TranscriptFetch
+	ret.Suprsonic = ret.YouTube.Suprsonic
 
 	var homedir string
 	if homedir, err = os.UserHomeDir(); err != nil {
@@ -152,10 +180,24 @@ type PluginRegistry struct {
 	PatternsLoader     *tools.PatternsLoader
 	CustomPatterns     *custom_patterns.CustomPatterns
 	YouTube            *youtube.YouTube
+	Tapline            *tapline.Client
+	TranscriptFetch    *transcriptfetch.Client
+	Suprsonic          *suprsonic.Client
 	Language           *lang.Language
 	Jina               *jina.Client
+	Keenable           *keenable.Client
 	Serply             *serply.Client
 	Firecrawl          *firecrawl.Client
+	Parallel           *parallel.Client
+	SearchApi          *searchapi.Client
+	SerpApi            *serpapi.Client
+	Sofya              *sofya.Client
+	SpecStream         *specstream.Client
+	ContextDev         *contextdev.Client
+	TinyFish           *tinyfish.Client
+	Perplexity         *perplexitysearch.Client
+	Exa                *exa.Client
+	Olostep            *olostep.Client
 	Spotify            *spotify.Spotify
 	TemplateExtensions *template.ExtensionManager
 	Strategies         *strategy.StrategiesManager
@@ -174,9 +216,23 @@ func (o *PluginRegistry) SaveEnvFile() (err error) {
 	}
 
 	o.YouTube.SetupFillEnvFileContent(&envFileContent)
+	o.Tapline.SetupFillEnvFileContent(&envFileContent)
+	o.TranscriptFetch.SetupFillEnvFileContent(&envFileContent)
+	o.Suprsonic.SetupFillEnvFileContent(&envFileContent)
 	o.Jina.SetupFillEnvFileContent(&envFileContent)
+	o.Keenable.SetupFillEnvFileContent(&envFileContent)
 	o.Serply.SetupFillEnvFileContent(&envFileContent)
 	o.Firecrawl.SetupFillEnvFileContent(&envFileContent)
+	o.Parallel.SetupFillEnvFileContent(&envFileContent)
+	o.SearchApi.SetupFillEnvFileContent(&envFileContent)
+	o.SerpApi.SetupFillEnvFileContent(&envFileContent)
+	o.Sofya.SetupFillEnvFileContent(&envFileContent)
+	o.SpecStream.SetupFillEnvFileContent(&envFileContent)
+	o.ContextDev.SetupFillEnvFileContent(&envFileContent)
+	o.TinyFish.SetupFillEnvFileContent(&envFileContent)
+	o.Perplexity.SetupFillEnvFileContent(&envFileContent)
+	o.Exa.SetupFillEnvFileContent(&envFileContent)
+	o.Olostep.SetupFillEnvFileContent(&envFileContent)
 	o.Spotify.SetupFillEnvFileContent(&envFileContent)
 	o.Language.SetupFillEnvFileContent(&envFileContent)
 
@@ -335,7 +391,7 @@ func (o *PluginRegistry) runInteractiveSetup() (err error) {
 
 	groupsPlugins.AddGroupItems(i18n.T("setup_required_tools"), o.Defaults, o.PatternsLoader, o.Strategies)
 
-	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.CustomPatterns, o.Firecrawl, o.Jina, o.Language, o.Serply, o.Spotify, o.YouTube)
+	groupsPlugins.AddGroupItems(i18n.T("setup_optional_configuration_header"), o.ContextDev, o.CustomPatterns, o.Exa, o.Firecrawl, o.Jina, o.Keenable, o.Language, o.Olostep, o.Parallel, o.Perplexity, o.SearchApi, o.SerpApi, o.Serply, o.Sofya, o.SpecStream, o.Spotify, o.Suprsonic, o.Tapline, o.TinyFish, o.TranscriptFetch, o.YouTube)
 
 	for {
 		groupsPlugins.Print(false)
@@ -455,7 +511,12 @@ func (o *PluginRegistry) ConfigureVendors() {
 	o.VendorManager.Clear()
 	for _, vendor := range o.VendorsAll.Vendors {
 		if vendorErr := vendor.Configure(); vendorErr != nil {
-			debuglog.Debug(debuglog.Trace, "vendor %s not configured: %v\n", vendor.GetName(), vendorErr)
+			msg := fmt.Sprintf(i18n.T("vendor_not_configured"), vendor.GetName())
+			if vendor.IsConfigured() {
+				debuglog.Log("%s: %v\n", msg, vendorErr)
+			} else {
+				debuglog.Debug(debuglog.Trace, "%s: %v\n", msg, vendorErr)
+			}
 		} else if vendor.IsConfigured() {
 			o.VendorManager.AddVendors(vendor)
 		}
@@ -518,9 +579,23 @@ func (o *PluginRegistry) Configure() (err error) {
 
 	// These plugins are optional. Ignore their configuration errors.
 	_ = o.YouTube.Configure()
+	_ = o.Tapline.Configure()
+	_ = o.TranscriptFetch.Configure()
+	_ = o.Suprsonic.Configure()
 	_ = o.Jina.Configure()
+	_ = o.Keenable.Configure()
 	_ = o.Serply.Configure()
 	_ = o.Firecrawl.Configure()
+	_ = o.Parallel.Configure()
+	_ = o.SearchApi.Configure()
+	_ = o.SerpApi.Configure()
+	_ = o.Sofya.Configure()
+	_ = o.SpecStream.Configure()
+	_ = o.ContextDev.Configure()
+	_ = o.TinyFish.Configure()
+	_ = o.Perplexity.Configure()
+	_ = o.Exa.Configure()
+	_ = o.Olostep.Configure()
 	_ = o.Spotify.Configure()
 	_ = o.Language.Configure()
 	return
@@ -576,7 +651,12 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 
 		var models *ai.VendorsModels
 		if models, err = vendorManager.GetModels(); err != nil {
-			return
+			// Codex can use a manual model when the model list fails.
+			// GetModels then returns an empty catalog.
+			if models == nil || !strings.EqualFold(vendorName, "Codex") {
+				return
+			}
+			err = nil
 		}
 
 		// Use the vendor's spelling of the model name. It becomes ret.model.
@@ -622,7 +702,7 @@ func (o *PluginRegistry) GetChatter(model string, modelContextLength int, vendor
 
 			if ret.vendor == nil {
 				availableVendors := models.FindGroupsByItem(model)
-				if len(availableVendors) > 1 {
+				if len(availableVendors) > 1 && !vendorManager.Quiet {
 					debuglog.Log("Warning: multiple vendors provide model %s: %s. Using %s. Specify --vendor to select a vendor.\n", model, strings.Join(availableVendors, ", "), availableVendors[0])
 				}
 				ret.vendor = vendorManager.FindByName(models.FindGroupsByItemFirst(model))

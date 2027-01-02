@@ -9,8 +9,7 @@ import (
 
 	"github.com/danielmiessler/fabric/cmd/generate_changelog/internal/cache"
 	"github.com/danielmiessler/fabric/cmd/generate_changelog/internal/config"
-	"github.com/google/go-github/v66/github"
-	"golang.org/x/oauth2"
+	"github.com/google/go-github/v94/github"
 )
 
 type ReleaseManager struct {
@@ -87,16 +86,13 @@ func (rm *ReleaseManager) UpdateReleaseDescription(version string) error {
 	releaseBody := fmt.Sprintf("## Changes\n\n%s", versionData.AISummary)
 
 	ctx := context.Background()
-	var client *github.Client
-
+	var opts []github.ClientOptionsFunc
 	if rm.githubToken != "" {
-		ts := oauth2.StaticTokenSource(
-			&oauth2.Token{AccessToken: rm.githubToken},
-		)
-		tc := oauth2.NewClient(ctx, ts)
-		client = github.NewClient(tc)
-	} else {
-		client = github.NewClient(nil)
+		opts = append(opts, github.WithAuthToken(rm.githubToken))
+	}
+	client, err := github.NewClient(opts...)
+	if err != nil {
+		return fmt.Errorf("failed to create GitHub client: %w", err)
 	}
 
 	repo, _, err := client.Repositories.Get(ctx, rm.owner, rm.repo)
@@ -134,8 +130,7 @@ func (rm *ReleaseManager) updateReleaseForRepo(ctx context.Context, client *gith
 		return fmt.Errorf("failed to get release for version %s: %w", version, err)
 	}
 
-	release.Body = &releaseBody
-	_, _, err = client.Repositories.EditRelease(ctx, owner, repo, *release.ID, release)
+	_, _, err = client.Repositories.UpdateRelease(ctx, owner, repo, release.GetID(), github.UpdateReleaseRequest{Body: &releaseBody})
 	if err != nil {
 		return fmt.Errorf("failed to update release description for version %s: %w", version, err)
 	}

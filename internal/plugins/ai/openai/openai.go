@@ -1,7 +1,6 @@
 package openai
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielmiessler/fabric/internal/chat"
@@ -23,10 +23,13 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 	"github.com/openai/openai-go/v3/shared"
 	"github.com/openai/openai-go/v3/shared/constant"
+	"golang.org/x/sync/singleflight"
 )
 
 func NewClient() (ret *Client) {
-	return NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
+	ret = NewClientCompatibleWithResponses("OpenAI", "https://api.openai.com/v1", true, nil)
+	ret.reasoningSource = ReasoningOffOpenAIPages
+	return
 }
 
 func NewClientCompatible(vendorName string, defaultBaseUrl string, configureCustom func() error) (ret *Client) {
@@ -78,8 +81,17 @@ type Client struct {
 	sessionHeaderName string
 	// userAgent, when non-empty, overrides the SDK's default User-Agent header.
 	userAgent string
+	// headers are extra headers that the SDK sends with each request.
+	headers []option.RequestOption
 	// responseParamsHook, when set, changes each Responses API request after Fabric builds it.
 	responseParamsHook func(*responses.ResponseNewParams)
+	// reasoningSource tells how --thinking=off finds the reasoning capability of a model.
+	reasoningSource ReasoningOffSource
+	// reasoningMu guards reasoningEntries. It is never held during a network request.
+	reasoningMu      sync.Mutex
+	reasoningEntries map[string]modelsCacheEntry
+	// reasoningCalls shares one discovery per cache key between concurrent callers.
+	reasoningCalls singleflight.Group
 }
 
 // SetResponsesAPIEnabled configures whether to use the Responses API
@@ -115,6 +127,11 @@ func (o *Client) SetUserAgent(userAgent string) {
 	o.userAgent = userAgent
 }
 
+// AddHeader adds a header that the SDK sends with each request.
+func (o *Client) AddHeader(name, value string) {
+	o.headers = append(o.headers, option.WithHeader(name, value))
+}
+
 // SetResponseParamsHook sets a function that changes each Responses API
 // request after Fabric builds it. Perplexity uses it to select presets.
 func (o *Client) SetResponseParamsHook(hook func(*responses.ResponseNewParams)) {
@@ -142,20 +159,20 @@ func checkImageGenerationCompatibility(model string) {
 }
 
 func (o *Client) configure() (ret error) {
-	// With no base URL, the SDK reads OPENAI_BASE_URL from the environment.
-	if ret = plugins.RequireSecureBaseURL(cmp.Or(o.ApiBaseURL.Value, os.Getenv("OPENAI_BASE_URL"))); ret != nil {
+	if ret = plugins.RequireSecureBaseURL(o.baseURL()); ret != nil {
 		return
 	}
 	opts := []option.RequestOption{option.WithAPIKey(o.ApiKey.Value)}
 	if o.ApiBaseURL.Value != "" {
 		opts = append(opts, option.WithBaseURL(o.ApiBaseURL.Value))
 	}
-	client := openai.NewClient(opts...)
+	client := openai.NewClient(append(opts, o.headers...)...)
 	o.ApiClient = &client
 
 	// httpClient serves the direct /models fetch, which bypasses the SDK.
 	o.httpClient = &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:       10 * time.Second,
+		CheckRedirect: refuseRedirect,
 	}
 	return
 }
@@ -166,6 +183,7 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 		for _, mod := range page.Data {
 			ret = append(ret, mod.ID)
 		}
+		o.recordReasoningMetadata(page.Data)
 		return ret, nil
 	}
 
@@ -177,6 +195,10 @@ func (o *Client) ListModels(ctx context.Context) (ret []string, err error) {
 func (o *Client) SendStream(
 	ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions, channel chan domain.StreamUpdate,
 ) (err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		close(channel)
+		return err
+	}
 	if o.supportsResponsesAPI() {
 		err = o.sendStreamResponses(ctx, msgs, opts, channel)
 	} else {
@@ -192,18 +214,33 @@ func (o *Client) sendStreamResponses(
 
 	req := o.buildResponseParams(msgs, opts)
 	stream := o.ApiClient.Responses.NewStreaming(ctx, req, o.requestOptions(opts.SessionID)...)
+	defer stream.Close()
 	var sources []string
+	var usage *domain.UsageMetadata
 	var failure error
+loop:
 	for stream.Next() {
 		event := stream.Current()
 		switch event.Type {
 		case string(constant.ResponseCompleted("").Default()):
 			completed := event.AsResponseCompleted()
 			sources = searchResultSources(&completed.Response)
+			usage = responseUsage(completed.Response)
+		case string(constant.ResponseIncomplete("").Default()):
+			// max_output_tokens, a content filter, or a reasoning budget ends
+			// the stream here. The event still carries response.usage.
+			incomplete := event.AsResponseIncomplete()
+			sources = searchResultSources(&incomplete.Response)
+			usage = responseUsage(incomplete.Response)
+		case string(constant.Error("").Default()):
+			// Error events have no top-level "error" field. ssestream does not make them a StreamError.
+			failure = failedResponseError(responses.ResponseError{Code: responses.ResponseErrorCode(event.Code), Message: event.Message})
+			break loop
 		case string(constant.ResponseFailed("").Default()):
 			// A failed response ends the stream without an SDK error.
-			e := event.AsResponseFailed().Response.Error
-			failure = fmt.Errorf("response failed: %s (%s)", e.Message, e.Code)
+			failed := event.AsResponseFailed()
+			failure = failedResponseError(failed.Response.Error)
+			usage = responseUsage(failed.Response)
 		case string(constant.ResponseOutputTextDelta("").Default()):
 			channel <- domain.StreamUpdate{
 				Type:    domain.StreamTypeContent,
@@ -216,6 +253,9 @@ func (o *Client) sendStreamResponses(
 	}
 	if err := stream.Err(); err != nil {
 		return err
+	}
+	if usage != nil {
+		channel <- domain.StreamUpdate{Type: domain.StreamTypeUsage, Usage: usage}
 	}
 	if failure != nil {
 		return failure
@@ -232,6 +272,9 @@ func (o *Client) sendStreamResponses(
 }
 
 func (o *Client) Send(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {
+	if err = o.prepareReasoning(ctx, opts); err != nil {
+		return "", err
+	}
 	if o.supportsResponsesAPI() {
 		ret, err = o.sendResponses(ctx, msgs, opts)
 	} else {
@@ -253,6 +296,14 @@ func withProviderErrorMessage(err error) error {
 	return fmt.Errorf("%w: %s", err, apiErr.Message)
 }
 
+// failedResponseError omits the code when the provider sends none, as codex does.
+func failedResponseError(e responses.ResponseError) error {
+	if e.Code == "" {
+		return errors.New(e.Message)
+	}
+	return fmt.Errorf(i18n.T("openai_response_failed"), e.Message, e.Code)
+}
+
 func (o *Client) sendResponses(ctx context.Context, msgs []*chat.ChatCompletionMessage, opts *domain.ChatOptions) (ret string, err error) {
 	if opts.ImageFile != "" {
 		checkImageGenerationCompatibility(opts.Model)
@@ -268,6 +319,10 @@ func (o *Client) sendResponses(ctx context.Context, msgs []*chat.ChatCompletionM
 	if resp, err = o.ApiClient.Responses.New(ctx, req, o.requestOptions(opts.SessionID)...); err != nil {
 		return
 	}
+	// The HTTP request can succeed even when the model failed after producing partial output.
+	if resp.Status == responses.ResponseStatusFailed {
+		return "", failedResponseError(resp.Error)
+	}
 
 	if err = o.extractAndSaveImages(resp, opts); err != nil {
 		return
@@ -281,14 +336,28 @@ func (o *Client) supportsResponsesAPI() bool {
 	return o.ImplementsResponses
 }
 
+// openAIReasoningModelPrefixes are the OpenAI reasoning models. They reject temperature and top_p,
+// and the Chat Completions API takes their output limit as max_completion_tokens.
+var openAIReasoningModelPrefixes = []string{
+	"gpt-5",
+	"gpt-6",
+	"o1",
+	"o3",
+	"o4",
+}
+
+func isOpenAIReasoningModel(modelName string) bool {
+	for _, prefix := range openAIReasoningModelPrefixes {
+		if strings.HasPrefix(modelName, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func (o *Client) NeedsRawMode(modelName string) bool {
-	openaiModelsPrefixes := []string{
-		"glm",
-		"gpt-5",
-		"gpt-6",
-		"o1",
-		"o3",
-		"o4",
+	if isOpenAIReasoningModel(modelName) || strings.HasPrefix(modelName, "glm") {
+		return true
 	}
 	openAIModelsNeedingRaw := []string{
 		"gpt-4o-mini-search-preview",
@@ -296,25 +365,7 @@ func (o *Client) NeedsRawMode(modelName string) bool {
 		"gpt-4o-search-preview",
 		"gpt-4o-search-preview-2025-03-11",
 	}
-	for _, prefix := range openaiModelsPrefixes {
-		if strings.HasPrefix(modelName, prefix) {
-			return true
-		}
-	}
 	return slices.Contains(openAIModelsNeedingRaw, modelName)
-}
-
-func parseReasoningEffort(level domain.ThinkingLevel) (shared.ReasoningEffort, bool) {
-	switch domain.ThinkingLevel(strings.ToLower(string(level))) {
-	case domain.ThinkingLow:
-		return shared.ReasoningEffortLow, true
-	case domain.ThinkingMedium:
-		return shared.ReasoningEffortMedium, true
-	case domain.ThinkingHigh:
-		return shared.ReasoningEffortHigh, true
-	default:
-		return "", false
-	}
 }
 
 func (o *Client) buildResponseParams(
@@ -374,17 +425,23 @@ func (o *Client) buildResponseParams(
 		ret.Tools = tools
 	}
 
-	if eff, ok := parseReasoningEffort(opts.Thinking); ok {
-		ret.Reasoning = shared.ReasoningParam{Effort: eff}
+	reasoning := o.resolveReasoning(opts)
+	if reasoning.effort != "" {
+		ret.Reasoning.Effort = reasoning.effort
+	}
+	if reasoning.disabled {
+		ret.Reasoning.SetExtraFields(map[string]any{"enabled": false})
+	}
+
+	// Raw mode leaves out the sampling options. It keeps the output limit that the user asked for.
+	if opts.MaxTokens > 0 {
+		ret.MaxOutputTokens = openai.Int(int64(opts.MaxTokens))
 	}
 
 	if !opts.Raw {
 		ret.Temperature = openai.Float(opts.Temperature)
 		if opts.TopP != 0 {
 			ret.TopP = openai.Float(opts.TopP)
-		}
-		if opts.MaxTokens != 0 {
-			ret.MaxOutputTokens = openai.Int(int64(opts.MaxTokens))
 		}
 
 		// The Responses API has no fields for these parameters. Send them as extra fields.
@@ -427,6 +484,10 @@ func convertMessage(msg chat.ChatCompletionMessage) responses.ResponseInputItemU
 			case chat.ChatMessagePartTypeText:
 				parts = append(parts, responses.ResponseInputContentParamOfInputText(p.Text))
 			case chat.ChatMessagePartTypeImageURL:
+				if isPDF(p.ImageURL.URL) {
+					parts = append(parts, pdfInputPart(p.ImageURL.URL))
+					continue
+				}
 				part := responses.ResponseInputContentParamOfInputImage(responses.ResponseInputImageDetailAuto)
 				if part.OfInputImage != nil {
 					part.OfInputImage.ImageURL = openai.String(p.ImageURL.URL)
@@ -438,6 +499,19 @@ func convertMessage(msg chat.ChatCompletionMessage) responses.ResponseInputItemU
 		return responses.ResponseInputItemParamOfMessage(contentList, role)
 	}
 	return responses.ResponseInputItemParamOfMessage(result.Content, role)
+}
+
+// pdfInputPart makes an input_file part. The Responses API rejects a PDF in an input_image part.
+func pdfInputPart(url string) responses.ResponseInputContentUnionParam {
+	file := &responses.ResponseInputFileParam{}
+	if strings.HasPrefix(url, "data:") {
+		file.FileData = openai.String(url)
+		// OpenAI's examples send a file name with file_data. The chat message does not have the original name.
+		file.Filename = openai.String("attachment.pdf")
+	} else {
+		file.FileURL = openai.String(url)
+	}
+	return responses.ResponseInputContentUnionParam{OfInputFile: file}
 }
 
 func (o *Client) extractText(resp *responses.Response) (ret string) {
@@ -477,6 +551,20 @@ func (o *Client) extractText(resp *responses.Response) (ret string) {
 	}
 
 	return
+}
+
+// responseUsage reads the token counts OpenAI puts on a terminal Responses
+// event. A zero total means the event did not report usage.
+func responseUsage(resp responses.Response) *domain.UsageMetadata {
+	u := resp.Usage
+	if u.TotalTokens == 0 {
+		return nil
+	}
+	return &domain.UsageMetadata{
+		InputTokens:  int(u.InputTokens),
+		OutputTokens: int(u.OutputTokens),
+		TotalTokens:  int(u.TotalTokens),
+	}
 }
 
 const sourcesHeader = "\n\n## Sources\n\n"

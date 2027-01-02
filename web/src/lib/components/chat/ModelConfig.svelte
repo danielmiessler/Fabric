@@ -5,7 +5,7 @@
   import { modelConfig } from "$lib/store/model-store";
   import { slide } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env';
   import { clickOutside } from '$lib/actions/clickOutside';
   import Tooltip from "$lib/components/ui/tooltip/Tooltip.svelte";
 

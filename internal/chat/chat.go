@@ -2,7 +2,6 @@ package chat
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/danielmiessler/fabric/internal/i18n"
 )
@@ -16,7 +15,7 @@ const (
 	ChatMessageRoleDeveloper = "developer"
 )
 
-var ErrContentFieldsMisused = errors.New(i18n.T("chat_error_content_fields_misused"))
+var ErrContentFieldsMisused error = i18n.Error("chat_error_content_fields_misused")
 
 type ChatMessagePartType string
 

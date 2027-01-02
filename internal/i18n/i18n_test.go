@@ -2,10 +2,33 @@ package i18n
 
 import (
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	gi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 )
+
+func TestInitEmbeddedEnglishDoesNotCreateConfig(t *testing.T) {
+	resetTranslator(t)
+	config := filepath.Join(t.TempDir(), "no-config")
+	t.Setenv("HOME", config)
+	t.Setenv("USERPROFILE", config)
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("APPDATA", config)
+	t.Setenv("LC_ALL", "eo.UTF-8")
+
+	if err := InitEmbeddedEnglish(); err != nil {
+		t.Fatal(err)
+	}
+	if got := T("html_readability_error"); got != "use original input, because can't apply html readability" {
+		t.Fatalf("unexpected embedded translation: %q", got)
+	}
+	if _, err := os.Stat(config); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("locale initialization touched the config path: %v", err)
+	}
+}
 
 func TestTranslation(t *testing.T) {
 	resetTranslator(t)

@@ -31,6 +31,18 @@ func CopyToClipboard(message string) (err error) {
 	return
 }
 
+func checkOutputPathAvailable(path string) error {
+	if path == "" {
+		return nil
+	}
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf(i18n.T("file_already_exists_not_overwriting"), path)
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 func CreateOutputFile(message string, fileName string) (err error) {
 	file, err := os.OpenFile(fileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if os.IsExist(err) {

@@ -16,7 +16,7 @@ import (
 	plugins "github.com/danielmiessler/fabric/internal/plugins"
 )
 
-var errReplayBodyUnavailable = errors.New(i18n.T("codex_replay_body_unavailable"))
+var errReplayBodyUnavailable error = i18n.Error("codex_replay_body_unavailable")
 
 type authTransport struct {
 	client  *Client

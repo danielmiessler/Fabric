@@ -22,6 +22,15 @@ import (
 // instead of printing a cut-off answer and exiting with status 0. The cut-off
 // answer gets no sources section.
 func TestSendStream_ReturnsMidStreamError(t *testing.T) {
+	testInterruptedStream(t, `event: error`+"\n"+`data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`, "Overloaded")
+}
+
+func TestSendStream_UnexpectedEOF(t *testing.T) {
+	testInterruptedStream(t, "", io.ErrUnexpectedEOF.Error())
+}
+
+func testInterruptedStream(t *testing.T, lastEvent, wantError string) {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		events := []string{
@@ -29,7 +38,9 @@ func TestSendStream_ReturnsMidStreamError(t *testing.T) {
 			`event: content_block_start` + "\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
 			`event: content_block_delta` + "\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}`,
 			`event: content_block_delta` + "\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","url":"https://a.example","title":"A","cited_text":"","encrypted_index":"x"}}}`,
-			`event: error` + "\n" + `data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`,
+		}
+		if lastEvent != "" {
+			events = append(events, lastEvent)
 		}
 		fmt.Fprint(w, strings.Join(events, "\n\n")+"\n\n")
 	}))
@@ -57,7 +68,7 @@ func TestSendStream_ReturnsMidStreamError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected the stream error to be returned, got nil")
 	}
-	if !strings.Contains(err.Error(), "Overloaded") {
+	if !strings.Contains(err.Error(), wantError) {
 		t.Errorf("expected the error to name the cause, got %v", err)
 	}
 

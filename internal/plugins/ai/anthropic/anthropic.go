@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	neturl "net/url"
 	"slices"
 	"strconv"
@@ -358,8 +359,13 @@ func (an *Client) SendStream(
 
 	var citations []anthropic.TextCitationUnion
 	var inputTokens, outputTokens int64
+	var completed bool
 	for stream.Next() {
 		event := stream.Current()
+		if event.Type == "message_stop" {
+			completed = true
+			break
+		}
 
 		if event.Delta.Text != "" {
 			channel <- domain.StreamUpdate{
@@ -389,7 +395,12 @@ func (an *Client) SendStream(
 		}
 	}
 
-	if streamErr := stream.Err(); streamErr != nil {
+	// A clean HTTP EOF before message_stop is still a truncated reply.
+	streamErr := stream.Err()
+	if streamErr == nil && !completed {
+		streamErr = io.ErrUnexpectedEOF
+	}
+	if streamErr != nil {
 		err = fmt.Errorf(i18n.T("anthropic_stream_error"), streamErr)
 		return
 	}

@@ -1,0 +1,3 @@
+### PR [#2544](https://github.com/danielmiessler/Fabric/pull/2544) by [wans10](https://github.com/wans10): feat(providers): add LLM Hub chat provider
+
+- Feat(providers): add LLM Hub chat provider

@@ -341,6 +341,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Lebrel
 - LiteLLM
 - llm.buzz
+- LLM Hub
 - LLMTR
 - LowRefusal
 - Lunomi

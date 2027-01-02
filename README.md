@@ -428,6 +428,7 @@ Fabric supports a wide range of AI providers:
 - Lebrel
 - LiteLLM
 - llm.buzz
+- LLM Hub
 - LLMTR
 - LowRefusal
 - Lunomi

@@ -1,3 +1,0 @@
-### PR [#2539](https://github.com/danielmiessler/Fabric/pull/2539) by [ramizwebti](https://github.com/ramizwebti): fix(copilot): keep streamed responses when data has no following space
-
-- Fix(copilot): keep streamed responses when data has no following space

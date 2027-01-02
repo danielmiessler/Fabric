@@ -1,5 +1,35 @@
 # Changelog
 
+## v1.4.696 (2027-01-02)
+
+### PR [#2316](https://github.com/danielmiessler/Fabric/pull/2316) by [pcbeingused33](https://github.com/pcbeingused33) and [ksylvan](https://github.com/ksylvan): fix(gemini): pass --seed through to the generation config
+
+- Fixed the Gemini integration so the `--seed` option is now passed through to the generation config. Gemini uses the seed on a best-effort basis, so the same seed can give different outputs.
+
+### PR [#2537](https://github.com/danielmiessler/Fabric/pull/2537) by [socaseinpoint](https://github.com/socaseinpoint): fix(vertexai): show Gemini sources when streaming and report blocked replies
+
+- Fixed the VertexAI vendor so that Gemini web search sources are displayed when responses are streamed.
+- Fixed the VertexAI vendor so that a Gemini prompt or reply blocked by a safety filter returns an error with the reason when streaming is off.
+
+### PR [#2539](https://github.com/danielmiessler/Fabric/pull/2539) by [ramizwebti](https://github.com/ramizwebti): fix(copilot): keep streamed responses when data has no following space
+
+- Fix(copilot): keep streamed responses when data has no following space
+
+### PR [#2546](https://github.com/danielmiessler/Fabric/pull/2546) by [avirenusurya](https://github.com/avirenusurya): fix(gemini): skip empty messages of a session
+
+- Fix(gemini): skip empty messages of a session
+- Fixed continuing a session on Gemini and Vertex AI when an earlier reply has no text, for example a `create_coding_feature` reply with only file changes. Before, Fabric sent a message without `parts`, which Google does not allow.
+
+### PR [#2552](https://github.com/danielmiessler/Fabric/pull/2552) by [Mort1d](https://github.com/Mort1d): fix(openai): keep the text of all messages in a Responses API reply
+
+- Kept the text of all messages when a Responses API reply is read without streaming. Before, only the first message was returned.
+- Restored the answer and its sources when the model writes a short note before a web search.
+
+### Direct commits
+
+- Ci: run Go CI on pushes and pull requests to develop
+- Chore: Update new major releases section
+
 ## v1.4.695 (2026-12-29)
 
 ### PR [#2534](https://github.com/danielmiessler/Fabric/pull/2534) by [ksylvan](https://github.com/ksylvan): ci: reuse the release build cache when go.sum changes

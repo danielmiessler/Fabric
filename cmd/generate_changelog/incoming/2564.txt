@@ -1,0 +1,3 @@
+### PR [#2564](https://github.com/danielmiessler/Fabric/pull/2564) by [avirenusurya](https://github.com/avirenusurya): fix(youtube): write one file per video when playlist titles are the same
+
+- Fix(youtube): write one file per video when playlist titles are the same

@@ -514,6 +514,8 @@ func pdfInputPart(url string) responses.ResponseInputContentUnionParam {
 	return responses.ResponseInputContentUnionParam{OfInputFile: file}
 }
 
+// extractText joins the text of all message items. A reply can have more than
+// one, for example a short note before a web search and the answer after it.
 func (o *Client) extractText(resp *responses.Response) (ret string) {
 	var textParts []string
 	var citations []string
@@ -539,7 +541,6 @@ func (o *Client) extractText(resp *responses.Response) (ret string) {
 					}
 				}
 			}
-			break
 		}
 	}
 

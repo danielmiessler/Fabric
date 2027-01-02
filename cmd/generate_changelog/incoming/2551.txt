@@ -1,0 +1,7 @@
+### PR [#2551](https://github.com/danielmiessler/Fabric/pull/2551) by [yanstd888](https://github.com/yanstd888): feat(providers): add SUPERTOKEN as an OpenAI-compatible provider
+
+- Added SUPERTOKEN as a new OpenAI-compatible provider.
+- Added a test case covering the SUPERTOKEN provider.
+- Documented SUPERTOKEN in the main README provider list.
+- Documented SUPERTOKEN in the Chinese README provider list.
+- Documented SUPERTOKEN in the Arabic README provider list.

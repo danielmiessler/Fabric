@@ -366,6 +366,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Sidehop
 - SiliconCloud
 - Straitly
+- SUPERTOKEN
 - Synap
 - Synthorai
 - TeamoRouter

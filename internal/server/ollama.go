@@ -305,6 +305,12 @@ func (f APIConvert) ollamaChat(c *gin.Context) {
 	now := time.Now()
 	// The /chat body below contains all fields, so a zero value would replace the default.
 	chat := ChatRequest{ChatOptions: defaultChatOptions()}
+	if v, ok := prompt.Options["temperature"].(float64); ok {
+		chat.Temperature = v
+	}
+	if v, ok := prompt.Options["top_p"].(float64); ok {
+		chat.TopP = v
+	}
 
 	variables := prompt.Variables
 	if variables == nil && prompt.Options != nil {

@@ -689,6 +689,55 @@ func TestOllamaChat_JoinsManyMessages(t *testing.T) {
 	}
 }
 
+// The forwarded request must contain the temperature and top_p from the
+// Ollama options, also when they are 0. An option that is not in the
+// request gets its default.
+func TestOllamaChat_ForwardsSamplingOptions(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	var got ChatRequest
+	upstream := gin.New()
+	upstream.POST("/chat", func(c *gin.Context) {
+		if err := c.ShouldBindJSON(&got); err != nil {
+			t.Errorf("decode forwarded body: %v", err)
+		}
+		fmt.Fprint(c.Writer, "data: {\"type\":\"content\",\"content\":\"hi\"}\n\n")
+	})
+	server := httptest.NewServer(upstream)
+	defer server.Close()
+	r := gin.New()
+	r.POST("/api/chat", APIConvert{addr: &server.URL}.ollamaChat)
+
+	for _, tc := range []struct {
+		name     string
+		options  string
+		wantTemp float64
+		wantTopP float64
+	}{
+		{"omitted", `{}`, domain.DefaultTemperature, domain.DefaultTopP},
+		{"null", `{"temperature":null,"top_p":null}`, domain.DefaultTemperature, domain.DefaultTopP},
+		{"only temperature", `{"temperature":0.2}`, 0.2, domain.DefaultTopP},
+		{"only top_p", `{"top_p":0.5}`, domain.DefaultTemperature, 0.5},
+		{"only zero temperature", `{"temperature":0}`, 0, domain.DefaultTopP},
+		{"only zero top_p", `{"top_p":0}`, domain.DefaultTemperature, 0},
+		{"both zero", `{"temperature":0,"top_p":0}`, 0, 0},
+		{"both nonzero", `{"temperature":1,"top_p":0.4}`, 1, 0.4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got = ChatRequest{}
+			body := fmt.Sprintf(`{"model":"p","options":%s,"messages":[{"role":"user","content":"hi"}]}`, tc.options)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(body)))
+			if w.Code != http.StatusOK {
+				t.Fatalf("got %d, want 200: %s", w.Code, w.Body)
+			}
+			if got.Temperature != tc.wantTemp || got.TopP != tc.wantTopP {
+				t.Errorf("got Temperature=%v TopP=%v, want %v %v", got.Temperature, got.TopP, tc.wantTemp, tc.wantTopP)
+			}
+		})
+	}
+}
+
 func TestOllamaTags_ModifiedAtIsRFC3339(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	dir := t.TempDir()

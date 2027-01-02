@@ -97,6 +97,9 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	if c.GetName() == "Kunavo" {
 		return c.kunavoChatModels(ctx)
 	}
+	if c.GetName() == "HIPS" {
+		return c.hipsChatModels(ctx)
+	}
 	if c.keyScopedModels {
 		return c.keyScopedModelList(ctx)
 	}
@@ -137,6 +140,30 @@ func (c *Client) keyScopedModelList(ctx context.Context) ([]string, error) {
 	ids := make([]string, 0, len(page.Data))
 	for _, model := range page.Data {
 		ids = append(ids, model.ID)
+	}
+	return ids, nil
+}
+
+// HIPS lists chat, image, speech and other models together, and a key's list
+// holds its own deployments. Keep the chat models of the active key, without
+// the shared model cache.
+func (c *Client) hipsChatModels(ctx context.Context) ([]string, error) {
+	if c.ApiClient == nil {
+		return nil, fmt.Errorf(i18n.T("vendor_not_configured"), c.GetName())
+	}
+	page, err := c.ApiClient.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		var meta struct {
+			Task string `json:"task"`
+		}
+		raw := model.JSON.ExtraFields["hips"].Raw()
+		if json.Unmarshal([]byte(raw), &meta) == nil && meta.Task == "chat" {
+			ids = append(ids, model.ID)
+		}
 	}
 	return ids, nil
 }
@@ -494,6 +521,13 @@ var ProviderMap = map[string]ProviderConfig{
 		BaseURL:             "https://api.haryai.com/v1",
 		ImplementsResponses: false,
 		KeyScopedModels:     true,
+	},
+	"HIPS": {
+		Name:                "HIPS",
+		BaseURL:             "https://ai.hips.com/v1",
+		ImplementsResponses: false,
+		// HIPS accepts reasoning_effort "none" on every model.
+		ReasoningOff: openai.ReasoningOffAllModels,
 	},
 	"Hopscotch": {
 		Name:                "Hopscotch",

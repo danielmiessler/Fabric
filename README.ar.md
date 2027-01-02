@@ -330,6 +330,7 @@ go install github.com/danielmiessler/fabric/cmd/fabric@latest
 - Groq
 - Guts Verse
 - HaryAI
+- HIPS
 - Hopscotch
 - Hostinger Router
 - Impact Relay

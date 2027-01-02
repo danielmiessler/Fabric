@@ -318,7 +318,8 @@ func TestToMessages(t *testing.T) {
 		{Role: chat.ChatMessageRoleAssistant, Content: "Hi there"},
 	}
 
-	result := client.toMessages(msgs)
+	result, err := client.toMessages(t.Context(), msgs)
+	require.NoError(t, err)
 	require.Len(t, result, 3)
 
 	// System messages map to the user role.
@@ -335,14 +336,16 @@ func TestToMessages_SkipsUnknownRoles(t *testing.T) {
 		{Role: chat.ChatMessageRoleUser, Content: "keep me"},
 	}
 
-	result := client.toMessages(msgs)
+	result, err := client.toMessages(t.Context(), msgs)
+	require.NoError(t, err)
 	require.Len(t, result, 1, "should skip unknown roles")
 	assert.Equal(t, types.ConversationRoleUser, result[0].Role)
 }
 
 func TestToMessages_Empty(t *testing.T) {
 	client := NewClient()
-	result := client.toMessages(nil)
+	result, err := client.toMessages(t.Context(), nil)
+	require.NoError(t, err)
 	assert.Empty(t, result)
 }
 

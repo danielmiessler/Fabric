@@ -1,0 +1,6 @@
+### PR [#2545](https://github.com/danielmiessler/Fabric/pull/2545) by [AyazAI](https://github.com/AyazAI) and [ksylvan](https://github.com/ksylvan): fix(bedrock): send attachments and the text beside them to the model
+
+- Fixed the Bedrock provider to send attachments and the text beside them. Before, a request with an attachment had an empty message.
+- Images go as image blocks, and PDF, Word, Excel, HTML, CSV and text files go as document blocks.
+- An attachment type that Bedrock does not accept now gives an error.
+- An attachment in an assistant message now gives an error before Fabric loads the file. Bedrock accepts attachments only in user messages.

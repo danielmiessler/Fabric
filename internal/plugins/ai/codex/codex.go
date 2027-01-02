@@ -338,8 +338,10 @@ func (c *Client) SendStream(
 			}
 		case string(constant.ResponseOutputTextDone("").Default()):
 			continue
-		case string(constant.ResponseCompleted("").Default()):
-			if usage := event.AsResponseCompleted().Response.Usage; usage.TotalTokens > 0 {
+		case string(constant.ResponseCompleted("").Default()),
+			string(constant.ResponseIncomplete("").Default()),
+			string(constant.ResponseFailed("").Default()):
+			if usage := event.Response.Usage; usage.TotalTokens > 0 {
 				if err := sendStreamUpdate(ctx, channel, domain.StreamUpdate{
 					Type: domain.StreamTypeUsage,
 					Usage: &domain.UsageMetadata{
@@ -351,10 +353,11 @@ func (c *Client) SendStream(
 					return err
 				}
 			}
+			if event.Type == string(constant.ResponseFailed("").Default()) {
+				return failedResponseError(event.Response.Error)
+			}
 		case string(constant.Error("").Default()):
 			return failedResponseError(responses.ResponseError{Code: responses.ResponseErrorCode(event.Code), Message: event.Message})
-		case string(constant.ResponseFailed("").Default()):
-			return failedResponseError(event.AsResponseFailed().Response.Error)
 		}
 	}
 
